@@ -24,7 +24,7 @@ function raizCom(arquivos) {
   return r;
 }
 
-test("LOGS.md: grava direto uma linha por anotação, com data e pessoa", () => {
+test("LOGS.md: writes one line per note directly, with date and person", () => {
   const r = raizCom({ "Skills/orcamento/SKILL.md": "---\nname: orcamento\n---\n" });
   assert.equal(anotarLog(r, { pessoa: "ana", skill: "orcamento", texto: "- cliente pediu desconto de 5%", agora: AGORA }), "Skills/orcamento/LOGS.md");
   anotarLog(r, { pessoa: "bia", skill: "orcamento", texto: "faltou a tabela de 2026", agora: AGORA });
@@ -35,7 +35,7 @@ test("LOGS.md: grava direto uma linha por anotação, com data e pessoa", () => 
   assert.match(t, /^- 2026-10-24 12:00 @bia: faltou a tabela de 2026$/m);
 });
 
-test("LOGS.md: recusa skill inexistente, texto vazio, longo, com segredo; tem teto por dia e por tamanho", () => {
+test("LOGS.md: refuses missing skill, empty, long, secret text; has per-day and size cap", () => {
   const r = raizCom({ "Skills/orcamento/SKILL.md": "---\nname: orcamento\n---\n" });
   const anota = (texto, extra = {}) => anotarLog(r, { pessoa: "ana", skill: "orcamento", texto, agora: AGORA, ...extra });
   assert.throws(() => anotarLog(r, { pessoa: "ana", skill: "nada", texto: "x" }), /skill inexistente/);
@@ -52,7 +52,7 @@ test("LOGS.md: recusa skill inexistente, texto vazio, longo, com segredo; tem te
   assert.match(linhas.at(-1), /d9 29$/);
 });
 
-test("leituras: guarda a última data de cada .md e o começo do registro", () => {
+test("reads: keeps last date of each .md and log start", () => {
   const r = raizCom({});
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   assert.equal(lerLeituras(r), null);
@@ -63,7 +63,7 @@ test("leituras: guarda a última data de cada .md e o começo do registro", () =
   assert.deepEqual(lerLeituras(r), { desde: "2026-10-24", arquivos: { "Resources/a.md": "2026-10-24", "Spaces/acme/b.md": "2026-10-25" } });
 });
 
-test("repetidas: data, autor e confirmação não contam; a primeira fica", () => {
+test("repeated: date, author and confirmation do not count; first stays", () => {
   assert.equal(fatoDe("- 2026-10-01: Cliente X paga dia 10. (via @ana) (conf. 2026-10-02)"), "cliente x paga dia 10");
   const r = semRepetidas("# Memória\n\n- 2026-10-01: Cliente X paga dia 10 (via @ana)\n- 2026-10-05: outro fato (via @bia)\n- 2026-10-09: cliente x paga dia 10. (via @bia)\n");
   assert.equal(r.tirou, 1);
@@ -71,7 +71,7 @@ test("repetidas: data, autor e confirmação não contam; a primeira fica", () =
   assert.equal(semRepetidas("- a\n- b\n"), null);
 });
 
-test("paradas: sem commit e sem leitura há 90 dias; nunca lido só conta com registro velho", () => {
+test("stale: no commit and no read for 90 days; never read only counts with old log", () => {
   const velho = AGORA - (DIAS_PARADO + 5) * DIA, novo = AGORA - 10 * DIA;
   const arquivos = ["Resources/velho.md", "Resources/lido.md", "Resources/mudou.md", "Resources/_indice.md", "Spaces/acme/MEMORY.md", "Skills/x/SKILL.md", "Spaces/acme/nunca.md"];
   const commits = new Map(arquivos.map((a) => [a, a === "Resources/mudou.md" ? novo : velho]));
@@ -84,7 +84,7 @@ test("paradas: sem commit e sem leitura há 90 dias; nunca lido só conta com re
   assert.deepEqual(paradas("/raiz", { agora: AGORA, arquivos, commits, leituras: null }), []);
 });
 
-test("limpeza: propõe edição e arquivamento; aprovar move e tira do índice; não repete o que está na fila", async () => {
+test("cleanup: proposes edit and archiving; approving moves and removes from index; no repeat of queued", async () => {
   const r = raizCom({
     "MEMORY.md": "- 2026-10-01: fato (via @ana)\n- 2026-10-02: fato (via @bia)\n",
     "Resources/velho.md": "# Velho\n",
@@ -111,7 +111,7 @@ test("limpeza: propõe edição e arquivamento; aprovar move e tira do índice; 
   assert.equal((await pendentes(r)).length, 0);
 });
 
-test("arquivar: arquivo mudado depois da proposta não é movido", async () => {
+test("archiving: file changed after proposal is not moved", async () => {
   const r = raizCom({ "Resources/velho.md": "# Velho\n", [relativo.pessoas]: JSON.stringify({ ana: { dono: true } }) });
   usarFila(r, filaEmMemoria());
   const [p] = await proporLimpeza(r, { agora: AGORA, achar: { repetidas: () => [], paradas: () => [{ caminho: "Resources/velho.md", destino: "Archives/Resources/velho.md", mudouEm: "2026-06-01", lidoEm: null }] } });
@@ -135,7 +135,7 @@ function raizNivel3(decl) {
   return r;
 }
 
-test("nível 3: a primeira execução é ensaio e não muda nada; a segunda copia antes e grava", async () => {
+test("level 3: first run is rehearsal changing nothing; second copies first and writes", async () => {
   const r = raizNivel3({ acao: "a", nivel: 3, grava: ["Resources/dados"] });
   const arquivo = join(r, "Resources/dados/lista.md");
   assert.match(simDoScript(r, "demo", "a", {}).titulo, /^Ensaiar/);
@@ -154,7 +154,7 @@ test("nível 3: a primeira execução é ensaio e não muda nada; a segunda copi
   assert.equal(readFileSync(join(r, relativo.backups + "/scripts/demo-a", copias[0], "1-dados", "lista.md"), "utf8"), "- um\n");
 });
 
-test("nível 3: guarda só as 5 últimas cópias", async () => {
+test("level 3: keeps only last 5 copies", async () => {
   const r = raizNivel3({ acao: "a", nivel: 3, grava: ["Resources/dados"] });
   const arquivo = join(r, "Resources/dados/lista.md");
   await executar(r, { pessoa: "ana", skill: "demo", acao: "a", entrada: { arquivo, linha: "x" } });
@@ -162,14 +162,14 @@ test("nível 3: guarda só as 5 últimas cópias", async () => {
   assert.equal(readdirSync(join(r, relativo.backups + "/scripts/demo-a")).length, 5);
 });
 
-test("grava: só no nível 3 e sem ..", () => {
+test("writes: only level 3 and without ..", () => {
   const md = (l) => `---\nscripts: ${l}\n---\n`;
   assert.deepEqual(scriptsDoCabecalho(md('[{"acao":"a","nivel":3,"grava":["Resources/x"]}]'))[0].grava, ["Resources/x"]);
   assert.throws(() => scriptsDoCabecalho(md('[{"acao":"a","nivel":2,"grava":["Resources/x"]}]')), /só o nível 3 declara grava/);
   assert.throws(() => scriptsDoCabecalho(md('[{"acao":"a","nivel":3,"grava":["../fora"]}]')), /sem "\.\."/);
 });
 
-test("limpeza: config/ e estado/ não são da empresa, como ops/", () => {
+test("cleanup: config/ and estado/ are not company's, like ops/", () => {
   const leituras = { desde: "2026-01-01", arquivos: {} };
   const velho = new Map([["config/Resources/a.md", 1], ["estado/Spaces/b.md", 1], ["ops/Resources/c.md", 1], ["Resources/ok.md", 1]]);
   const achados = paradas("/raiz", { agora: AGORA, arquivos: [...velho.keys()], commits: velho, leituras });

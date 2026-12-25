@@ -81,7 +81,7 @@ const mais = (ev, subject) => ({ ...ev, params: { ...ev.params, subject } });
 const apagar = { toolName: "composio_ana__GMAIL_DELETE_MESSAGE", params: { message_id: "1" }, toolCallId: "t9" };
 const evento = (n) => ({ toolName: "composio_ana__GOOGLECALENDAR_CREATE_EVENT", params: { summary: n }, toolCallId: n });
 
-test("gateway e Claude Code: contato novo passa sem pedido, apagar pede, o registro diz conta e destino; desligar vale na próxima ação", { skip: semBanco, timeout: 180000 }, async (t) => {
+test("gateway and Claude Code: new contact passes without request, delete asks, log says account and destination; turning off counts on next action", { skip: semBanco, timeout: 180000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t), tabela = naTabela(async () => banco);
   await ligar(banco);
   const ev = envio("novo@z.com");
@@ -103,7 +103,7 @@ test("gateway e Claude Code: contato novo passa sem pedido, apagar pede, o regis
   assert.equal(await claude(ws, banco, "outro@z.com"), "pediu");
 });
 
-test("duas chamadas da mesma ferramenta juntas: cada uma fica no registro com o seu resultado", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("two calls of same tool together: each stays in log with its result", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   await ligar(banco);
   const a = { ...envio("a@z.com"), toolCallId: "ta" }, b = { ...envio("b@z.com"), toolCallId: "tb" }, c = { ...envio("c@z.com"), toolCallId: "tc" };
@@ -115,7 +115,7 @@ test("duas chamadas da mesma ferramenta juntas: cada uma fica no registro com o 
   assert.deepEqual((await usos(banco)).map((u) => [u.destino.split(",")[0], u.resultado, u.passou]), [["a@z.com", "ok", "sozinho"], ["c@z.com", "barrado", null], ["b@z.com", "erro", "sozinho"]]);
 });
 
-test("o agente que escreve em config/agentes.json não se liga; sem a migração, pede tudo", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("agent that writes config/agentes.json does not turn itself on; without migration, asks everything", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t, { autonomia: "sozinho", sempre: ["composio__gmail_send_email", "composio__googlecalendar_create_event"] });
   assert.deepEqual(gateway(ws, banco, [["before_tool_call", painel, envio("maria@x.com")], ["before_tool_call", painel, evento("x")]]), [true, true]);
   await ligar(banco);
@@ -124,7 +124,7 @@ test("o agente que escreve em config/agentes.json não se liga; sem a migração
   assert.deepEqual(gateway(ws, banco, [["before_tool_call", painel, evento("z")]]), [true]);
 });
 
-test("Telegram: \"sempre deixar\" libera a ação só deste agente, com aviso no sino; aprovado passa como aprovado; rotina não passa", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("Telegram: \"sempre deixar\" releases action of this agent only, with bell notice; approved passes as approved; routine does not", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   const ev = envio("maria@x.com");
   assert.deepEqual(gateway(ws, banco, [
@@ -138,7 +138,7 @@ test("Telegram: \"sempre deixar\" libera a ação só deste agente, com aviso no
   assert.match(lerAvisos(ws).avisos[0].titulo, /Zq não pergunta mais/);
 });
 
-test("Telegram e rotina: o agente ligado age; na rotina, apagar segue o caminho de quem pergunta; desligado, a rotina volta à lista aprovada", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("Telegram and routine: turned-on agent acts; in routine, delete follows asker path; off, routine returns to approved list", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t), tabela = naTabela(async () => banco);
   rotinaDe(ws, "c1");
   await vinculosNoBanco(async () => banco).marcar("s-rot", { id: "c1", pessoa: "ana" });
@@ -168,7 +168,7 @@ function noMeioDoTurno(ws, banco, passos, entre) {
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout.trim().split("\n").pop());
 }
-test("desligar o agente ou apagar a rotina no meio do turno: a ação seguinte já respeita", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("turning agent off or deleting routine mid turn: next action already respects", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   await ligar(banco); rotinaDe(ws, "c1");
   await vinculosNoBanco(async () => banco).marcar("s-rot", { id: "c1", pessoa: "ana" });
@@ -179,7 +179,7 @@ test("desligar o agente ou apagar a rotina no meio do turno: a ação seguinte j
 
 // OpenClaw lowercases the name before the hook (normalizeToolPolicyName, 2026.9.6): so the test calls.
 const normalizado = (toolName, params = {}) => ({ toolName: toolName.trim().toLowerCase(), params, toolCallId: toolName });
-test("G1: ligado, nome colado que o OpenClaw entrega em minúsculas pede; MCP sem cartão também; ler e enviar passam; desligado, como antes", { skip: semBanco, timeout: 180000 }, async (t) => {
+test("G1: on, glued name OpenClaw delivers lowercase asks; MCP without card too; read and send pass; off, as before", { skip: semBanco, timeout: 180000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   const pedem = ["sendPayment", "createOrder", "trocarSenha", "updatePermissions", "batchDelete"].map((n) => normalizado(`loja__acao_${n}`, { valor: 5 }));
   const semCartao = ["loja__pagar_boleto", "loja__pagarBoleto", "loja__trocarSenha"].map((n) => normalizado(n, { valor: 5 })), passam = ["loja__acao_sendMessage", "loja__getPayment", "loja__listar_boletos"].map((n) => normalizado(n));
@@ -192,12 +192,12 @@ test("G1: ligado, nome colado que o OpenClaw entrega em minúsculas pede; MCP se
   // The "yes" counts for the same call, once.
   assert.deepEqual(gateway(ws, banco, [["before_tool_call", zap, normalizado("loja__pagar_boleto", { valor: 9 })], respondeu, ["before_agent_reply", zap, { cleanedBody: "sim" }], ["before_tool_call", zap, normalizado("loja__pagar_boleto", { valor: 9 })], ["before_tool_call", zap, normalizado("loja__pagar_boleto", { valor: 9 })]]), [true, false, false, false, true]);
 });
-test("M1: desligado, um botão com texto repetido não trava o gateway", { skip: semBanco, timeout: 60000 }, async (t) => {
+test("M1: off, a button with repeated text does not stall gateway", { skip: semBanco, timeout: 60000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t), i = Date.now();
   assert.deepEqual(gateway(ws, banco, [["before_tool_call", painel, normalizado("playwright__browser_click", { element: `${"confirm".repeat(40)} x` })]]), [true]);
   assert.ok(Date.now() - i < 20000);
 });
-test("P1: no Claude Code, o navegador do agente ligado passa pelos três casos; desligado ou com o banco fora, nada muda", { skip: semBanco, timeout: 180000 }, async (t) => {
+test("P1: on Claude Code, turned-on agent browser goes through three cases; off or database down, nothing changes", { skip: semBanco, timeout: 180000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   const nav = async (acao, tool_input, env = ambiente(ws, banco)) => {
     const antes = (await pedidos(banco)).length, p = spawn(process.execPath, cliDoHook(ws), { env }), saiu = new Promise((ok) => p.on("exit", ok));
@@ -218,7 +218,7 @@ test("P1: no Claude Code, o navegador do agente ligado passa pelos três casos; 
   assert.equal(await claude(ws, banco, "x", { tool: "mcp__loja__pagar_boleto", mais: ["--conexoes", "composio,loja"] }), "pediu");
 });
 
-test("rotina de evento no Claude Code: comentar passa sem pedido, apagar pede; desligado, comentar pede", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("event routine on Claude Code: comment passes without request, delete asks; off, comment asks", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   const hook = async (comando, cwd = ws, { agora, env = {} } = {}) => {
     const antes = (await pedidos(banco)).length;
@@ -269,7 +269,7 @@ test("rotina de evento no Claude Code: comentar passa sem pedido, apagar pede; d
   assert.equal(await hook("gh issue comment 7 -R zq/site --body oi"), "pediu", "rotina apagada no meio do turno");
 });
 
-test("chamado por outro agente, vale o mais restrito dos dois", { skip: semBanco, timeout: 120000 }, async (t) => {
+test("called by another agent, the more restrictive of two counts", { skip: semBanco, timeout: 120000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), ws = montar(t);
   await ligar(banco);
   // What delegar() writes when outro-9 asks the agent (ops/agente/delegacao.mjs).
@@ -289,7 +289,7 @@ test("chamado por outro agente, vale o mais restrito dos dois", { skip: semBanco
   assert.deepEqual(gateway(ws, banco, [["before_tool_call", dentro, evento("d")]]), [true]);
 });
 
-test("o chat das tarefas só lê: a conversa, o agente que ele chama e quem está no meio perguntam, com \"Age sozinho\" e \"Sempre deixar\"; com o chat desligado, nada muda", { skip: semBanco, timeout: 300000 }, async (t) => {
+test("task chat only reads: conversation, agent it calls and who is between ask, with \"Age sozinho\" and \"Sempre deixar\"; with chat off, nothing changes", { skip: semBanco, timeout: 300000 }, async (t) => {
   const merge = (ent, n) => ({ toolName: `composio_${ent}__GITHUB_MERGE_A_PULL_REQUEST`, params: { owner: "zq", repo: "site", pull_number: n }, toolCallId: `m${n}` }), le = { toolName: "composio_ana__GITHUB_GET_A_REPOSITORY", params: { owner: "zq", repo: "site" }, toolCallId: "l1" };
   const clique = (n) => normalizado("playwright__browser_click", { element: `Merge pull request ${n}` }), olha = normalizado("playwright__browser_snapshot"), CHAMADO = "outro-9", MEIO = "meio-3";
   for (const chat of [false, true]) for (const como of ["nada", "sozinho", "sempre"]) {

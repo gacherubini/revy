@@ -11,18 +11,18 @@ const motorTemp = (t, instalacao) => {
   if (instalacao !== undefined) { mkdirSync(join(motor, "estado")); writeFileSync(join(motor, "estado", "instalacao.json"), instalacao); }
   return motor;
 };
-test("sem variáveis e sem instalacao.json, workspace é o próprio motor", (t) => {
+test("without variables and instalacao.json, workspace is the engine itself", (t) => {
   const motor = motorTemp(t);
   assert.equal(raizDoWorkspace({ env: {}, motor }), motor);
 });
-test("sem variável, o workspace vem de estado/instalacao.json do motor; a variável ainda vence", (t) => {
+test("without variable, workspace comes from engine estado/instalacao.json; variable still wins", (t) => {
   const motor = motorTemp(t, JSON.stringify({ workspace: "/w", dono: "ana" }));
   assert.equal(raizDoWorkspace({ env: {}, motor }), resolve("/w"));
   assert.equal(raizDoWorkspace({ env: { BRAIN_WORKSPACE: "/x" }, motor }), resolve("/x"));
   assert.deepEqual(lerInstalacao({ motor }), { workspace: "/w", dono: "ana" });
   assert.equal(arquivoDaInstalacao(motor), join(motor, "estado", "instalacao.json"));
 });
-test("instalacao.json estragado ou sem workspace: cai no motor, sem lançar", (t) => {
+test("broken or workspace-less instalacao.json: falls to engine, without throwing", (t) => {
   for (const conteudo of ["{", "[]", JSON.stringify({ dono: "ana" })]) {
     const motor = motorTemp(t, conteudo);
     assert.equal(lerInstalacao({ motor }), null);
@@ -30,7 +30,7 @@ test("instalacao.json estragado ou sem workspace: cai no motor, sem lançar", (t
   }
 });
 
-test("BRAIN_RAIZ vence BRAIN_WORKSPACE (filho com raiz explícita)", () => {
+test("BRAIN_RAIZ beats BRAIN_WORKSPACE (child with explicit root)", () => {
   assert.equal(raizDoWorkspace({ env: { BRAIN_WORKSPACE: "/w", BRAIN_RAIZ: "/r" } }), resolve("/r"));
 });
 
@@ -39,27 +39,27 @@ test("BRAIN_WORKSPACE sozinho vale", () => {
   assert.equal(mesmaPasta({ env: { BRAIN_WORKSPACE: "/w" } }), false);
 });
 
-test("raizDoMotor tem ops/comum/raizes.mjs", () => {
+test("raizDoMotor has ops/comum/raizes.mjs", () => {
   assert.ok(existsSync(join(raizDoMotor(), "ops", "comum", "raizes.mjs")));
 });
 
-test("ambienteComRaizes põe as duas raízes e alinha BRAIN_RAIZ quando ele já existe", () => {
+test("ambienteComRaizes sets both roots and aligns BRAIN_RAIZ when it already exists", () => {
   assert.deepEqual(ambienteComRaizes("/w", { env: { A: "1" }, motor: "/m" }), { A: "1", BRAIN_MOTOR: "/m", BRAIN_WORKSPACE: "/w" });
   assert.equal(ambienteComRaizes("/w", { env: { BRAIN_RAIZ: "/velha" }, motor: "/m" }).BRAIN_RAIZ, "/w");
   assert.equal(ambienteComRaizes("/w", { env: {} }).BRAIN_MOTOR, raizDoMotor());
 });
 
-test("scriptDoMotor dá o caminho absoluto do script no motor", () => {
+test("scriptDoMotor gives script absolute path in engine", () => {
   assert.equal(scriptDoMotor("ops/agente/gateway.sh"), join(raizDoMotor(), "ops", "agente", "gateway.sh"));
 });
 
-test("scriptDoMotor com barra normal serve ao bash do Git no Windows", () => {
+test("scriptDoMotor with forward slash serves Git bash on Windows", () => {
   const caminho = scriptDoMotor("ops/agente/gateway.sh", { barra: true });
   assert.ok(!caminho.includes("\\"));
   assert.ok(caminho.endsWith("/ops/agente/gateway.sh"));
 });
 
-test("mesmaPasta segue link: workspace que aponta para o motor é a mesma pasta", (t) => {
+test("mesmaPasta follows link: workspace pointing to engine is same folder", (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "raizes-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const link = join(tmp, "ws");

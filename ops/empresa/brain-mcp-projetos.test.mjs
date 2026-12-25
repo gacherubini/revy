@@ -54,7 +54,7 @@ function abrir(t, raiz, env = {}, pessoa = "ana") {
   return { pedir, crua, como };
 }
 
-test("gateway: o agente lê, lista e propõe só no que vê; a Revy e quem está em Todos seguem iguais", async (t) => {
+test("gateway: agent reads, lists and proposes only in what it sees; Revy and Todos ones stay equal", async (t) => {
   const { raiz } = montar(t), { como } = abrir(t, raiz);
   const zelador = como("ana--zelador");
   assert.match(await zelador("ler", { caminho: "Projects/obra/MEMORY.md" }), /laje/);
@@ -85,7 +85,7 @@ test("gateway: o agente lê, lista e propõe só no que vê; a Revy e quem está
   }
 });
 
-test("gateway: sem selo, com selo inventado, de outra pessoa ou de outra tool, nada de projeto sai", async (t) => {
+test("gateway: without seal, with invented seal, another person's or tool's, no project comes out", async (t) => {
   const { raiz } = montar(t), { crua } = abrir(t, raiz);
   const caminho = "Projects/obra/MEMORY.md", bom = selar(raiz, { caminho }, { entrada: "ana", sessao: "s", tool: "ler" });
   assert.match(await crua("ler", bom), /laje/);
@@ -103,7 +103,7 @@ test("gateway: sem selo, com selo inventado, de outra pessoa ou de outra tool, n
   assert.match(await crua("listar", {}), /Projects\//);
 });
 
-test("arquivo da regra quebrado fecha os agentes e a Revy segue; a mudança vale na próxima tool, sem reiniciar", async (t) => {
+test("broken rule file closes agents and Revy goes on; change counts on next tool, without restart", async (t) => {
   const { raiz, grava } = montar(t, { regra: "{ quebrado" }), { como, crua } = abrir(t, raiz);
   const le = (entrada, p) => como(entrada)("ler", { caminho: `Projects/${p}/MEMORY.md` });
   assert.match(await le("ana--zelador", "obra"), /não existe/);
@@ -121,7 +121,7 @@ test("arquivo da regra quebrado fecha os agentes e a Revy segue; a mudança vale
   assert.match(await le("ana--zelador", "loja"), new RegExp(SEGREDO));
 });
 
-test("rotinas: o agente restrito vê só as dele, sem as de projeto que não vê, e não muda a de outro", async (t) => {
+test("routines: restricted agent sees only own, without project ones it cannot see, and does not change another's", async (t) => {
   const { raiz } = montar(t), { como } = abrir(t, raiz), zelador = como("ana--zelador");
   const lista = await zelador("crons");
   assert.match(lista, /c-dele/);
@@ -141,7 +141,7 @@ function pedidoEntreAgentes({ raiz, grava }, esperando, alvo, chave = CHAVE) {
   return { sessao, arquivo: rel(`${ids.at(-1)}.pedido.json`) };
 }
 
-test("pedido a outro agente: quem responde vê só o que todos da corrente veem, a Revy chamada inclusive", async (t) => {
+test("request to another agent: answerer sees only what all in chain see, called Revy included", async (t) => {
   const m = montar(t, { regra: { zelador: ["obra"], corredor: ["loja"] } }), { como } = abrir(t, m.raiz);
   const le = (entrada, sessao, p) => como(entrada, sessao)("ler", { caminho: `Projects/${p}/MEMORY.md` });
   // Direct, Fábrica and Revy see all; called by zelador, only obra.
@@ -163,7 +163,7 @@ test("pedido a outro agente: quem responde vê só o que todos da corrente veem,
   assert.match(await como("ana--fabrica", fab.sessao)("tarefa_listar"), /aqui as tarefas não aparecem/);
 });
 
-test("colaborador: valem as duas regras juntas, a da pessoa e a do agente", async (t) => {
+test("collaborator: both rules count together, person's and agent's", async (t) => {
   const { raiz, grava } = montar(t, { regra: { zelador: ["obra", "loja"] } });
   grava("Projects/obra/projeto.json", { nome: "Obra", colaboradores: ["bia"] });
   const { como } = abrir(t, raiz, {}, "bia"), le = (entrada, p) => como(entrada)("ler", { caminho: `Projects/${p}/MEMORY.md` });
@@ -175,7 +175,7 @@ test("colaborador: valem as duas regras juntas, a da pessoa e a do agente", asyn
   assert.match(await le("bia", "obra"), /laje/);
 });
 
-test("Claude Code: quem pede vem do ambiente do processo, e o selo ou os argumentos não o trocam", async (t) => {
+test("Claude Code: requester comes from process environment, and seal or arguments do not swap it", async (t) => {
   const { raiz } = montar(t), { crua, como } = abrir(t, raiz, { BRAIN_MCP_SO: "rotina", BRAIN_MCP_AGENTE: "zelador" });
   for (const lista of [await crua("crons", {}), await como("ana")("crons"), await crua("crons", { entrada: "ana", agente: "revy" })]) {
     assert.match(lista, /c-dele/);
@@ -196,7 +196,7 @@ const TOOLS = {
   perguntar_ao_agente: "fora", aprender: "fora", anotar_log: "fora", propor_skill: "fora", recusou_skill: "fora", propor_script: "fora", registrar_falha: "fora",
   prospeccao_estado: "fora", prospeccao_parar: "fora", prospeccao_pedir: "fora", prospeccao_respostas: "fora", prospeccao_pausar: "fora", prospeccao_retomar: "fora",
 };
-test("varredura: toda tool do MCP está classificada, e nenhuma mostra o projeto que o agente não vê", { skip: semBanco }, async (t) => {
+test("sweep: every MCP tool classified, and none shows project agent does not see", { skip: semBanco }, async (t) => {
   const { raiz } = montar(t), banco = await bancoDeTeste(t, { migrado: true });
   await atualizarIndice({ raiz, banco, cabeca: "x" });
   await banco.consultar("insert into conversas (id, pessoa, titulo, agente) values ('11111111-1111-4111-8111-111111111111', 'ana', 'da Revy', null)");

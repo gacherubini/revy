@@ -36,7 +36,7 @@ async function pptxDeTeste({ cores = { dk2: "1E2A5A", accent1: "D4145A", accent2
 }
 const poe = (r, pessoa, nome, bytes) => { writeFileSync(join(r, "privado", pessoa, "arquivos", nome), bytes); return `arquivos/${nome}`; };
 
-test("tema do PPTX: cores e fontes vêm do XML e o logo óbvio do modelo de slide", async () => {
+test("PPTX theme: colors and fonts come from XML and obvious logo of slide template", async () => {
   const t = temaDoPptx(await pptxDeTeste());
   assert.equal(t.cores.dk2, "1E2A5A".replace(/^/, "#"));
   assert.equal(t.cores.accent1, "#D4145A");
@@ -46,7 +46,7 @@ test("tema do PPTX: cores e fontes vêm do XML e o logo óbvio do modelo de slid
   assert.equal(temaDoPptx(await pptxDeTeste({ logo: false })).logo, null);
 });
 
-test("cores do design: principal escura, destaque visível sobre ela, tudo com contraste", async () => {
+test("design colors: dark primary, accent visible on it, all with contrast", async () => {
   const { cores } = coresDoDesign(temaDoPptx(await pptxDeTeste()).cores);
   assert.equal(cores.verde, "#1E2A5A");
   assert.equal(cores.laranja, "#F2A900");
@@ -58,7 +58,7 @@ test("cores do design: principal escura, destaque visível sobre ela, tudo com c
   assert.deepEqual(problemasDeContraste(claro.cores), []);
 });
 
-test("PPTX inválido, zip bomb e arquivo que não é zip voltam como erro claro", async () => {
+test("invalid PPTX, zip bomb and non-zip file return as clear error", async () => {
   assert.throws(() => temaDoPptx(Buffer.from("isto não é um pptx")), /não é um PPTX/);
   assert.throws(() => temaDoPptx(Buffer.from(zipSync({ "a.txt": strToU8("x") }))), /não tem modelo de slide/);
   const bomba = Buffer.from(zipSync({ "ppt/media/vazio.bin": new Uint8Array(40 * 1024 * 1024) }, { level: 9 }));
@@ -69,7 +69,7 @@ test("PPTX inválido, zip bomb e arquivo que não é zip voltam como erro claro"
   assert.throws(() => temaDoPptx(Buffer.from(zipSync(muitos))), /grande ou comprimido demais/);
 });
 
-test("design_do_exemplo: PPTX mostra o tema; PDF manda perguntar as cores; sem caminho mostra o que está em uso", async () => {
+test("design_do_exemplo: PPTX shows theme; PDF says ask colors; without path shows what is in use", async () => {
   const r = raiz();
   const pptx = poe(r, "ana", "recebido-2026-12-14-modelo.pptx", await pptxDeTeste());
   const saida = await designDoExemplo({ raiz: r, pessoa: "ana", caminho: pptx });
@@ -83,7 +83,7 @@ test("design_do_exemplo: PPTX mostra o tema; PDF manda perguntar as cores; sem c
   assert.match(await designDoExemplo({ raiz: r, pessoa: "ana", caminho: poe(r, "ana", "recebido-2026-12-14-logo.png", readFileSync(LOGO)) }), /Se for o logo/);
 });
 
-test("guardar_design: sem sim só mostra o resumo; com sim grava tokens, logo e o exemplo na área da pessoa", async () => {
+test("guardar_design: without yes only shows summary; with yes writes tokens, logo and example in person area", async () => {
   const r = raiz();
   const pptx = poe(r, "ana", "recebido-2026-12-14-modelo.pptx", await pptxDeTeste());
   const previa = guardarDesign({ raiz: r, pessoa: "ana", exemplo: pptx });
@@ -113,7 +113,7 @@ test("guardar_design: sem sim só mostra o resumo; com sim grava tokens, logo e 
   assert.match(html, /class="logo" src="data:image\/png/);
 });
 
-test("guardar_design: a prévia vence depois de uma hora e correção da pessoa entra no resumo", () => {
+test("guardar_design: preview expires after an hour and person correction enters summary", () => {
   const r = raiz();
   const pedido = { raiz: r, pessoa: "ana", cores: { verde: "#202020", laranja: "#FFB000" }, fontes: { texto: "Verdana" }, marca: "Casa Alfa" };
   assert.match(guardarDesign(pedido, 1000), /#202020/);
@@ -133,7 +133,7 @@ test("guardar_design: a prévia vence depois de uma hora e correção da pessoa 
   assert.equal(k2.marca, "Casa Alfa");
 });
 
-test("guardar_design valida cor, fonte, marca, tamanho e caminho antes de qualquer coisa", async () => {
+test("guardar_design validates color, font, brand, size and path before anything", async () => {
   const r = raiz();
   const g = (p) => guardarDesign({ raiz: r, pessoa: "ana", ...p });
   assert.throws(() => g({}), /diga de onde vem o design/);
@@ -161,7 +161,7 @@ test("guardar_design valida cor, fonte, marca, tamanho e caminho antes de qualqu
   assert.ok(!existsSync(join(r, "privado", "ana", "design", "tokens.json")));
 });
 
-test("pessoa nunca lê nem grava o design de outra", async () => {
+test("person never reads or writes another's design", async () => {
   const r = raiz();
   const dela = poe(r, "ana", "recebido-2026-12-14-logo.png", readFileSync(LOGO));
   const doBeto = poe(r, "beto", "recebido-2026-12-14-logo.png", readFileSync(LOGO));
@@ -181,7 +181,7 @@ test("pessoa nunca lê nem grava o design de outra", async () => {
   assert.doesNotMatch(await designDoExemplo({ raiz: r, pessoa: "beto" }), /#202020/);
 });
 
-test("link simbólico na pasta do design apontando para fora não vale", { skip: process.platform === "win32" }, () => {
+test("symlink in design folder pointing outside does not count", { skip: process.platform === "win32" }, () => {
   const r = raiz();
   const fora = mkdtempSync(join(tmpdir(), "fora-"));
   mkdirSync(join(fora, "d"));
@@ -204,7 +204,7 @@ async function chamar(r, pessoa, chamadas) {
   } finally { p.kill(); }
 }
 
-test("MCP: guardar_design e design_do_exemplo, com o sim no meio, e a pessoa certa", async () => {
+test("MCP: guardar_design and design_do_exemplo, with yes in between, and right person", async () => {
   const r = raiz();
   const pptx = poe(r, "ana", "recebido-2026-12-14-modelo.pptx", await pptxDeTeste());
   const [ver, previa, sem, feito] = await chamar(r, "ana", [

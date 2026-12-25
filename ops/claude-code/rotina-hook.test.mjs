@@ -23,16 +23,16 @@ const chamar = (args, entrada) => {
 };
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 
-test('hook: leitura passa (sai 0)', (t) => {
+test('hook: read passes (exit 0)', (t) => {
   assert.equal(chamar(argv(pasta(t)), bash('gh pr view 1 --repo AcmeLabs/caixa-de-ferramentas')).status, 0);
 });
 
-test('hook: negar sai 2 com o motivo no stderr', (t) => {
+test('hook: deny exits 2 with reason on stderr', (t) => {
   const r = chamar(argv(pasta(t)), bash('gh auth token'));
   assert.equal(r.status, 2); assert.match(r.erro, /token/i);
 });
 
-test('hook: argumento faltando nega (cada um dos obrigatórios)', (t) => {
+test('hook: missing argument denies (each required one)', (t) => {
   const dir = pasta(t);
   for (const k of ['raiz', 'entrada', 'sessao', 'cron', 'cwd']) {
     const r = chamar(argv(dir, { [k]: undefined }), bash('ls'));
@@ -40,7 +40,7 @@ test('hook: argumento faltando nega (cada um dos obrigatórios)', (t) => {
   }
 });
 
-test('hook: repo sem pr (ou pr sem repo), repo inválido e pr inválido negam', (t) => {
+test('hook: repo without pr (or pr without repo), invalid repo and invalid pr deny', (t) => {
   const dir = pasta(t);
   for (const extra of [{ pr: undefined }, { repo: undefined }, { repo: '../x/y' }, { repo: 'a/b c' }, { pr: '0' }, { pr: '-1' }, { pr: '1.5' }, { pr: 'abc' }, { pr: '12abc' }]) {
     assert.equal(chamar(argv(dir, extra), bash('ls')).status, 2, JSON.stringify(extra));
@@ -48,7 +48,7 @@ test('hook: repo sem pr (ou pr sem repo), repo inválido e pr inválido negam', 
   assert.equal(chamar(argv(dir, { repo: undefined, pr: undefined }), bash('ls')).status, 0, 'rotina sem PR passa');
 });
 
-test('hook: --cwd e --cabeca precisam ser absolutos, existentes e sem ..', (t) => {
+test('hook: --cwd and --cabeca must be absolute, existing and without ..', (t) => {
   const dir = pasta(t);
   for (const extra of [{ cwd: 'relativo' }, { cwd: join(dir, 'nao-existe') }, { cwd: `${dir}/../x` }, { cabeca: 'relativo' }, { cabeca: join(dir, 'nao-existe') }, { cabeca: `${dir}/a/../b` }]) {
     assert.equal(chamar(argv(dir, extra), bash('ls')).status, 2, JSON.stringify(extra));
@@ -56,7 +56,7 @@ test('hook: --cwd e --cabeca precisam ser absolutos, existentes e sem ..', (t) =
   assert.equal(chamar(argv(dir, { cabeca: dir }), bash('ls')).status, 0);
 });
 
-test('hook: pastas vêm só da linha de comando: leitura absoluta fora delas não passa sem pedir', (t) => {
+test('hook: folders come only from command line: absolute read outside them does not pass without asking', (t) => {
   const dir = pasta(t);
   // inside the folders passes; /proc denies by rule; the hook JSON with cwd/pastas changes nothing
   assert.equal(chamar(argv(dir), bash(`ls ${dir.replace(/\\/g, '/')}`)).status, 0);
@@ -64,7 +64,7 @@ test('hook: pastas vêm só da linha de comando: leitura absoluta fora delas nã
   assert.equal(r.status, 2);
 });
 
-test('hook: entrada ilegível e tool que não é Bash', (t) => {
+test('hook: unreadable input and non-Bash tool', (t) => {
   const dir = pasta(t);
   assert.equal(chamar(argv(dir), 'isto não é json').status, 2);
   assert.equal(chamar(argv(dir), { tool_name: 'Read', tool_input: { file_path: '/x' } }).status, 0);
@@ -85,7 +85,7 @@ function montar() {
 }
 const ALVO = { slug: 'AcmeLabs/caixa-de-ferramentas', numero: 530 };
 
-test('decidirComando: pedir abre pedido de rotina com o cartão do comando e, sem resposta, nega por prazo', async () => {
+test('decidirComando: pedir opens routine request with command card and, without answer, denies by deadline', async () => {
   const { reg, esperar } = montar();
   const r = await decidirComando({ comando: 'gh pr close 530', alvo: ALVO, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
   assert.equal(r.passa, false); assert.match(r.motivo, /Ninguém respondeu/);
@@ -95,7 +95,7 @@ test('decidirComando: pedir abre pedido de rotina com o cartão do comando e, se
   assert.deepEqual(linha.detalhes, [['Comando', 'gh pr close 530']]);
 });
 
-test('decidirComando: comando que não é gh pede com o título de comando local (rotina sem PR); na de review nega sem pedido', async () => {
+test('decidirComando: non-gh command asks with local command title (routine without PR); in review one denies without request', async () => {
   const { reg, esperar } = montar();
   const naRevisao = await decidirComando({ comando: 'python3 -c "print(1)"', alvo: ALVO, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
   assert.equal(naRevisao.passa, false);
@@ -106,7 +106,7 @@ test('decidirComando: comando que não é gh pede com o título de comando local
   assert.doesNotMatch(linha.titulo, /GitHub/);
 });
 
-test('decidirComando: o sim vale uma vez; o mesmo comando de novo pede outra vez', async () => {
+test('decidirComando: yes counts once; same command again asks again', async () => {
   const { reg, esperar } = montar();
   const { decidir } = await import('../aprovacao/aprovacao.mjs');
   const comando = 'gh pr close 530';
@@ -117,7 +117,7 @@ test('decidirComando: o sim vale uma vez; o mesmo comando de novo pede outra vez
   assert.equal(reg.linhas.size, 2, 'abriu outro pedido');
 });
 
-test('decidirComando: negar não abre pedido; passar não abre pedido', async () => {
+test('decidirComando: deny opens no request; pass opens no request', async () => {
   const { reg, esperar } = montar();
   const n = await decidirComando({ comando: 'gh pr merge 530', alvo: ALVO, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
   assert.equal(n.passa, false); assert.ok(n.motivo);
@@ -125,7 +125,7 @@ test('decidirComando: negar não abre pedido; passar não abre pedido', async ()
   assert.equal(reg.linhas.size, 0);
 });
 
-test('decidirComando: leitura por caminho absoluto só passa dentro das pastas dadas', async () => {
+test('decidirComando: absolute path read only passes inside given folders', async () => {
   const { reg, esperar } = montar();
   const base = { alvo: ALVO, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar };
   assert.deepEqual(await decidirComando({ ...base, comando: 'cat /srv/rotina/base/a.txt', pastas: ['/srv/rotina/base'], cwd: '/srv/rotina/base' }), { passa: true });
@@ -136,7 +136,7 @@ test('decidirComando: leitura por caminho absoluto só passa dentro das pastas d
   assert.equal(foraSemPR.passa, false); assert.equal(reg.linhas.size, 1, 'na rotina sem PR, fora das pastas abre pedido');
 });
 
-test('cartão: corta em 500 e tira controle e bidi do comando e da ação', () => {
+test('card: cuts at 500 and strips control and bidi from command and action', () => {
   const sujo = `echo ‮evil\u0000\u001b[31m\n${'a'.repeat(600)}`;
   const c = cartaoDoComando(sujo, { acao: 'rodar ‮x\u0007' });
   const mostrado = c.detalhes[0][1];
@@ -145,7 +145,7 @@ test('cartão: corta em 500 e tira controle e bidi do comando e da ação', () =
   assert.doesNotMatch(c.titulo, /GitHub/);
 });
 
-test('hook chamado por um link para a pasta sai 2 (não 0 sem ler nada)', (t) => {
+test('hook called by a link to folder exits 2 (not 0 without reading anything)', (t) => {
   const dir = pasta(t);
   const elo = join(dir, 'elo');
   symlinkSync(dirname(HOOK), elo, 'junction');
@@ -155,13 +155,13 @@ test('hook chamado por um link para a pasta sai 2 (não 0 sem ler nada)', (t) =>
   assert.equal(com.status, 2); assert.match(com.stderr, /token/i);
 });
 
-test('hook: argumento desconhecido e --raiz inexistente negam', (t) => {
+test('hook: unknown argument and missing --raiz deny', (t) => {
   const dir = pasta(t);
   assert.equal(chamar([...argv(dir), '--extra', 'x'], bash('ls')).status, 2);
   assert.equal(chamar(argv(dir, { raiz: join(dir, 'nao-existe') }), bash('ls')).status, 2);
 });
 
-test('decidirComando: comando que pede e passa de 500 caracteres é negado sem abrir pedido', async () => {
+test('decidirComando: asking command over 500 characters denied without opening request', async () => {
   const { reg, esperar } = montar();
   const longo = `cat README.md && echo ${'a'.repeat(520)} ; python3 -c "import os;print(os.environ)"`;
   const r = await decidirComando({ comando: longo, alvo: null, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
@@ -172,7 +172,7 @@ test('decidirComando: comando que pede e passa de 500 caracteres é negado sem a
   assert.equal(reg.linhas.size, 1);
 });
 
-test('decidirComando: o sim fica preso à sessão e à rotina (também para quem pede por aprovador)', async () => {
+test('decidirComando: yes stays tied to session and routine (also for who asks by approver)', async () => {
   const { decidir } = await import('../aprovacao/aprovacao.mjs');
   const reg = registroEmMemoria();
   let tempo = 1_000_000;
@@ -193,12 +193,12 @@ test('decidirComando: o sim fica preso à sessão e à rotina (também para quem
   assert.equal(outraRotina.passa, false);
 });
 
-test('lerArgumentos: devolve erro para argumento repetido ou valor faltando', () => {
+test('lerArgumentos: returns error for repeated argument or missing value', () => {
   assert.ok(lerArgumentos(['--raiz']).erro);
   assert.ok(lerArgumentos(['--raiz', '/a', '--raiz', '/b']).erro);
 });
 
-test('hook: na rotina de review, aprovar e pedir mudanças negam (sai 2) e token segue negado', (t) => {
+test('hook: in review routine, approve and request changes deny (exit 2) and token stays denied', (t) => {
   const dir = pasta(t);
   for (const c of ['gh pr review 530 --approve', 'gh pr review 530 --request-changes -b x', 'gh api -X POST repos/AcmeLabs/caixa-de-ferramentas/pulls/530/reviews -f event=APPROVE', 'gh auth token']) {
     assert.equal(chamar(argv(dir), bash(c)).status, 2, c);

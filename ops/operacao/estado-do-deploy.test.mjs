@@ -13,7 +13,7 @@ const iso = (ms) => new Date(ms).toISOString();
 const dentro = (...shas) => (sha) => shas.includes(sha);
 const sit = (estado, extra = {}) => situacaoDoDeploy({ estado, contem: dentro("M1"), segurarMs: 10 * MIN, canal: "main", agora: AGORA, ...extra });
 
-test("motor contém o commit: no ar; com caidos, caido", () => {
+test("engine contains commit: live; with caidos, caido", () => {
   const quando = iso(AGORA - 5 * MIN);
   const r = sit({ motor: "M1", quando });
   assert.equal(r.fase, "no-ar");
@@ -21,20 +21,20 @@ test("motor contém o commit: no ar; com caidos, caido", () => {
   assert.deepEqual(sit({ motor: "M1", quando, caidos: ["gateway"] }), { fase: "caido", servicos: ["gateway"] });
 });
 
-test("falhou cujo motor contém o commit: falhou com o motivo; chave composta vale pela parte do motor", () => {
+test("falhou whose engine contains commit: failed with reason; compound key counts by engine part", () => {
   assert.deepEqual(sit({ motor: "M0", falhou: { sha: "M1+W9", motivo: "npm ci falhou" } }), { fase: "falhou", motivo: "npm ci falhou" });
   assert.equal(sit({ motor: "M0", falhou: { sha: "M7", motivo: "x" } }).fase, "na-main");
   // The fix already on the way counts more than the earlier failure.
   assert.equal(sit({ motor: "M0", falhou: { sha: "M1", motivo: "x" }, segurando: { sha: "M1", desde: iso(AGORA - MIN) } }).fase, "segurando");
 });
 
-test("aplicando recente que contém o commit: subindo; velho de mais de 20 minutos é ignorado", () => {
+test("recent aplicando containing commit: subindo; over 20 minutes old ignored", () => {
   assert.equal(sit({ motor: "M0", aplicando: { sha: "M1+W1", desde: iso(AGORA - 3 * MIN) } }).fase, "subindo");
   assert.equal(sit({ motor: "M0", aplicando: { sha: "M1", desde: iso(AGORA - 21 * MIN) } }).fase, "na-main");
   assert.equal(sit({ motor: "M0", aplicando: { sha: "M2", desde: iso(AGORA - MIN) } }).fase, "na-main");
 });
 
-test("segurando com o prazo vencido: subindo; dentro do prazo: segurando com a hora", () => {
+test("holding with expired deadline: subindo; within: holding with time", () => {
   const desde = iso(AGORA - 4 * MIN);
   const r = sit({ motor: "M0", segurando: { sha: "M1", desde } });
   assert.equal(r.fase, "segurando");
@@ -43,19 +43,19 @@ test("segurando com o prazo vencido: subindo; dentro do prazo: segurando com a h
   assert.equal(sit({ motor: "M0", segurando: { sha: "M1", desde: iso(AGORA - 10 * MIN) } }).fase, "subindo");
 });
 
-test("esperando que contém: esperando-conversa", () => {
+test("esperando containing: esperando-conversa", () => {
   assert.equal(sit({ motor: "M0", esperando: { sha: "M1+W2", quando: iso(AGORA - MIN) } }).fase, "esperando-conversa");
   assert.equal(sit({ motor: "M0", esperando: { sha: "M2", quando: iso(AGORA) } }).fase, "na-main");
 });
 
-test("esperando tem vez sobre segurando; canal estavel só sobe por versão marcada", () => {
+test("esperando beats holding; estavel channel only goes up by marked version", () => {
   const e = { motor: "M0", esperando: { sha: "M1", quando: iso(AGORA) }, segurando: { sha: "M1", desde: iso(AGORA - MIN) } };
   assert.equal(sit(e).fase, "esperando-conversa");
   assert.equal(sit({ motor: "M0" }, { canal: "estavel" }).fase, "proxima-versao");
   assert.equal(sit({ motor: "M0" }).fase, "na-main");
 });
 
-test("pedido de pular para o sha que segura: subindo; para outro sha: segurando com a hora", () => {
+test("skip request for held sha: subindo; other sha: holding with time", () => {
   const e = { motor: "M0", segurando: { sha: "M1", desde: iso(AGORA - MIN) } };
   assert.deepEqual(sit(e, { pular: { sha: "M1", quando: iso(AGORA) } }), { fase: "subindo" });
   const r = sit(e, { pular: { sha: "M9", quando: iso(AGORA) } });
@@ -65,7 +65,7 @@ test("pedido de pular para o sha que segura: subindo; para outro sha: segurando 
   assert.equal(sit({ motor: "M0" }, { pular: { sha: "M1" } }).fase, "na-main");
 });
 
-test("esperando os testes, falharam e não rodaram têm fase própria, sem hora; o pedido de pular vale nas três", () => {
+test("waiting tests, failed and not run have own phase, without time; skip request counts in all three", () => {
   for (const [estado, fase] of [["rodando", "esperando-testes"], ["falhou", "testes-falharam"], ["nao-rodou", "testes-nao-rodaram"]]) {
     // Past the 10 min: with tests counted, the clock no longer says "deploying".
     const e = { motor: "M0", segurando: { sha: "M1", desde: iso(AGORA - 40 * MIN), testes: { estado } } };
@@ -74,7 +74,7 @@ test("esperando os testes, falharam e não rodaram têm fase própria, sem hora;
   }
 });
 
-test("voltou: o commit que o deploy desfez; pedido mais novo que a volta é subindo, o velho não", () => {
+test("voltou: commit deploy undid; request newer than rollback is subindo, old no", () => {
   const e = { motor: "M0", voltou: { sha: "M1", quando: iso(AGORA - MIN) } };
   assert.deepEqual(sit(e), { fase: "voltou", sha: "M1" });
   assert.deepEqual(sit(e, { pular: { sha: "M1", quando: iso(AGORA) } }), { fase: "subindo" });
@@ -84,7 +84,7 @@ test("voltou: o commit que o deploy desfez; pedido mais novo que a volta é subi
   assert.equal(sit({ ...e, segurando: { sha: "M1", desde: iso(AGORA) } }).fase, "segurando", "o conserto a caminho vale mais");
 });
 
-test("lerPedidoDePular: ausente, vazio, quebrado ou sem sha é null; válido devolve sha e quando", (t) => {
+test("lerPedidoDePular: missing, empty, broken or shaless is null; valid returns sha and when", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "pular-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const arq = join(dir, "brain-deploy-pular.json");
@@ -97,7 +97,7 @@ test("lerPedidoDePular: ausente, vazio, quebrado ou sem sha é null; válido dev
   assert.deepEqual(lerPedidoDePular(dir), { sha: "a".repeat(40), quando: iso(AGORA) });
 });
 
-test("commit desconhecido da VPS (contem null) conta como ainda não; estado ausente ou quebrado é na-main", () => {
+test("commit unknown to VPS (contem null) counts not yet; missing or broken state is na-main", () => {
   const nulo = () => null;
   assert.equal(sit({ motor: "M1", quando: iso(AGORA) }, { contem: nulo }).fase, "na-main");
   assert.equal(sit(null).fase, "na-main");
@@ -118,7 +118,7 @@ function repo(t) {
   return { dir, commitar, estado: (o) => writeFileSync(join(dir, ".git", "brain-deploy.json"), typeof o === "string" ? o : JSON.stringify(o)) };
 }
 
-test("leitor com git de verdade: squash na main, deploy atrasado, deploy feito, commit que a VPS não tem", async (t) => {
+test("reader with real git: squash on main, late deploy, done deploy, commit VPS lacks", async (t) => {
   const r = repo(t);
   const base = r.commitar("a.txt", "1", "base");
   git(r.dir, "checkout", "-q", "-b", "feature");
@@ -139,7 +139,7 @@ test("leitor com git de verdade: squash na main, deploy atrasado, deploy feito, 
   assert.equal((await leitor.situacao(squash)).fase, "na-main");
 });
 
-test("publicarAgora: só com a espera valendo grava o pedido do sha que segura e dispara; a fase passa a subindo", async (t) => {
+test("publicarAgora: only with wait in force writes held sha request and fires; phase becomes subindo", async (t) => {
   const r = repo(t);
   const base = r.commitar("a.txt", "1", "base");
   const card = r.commitar("b.txt", "2", "card");
@@ -165,7 +165,7 @@ test("publicarAgora: só com a espera valendo grava o pedido do sha que segura e
   assert.equal(disparos.length, 1);
 });
 
-test("publicarAgora libera o commit que espera os testes ou que ficou vermelho", async (t) => {
+test("publicarAgora releases commit waiting tests or red", async (t) => {
   for (const estado of ["rodando", "falhou", "nao-rodou"]) {
     const r = repo(t), base = r.commitar("a.txt", "1", "base"), card = r.commitar("b.txt", "2", "card");
     r.estado({ motor: base, segurando: { sha: card, desde: iso(AGORA - 40 * MIN), testes: { estado } } });
@@ -174,7 +174,7 @@ test("publicarAgora libera o commit que espera os testes ou que ficou vermelho",
   }
 });
 
-test("publicarAgora: disparo que falha devolve disparou false e o pedido fica gravado", async (t) => {
+test("publicarAgora: failing fire returns disparou false and request stays written", async (t) => {
   const r = repo(t);
   const base = r.commitar("a.txt", "1", "base");
   const card = r.commitar("b.txt", "2", "card");
@@ -184,7 +184,7 @@ test("publicarAgora: disparo que falha devolve disparou false e o pedido fica gr
   assert.equal(lerPedidoDePular(join(r.dir, ".git")).sha, card);
 });
 
-test("publicarAgora sem disparo injetado: systemctl --user start sem bloquear, com o prefixo das units do cliente", async (t) => {
+test("publicarAgora without injected fire: systemctl --user start non-blocking, with client unit prefix", async (t) => {
   const r = repo(t);
   const base = r.commitar("a.txt", "1", "base");
   const card = r.commitar("b.txt", "2", "card");
@@ -204,7 +204,7 @@ test("publicarAgora sem disparo injetado: systemctl --user start sem bloquear, c
   assert.deepEqual(chamadas, ["systemctl --user start --no-block acme-deploy.service"]);
 });
 
-test("repo(): dono/nome do origin, de https e de ssh; sem origin, null", async (t) => {
+test("repo(): origin owner/name, https and ssh; without origin, null", async (t) => {
   const r = repo(t);
   r.commitar("a.txt", "1", "base");
   const leitor = criarLeitorDoDeploy({ motor: r.dir });
@@ -215,7 +215,7 @@ test("repo(): dono/nome do origin, de https e de ssh; sem origin, null", async (
   assert.equal(await leitor.repo(), "outro/repo");
 });
 
-test("motor fora de um checkout git (app de desktop instalado): o leitor abre, não há deploy e Publicar agora recusa", async () => {
+test("engine outside git checkout (installed desktop app): reader opens, no deploy and Publish now refuses", async () => {
   const motor = mkdtempSync(join(tmpdir(), "motor-sem-git-"));
   try {
     const leitor = criarLeitorDoDeploy({ motor, canal: "main", disparar: async () => { throw new Error("não devia disparar"); } });

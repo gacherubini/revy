@@ -33,7 +33,7 @@ function perfil(t, pessoa) {
 const opcoesSqlite = { abrir: (a) => new DatabaseSync(a, { readOnly: true }), descomprimir: zstdDecompressSync };
 const arquivoDe = (estado, pessoa) => join(estado, "agents", pessoa, "agent", "openclaw-agent.sqlite");
 
-test("textoDe junta só os blocos de texto e o id da conversa é um uuid estável", () => {
+test("textoDe joins only text blocks and conversation id is stable uuid", () => {
   assert.equal(textoDe({ content: [{ type: "text", text: "a" }, { type: "toolCall", name: "x" }, { type: "text", text: "b" }] }), "a\nb");
   assert.equal(textoDe({ content: "  oi " }), "oi");
   assert.match(idDaConversa("ana", "tg-1"), /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -41,7 +41,7 @@ test("textoDe junta só os blocos de texto e o id da conversa é um uuid estáve
   assert.notEqual(idDaConversa("ana", "tg-1"), idDaConversa("bia", "tg-1"));
 });
 
-test("copia só o Telegram, sem tool, e na passada seguinte só o que é novo", { skip: semBanco }, async (t) => {
+test("copies only Telegram, without tool, and next pass only what is new", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "gustavo");
   evento("tg-1", 1000, { role: "user", content: [{ type: "text", text: "quantas horas hoje?" }] });
@@ -62,7 +62,7 @@ test("copia só o Telegram, sem tool, e na passada seguinte só o que é novo", 
   assert.equal((await listar(banco, "gustavo")).length, 1);
 });
 
-test("resposta do Telegram leva custo do turno e uso da última chamada, para a barra de contexto", async (t) => {
+test("Telegram answer carries turn cost and last call usage, for context bar", async (t) => {
   const { estado, evento } = perfil(t, "gustavo");
   const ds = { provider: "opencode-go", model: "deepseek-v4.1-flash" };
   evento("tg-1", 1000, { role: "user", content: "quantas horas hoje?" });
@@ -93,7 +93,7 @@ test("resposta do Telegram leva custo do turno e uso da última chamada, para a 
   assert.deepEqual(linhas[0].dados, { quando: 1000 });
 });
 
-test("pergunta refeita no Telegram: só mensagem da pessoa, contra a anterior dela, dentro da janela", () => {
+test("question redone on Telegram: person message only, against their previous one, within window", () => {
   const u = (texto, quando, sessao = "tg-1") => ({ sessao, papel: "user", texto, quando });
   const turnos = [u("quantas horas a Carla fez na obra Moinhos?", 1000), { sessao: "tg-1", papel: "assistant", texto: "quantas horas a Carla fez na obra Moinhos?", quando: 1500 }, u("quantas horas a carla fez na moinhos", 61_000), u("e o Diego?", 62_000)];
   const achadas = reformuladas(turnos);
@@ -106,7 +106,7 @@ test("pergunta refeita no Telegram: só mensagem da pessoa, contra a anterior de
   assert.equal(reformuladas([u("quantas horas a carla fez na moinhos", 1000 + JANELA_REFORMULADA_MS + 1)], { texto: "quantas horas a Carla fez na obra Moinhos?", quando: 1000 }).length, 0);
 });
 
-test("a cópia grava o sinal reformulada uma vez, inclusive entre passadas", { skip: semBanco }, async (t) => {
+test("copy writes reformulada signal once, also across passes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "gustavo");
   const gravados = [], sinais = { registrar: async (s) => { gravados.push(s); } };
@@ -124,7 +124,7 @@ test("a cópia grava o sinal reformulada uma vez, inclusive entre passadas", { s
 
 // ---- OpenClaw reset: the stretch between two resets is a conversation ----
 
-test("idDaConversa sem trecho é o id de sempre; trecho > 0 entra no hash", () => {
+test("idDaConversa without stretch is usual id; stretch > 0 enters hash", () => {
   // Pinned value: copied conversations cannot change id.
   assert.equal(idDaConversa("ana", "tg-1"), "5df4aebc-678f-595b-b16a-0e7ba52c01d1");
   assert.equal(idDaConversa("ana", "tg-1", 0), idDaConversa("ana", "tg-1"));
@@ -133,7 +133,7 @@ test("idDaConversa sem trecho é o id de sempre; trecho > 0 entra no hash", () =
   assert.match(idDaConversa("ana", "tg-1", 5000), /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
-test("lerTurnos marca o trecho de cada turno pelo último reset da sessão", (t) => {
+test("lerTurnos marks each turn stretch by session last reset", (t) => {
   const { estado, evento, reset } = perfil(t, "gustavo");
   evento("tg-1", 1000, { role: "user", content: "antes" });
   evento("tg-1", 1001, { role: "assistant", content: "ok" });
@@ -145,7 +145,7 @@ test("lerTurnos marca o trecho de cada turno pelo último reset da sessão", (t)
   assert.deepEqual(turnos.map((x) => [x.texto, x.trecho]), [["antes", 0], ["ok", 0], ["depois", 5000], ["depois do /new", 9000]]);
 });
 
-test("passada incremental acha o reset anterior ao ponto, em json e em zstd", (t) => {
+test("incremental pass finds reset before point, in json and zstd", (t) => {
   const { estado, evento, reset } = perfil(t, "gustavo");
   evento("tg-1", 1000, { role: "user", content: "antes" });
   reset("tg-1", 5000, "idle");
@@ -161,7 +161,7 @@ test("passada incremental acha o reset anterior ao ponto, em json e em zstd", (t
   assert.deepEqual(lerTurnos(arq, 8000, opcoesSqlite).turnos.map((x) => [x.texto, x.trecho]), [["mais um", 7000]]);
 });
 
-test("gravarTurnos agrupa por sessão e trecho: cada trecho é uma conversa, a primeira com o id antigo", async () => {
+test("gravarTurnos groups by session and stretch: each stretch is a conversation, first with old id", async () => {
   const chamadas = [];
   const q = async (sql, params) => { chamadas.push({ sql, params }); return sql.includes("max(ordem)") ? { rows: [{ proxima: 0 }] } : { rows: [] }; };
   const u = (texto, quando, trecho) => ({ sessao: "tg-1", trecho, papel: "user", texto, quando });
@@ -171,7 +171,7 @@ test("gravarTurnos agrupa por sessão e trecho: cada trecho é uma conversa, a p
   assert.match(inserts[0].sql, /oculta = false/);
 });
 
-test("reset do OpenClaw abre uma conversa nova no painel, e a passada seguinte continua nela", { skip: semBanco }, async (t) => {
+test("OpenClaw reset opens new conversation on dashboard, and next pass goes on in it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento, reset } = perfil(t, "gustavo");
   evento("tg-1", 1000, { role: "user", content: "quantas horas hoje?" });
@@ -194,7 +194,7 @@ test("reset do OpenClaw abre uma conversa nova no painel, e a passada seguinte c
   assert.deepEqual(porId(idDaConversa("gustavo", "tg-1", 5000)).mensagens.map((m) => m.texto), ["oi de novo", "e ontem?"]);
 });
 
-test("conversa do Telegram apagada do painel volta quando chega mensagem nova", { skip: semBanco }, async (t) => {
+test("Telegram conversation deleted from dashboard returns when new message arrives", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "gustavo");
   evento("tg-1", 1000, { role: "user", content: "oi" });
@@ -219,14 +219,14 @@ function comDoisCanais(t) {
   return arquivoDe(estado, "ana");
 }
 
-test("padrão só Telegram: os turnos e os ids são os de hoje, a sessão do WhatsApp fica de fora", (t) => {
+test("default Telegram only: turns and ids are today's, WhatsApp session stays out", (t) => {
   const { turnos } = lerTurnos(comDoisCanais(t), 0, opcoesSqlite);
   assert.ok(turnos.length > 0);
   assert.ok(turnos.every((x) => x.canal === "telegram"));
   assert.equal(idDaConversa("ana", "s-tg"), idDaConversa("ana", "s-tg", 0, "telegram"));
 });
 
-test("com WhatsApp: turno do WhatsApp com canal e id próprios; a abertura do OpenClaw só some no WhatsApp", (t) => {
+test("with WhatsApp: WhatsApp turn with own channel and id; OpenClaw opening only vanishes on WhatsApp", (t) => {
   const { turnos } = lerTurnos(comDoisCanais(t), 0, { ...opcoesSqlite, ...dois });
   assert.deepEqual([...new Set(turnos.map((x) => x.canal))].sort(), ["telegram", "whatsapp"]);
   assert.ok(!turnos.some((x) => x.canal === "whatsapp" && /^\[OpenClaw session/.test(x.texto)));
@@ -234,7 +234,7 @@ test("com WhatsApp: turno do WhatsApp com canal e id próprios; a abertura do Op
   assert.notEqual(idDaConversa("ana", "s1", 0, "whatsapp"), idDaConversa("ana", "s1", 0, "telegram"));
 });
 
-test("sessão do WhatsApp reconhecida só pelo canal da janela também entra", (t) => {
+test("WhatsApp session recognized only by window channel also enters", (t) => {
   const { estado, evento } = perfil(t, "ana");
   const db = new DatabaseSync(arquivoDe(estado, "ana"));
   db.prepare("insert into session_windows values (?, ?, ?)").run("wa-2", "agent:ana:main", "whatsapp");
@@ -244,7 +244,7 @@ test("sessão do WhatsApp reconhecida só pelo canal da janela também entra", (
   assert.deepEqual(lerTurnos(arquivoDe(estado, "ana"), 0, { ...opcoesSqlite, ...dois }).turnos.map((x) => x.canal), ["whatsapp"]);
 });
 
-test("lerTurnos pula a mensagem que o OpenClaw grava no lugar do /new ou /clear sozinho", (t) => {
+test("lerTurnos skips message OpenClaw writes in place of lone /new or /clear", (t) => {
   const { estado, evento, reset } = perfil(t, "ana");
   reset("wa-1", 1000, "new");
   evento("wa-1", 1001, { role: "user", content: "[OpenClaw session new]" });
@@ -254,7 +254,7 @@ test("lerTurnos pula a mensagem que o OpenClaw grava no lugar do /new ou /clear 
   assert.deepEqual(turnos.map((x) => [x.papel, x.texto]), [["assistant", "Bom dia."], ["user", "oi"]]);
 });
 
-test("copia só o WhatsApp, sem tool, e na passada seguinte só o que é novo", { skip: semBanco }, async (t) => {
+test("copies only WhatsApp, without tool, and next pass only what is new", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "ana");
   evento("wa-1", 1000, { role: "user", content: [{ type: "text", text: "quantas tarefas hoje?" }] });
@@ -276,7 +276,7 @@ test("copia só o WhatsApp, sem tool, e na passada seguinte só o que é novo", 
   assert.equal((await listar(banco, "ana")).length, 1);
 });
 
-test("os dois canais na mesma passada: uma conversa por canal e um só ponto por pessoa", { skip: semBanco }, async (t) => {
+test("both channels same pass: one conversation per channel and one point per person", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "ana");
   evento("tg-1", 1000, { role: "user", content: "pelo telegram" });
@@ -287,7 +287,7 @@ test("os dois canais na mesma passada: uma conversa por canal e um só ponto por
   assert.equal(rows[0].n, 1);
 });
 
-test("conversa do WhatsApp apagada do painel volta quando chega mensagem nova", { skip: semBanco }, async (t) => {
+test("WhatsApp conversation deleted from dashboard returns when new message arrives", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { estado, evento } = perfil(t, "ana");
   evento("wa-1", 1000, { role: "user", content: "oi" });

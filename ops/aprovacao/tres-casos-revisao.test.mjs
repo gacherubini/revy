@@ -18,10 +18,10 @@ const COLADOS = {
   [ACESSO]: "trocarSenha changePassword setPassword updatePermissions addCollaborator inviteUser createUser makePublic createApiKey rotateSecret grantAccess alterarSenha changeEmail createPublicLink addMember updateRole setVisibility createWebhook",
   [APAGAR]: "batchDelete bulkDeleteContacts permanentlyDelete esvaziarLixeira removeUser deleteAll apagarTudo closeAccount wipeData excluirConta clearTable purgeCache dropDatabase",
 };
-test("G1: nome colado pede igual com e sem as maiúsculas", () => {
+test("G1: glued name asks same with and without uppercase", () => {
   for (const [tema, nomes] of Object.entries(COLADOS)) for (const n of lista(nomes)) for (const nome of [`loja__acao_${n}`, `loja__acao_${n}`.toLowerCase()]) assert.equal(casoQuePergunta(nome, {}), tema, nome);
 });
-test("A3: MCP do workspace não guarda a lista dele: em minúsculas, o nome se separa sozinho", () => {
+test("A3: workspace MCP does not keep its list: lowercase, name separates alone", () => {
   const temas = {
     [DINHEIRO]: "setBudget updateBudget increaseBudget launchAd createAd createAdset topUpWallet topUpAccount initiateTransfer executeTrade placeMarketOrder payNow captureCharge upgradeToPro contratarServico quitarBoleto",
     [ACESSO]: "disableMfa disable2fa setAcl makeAdmin addSshKey rotateKeys issueToken addDelegate setForwarding",
@@ -29,10 +29,10 @@ test("A3: MCP do workspace não guarda a lista dele: em minúsculas, o nome se s
   };
   for (const [tema, nomes] of Object.entries(temas)) for (const n of lista(nomes)) assert.equal(casoQuePergunta(`loja__acao_${n.toLowerCase()}`, {}), tema, n);
 });
-test("G1: palavra comum que só parece ter um tema dentro passa em minúsculas", () => {
+test("G1: common word only looking like a topic inside passes lowercase", () => {
   for (const n of lista("republicar desenhar_tela createfolder updatedescription sendmessage createpost keyboard_shortcut payload_echo createdocument addcomment secretaria_avisar marcarreuniao enviarrelatorio loadpage readaddress updatethread createheadset setaddress sendbroadcast postupload startprocess spreadupdate updateroadmap uploadimage bandwidthset turnkeysetup monkeypatch clearlynamed multipageexport tipografia keywordset createtooltip updatehistory setdisk createdevice launchsurvey criartarefa forwardmessage updatestatus appendrow")) assert.equal(casoQuePergunta(`loja__acao_${n}`, {}), null, n);
 });
-test("G1: o nome com a caixa certa volta da lista que o adaptador guarda, também cortado pelo OpenClaw", (t) => {
+test("G1: name with right case returns from list adapter keeps, also cut by OpenClaw", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "dicas-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const longo = `${"syncAllTheThings".repeat(3)}ThenWipeXyzItems`; // 64 total: the name end does not reach the hook
   gravarDicas(raiz, "loja", [{ name: "zapQvtWipe", description: "x" }, { name: longo, description: "x" }]);
@@ -40,7 +40,7 @@ test("G1: o nome com a caixa certa volta da lista que o adaptador guarda, també
   assert.equal(casoQuePergunta("loja__acao_zapqvtwipe", {}), null, "sem a lista não há como separar");
   for (const nome of ["loja__acao_zapqvtwipe", `loja__acao_${longo}`.slice(0, 64).toLowerCase()]) assert.equal(casoQuePergunta(nome, {}, dica(nome)), APAGAR, nome);
 });
-test("G1: parâmetro com a chave colada em minúsculas", () => {
+test("G1: parameter with key glued lowercase", () => {
   for (const [k, tema] of [["newpassword", ACESSO], ["apikey", ACESSO], ["forwardto", ACESSO], ["paymentmethod", DINHEIRO]]) assert.equal(casoQuePergunta("loja__acao_salvar", { [k]: "x" }), tema, k);
 });
 
@@ -147,15 +147,15 @@ gh pr comment 5 --body 'oi'; gh repo delete x/y
 gh pr comment 5 --body oi && gh pr close 5 -d
 env gh repo delete x/y
 GH_TOKEN=x gh pr merge 5`.split(/\n(?!\{|EOF)/);
-test("G2: gh e git: só a lista positiva passa", () => {
+test("G2: gh and git: only positive list passes", () => {
   for (const c of PASSA_NO_GH) assert.equal(cmd(c), null, c);
   for (const c of PEDE_NO_GH) assert.notEqual(cmd(c), null, c);
 });
-test("G2: o cartão certo para apagar", () => {
+test("G2: right card for deleting", () => {
   for (const c of ["gh pr close 5 -d", "gh pr merge 5 -sd", "gh api -X PATCH repos/x/y/git/refs/heads/main -f sha=abc -F force=true", "gh api -XDELETE repos/x/y/issues/comments/1", "git push -uf origin main"]) assert.equal(cmd(c), APAGAR, c);
 });
 
-test("M3: dinheiro, acesso e apagar em outros apps e línguas", () => {
+test("M3: money, access and delete in other apps and languages", () => {
   const nu = (tema, casos) => { for (const [nome, params = {}] of casos) assert.equal(casoQuePergunta(nome, params), tema, `${nome} ${JSON.stringify(params)}`); };
   nu(DINHEIRO, [["app__acao_send_money"], ["app__acao_enviar_dinheiro"], ["app__acao_renew_plan"], ["app__acao_renovar_dominio"], ["app__acao_change_plan"], ["app__acao_contratar_plano"], ["app__acao_add_credits"], ["app__acao_create_transaction"], ["app__acao_create_booking"],
     ["app__acao_pedir_corrida"], ["app__acao_request_ride"], ["composio_ana__UBER_REQUEST_RIDE"], ["composio_ana__DOORDASH_CREATE_DELIVERY"], ["composio_ana__NAMECHEAP_RENEW_DOMAIN"], ["app__acao_acheter_billet"], ["app__acao_payer_facture"], ["app__acao_resize_server"],
@@ -174,7 +174,7 @@ test("M3: dinheiro, acesso e apagar em outros apps e línguas", () => {
     ["composio_ana__AIRTABLE_UPDATE_RECORD", { fields: { Nome: "x", Fone: "" } }], ["composio_ana__NOTION_CREATE_NOTION_PAGE", { redirect_url: "https://x" }], ["composio_ana__BITLY_CREATE_LINK", { url: "https://x" }], ["composio_ana__MAILCHIMP_CREATE_CAMPAIGN"]]);
 });
 
-test("ferramenta que hoje passa sem cartão: com o agente ligado, o tema pede e a leitura não", () => {
+test("tool passing today without card: with agent on, topic asks and reading does not", () => {
   for (const [nome, tema] of [["loja__pagarBoleto", DINHEIRO], ["loja__pagarboleto", DINHEIRO], ["loja__trocarsenha", ACESSO], ["loja__rodar_codigo", DUVIDA]]) {
     assert.equal(precisaDeSim(nome, {}), null, nome); assert.equal(casoSemCartao(nome, {}), tema, nome);
   }
@@ -185,7 +185,7 @@ test("ferramenta que hoje passa sem cartão: com o agente ligado, o tema pede e 
   for (const [a, p] of [["navigate", { url: "https://x.com/delete" }], ["snapshot", {}], ["click", { element: "OK" }], ["click", { element: "Próxima página" }], ["type", { element: "Mensagem", text: "apague a senha" }], ["press_key", { key: "Delete" }], ["handle_dialog", { accept: false }]]) assert.equal(nav(a, p), null, a);
 });
 
-test("A4: ver, baixar fatura, menu de pedidos e filtro da tela passam; o que age sobre eles não", () => {
+test("A4: view, download invoice, order menu and screen filter pass; what acts on them does not", () => {
   const clique = (element) => casoQuePergunta("playwright__browser_click", { element });
   for (const e of ["Baixar fatura", "Botão Baixar fatura", "Download invoice", "Ver todas as faturas", "Ver pedido", "View order", "Pedidos", "Meus pedidos", "Orders", "Faturas", "Remover filtro", "Limpar filtros", "Limpar busca", "Clear all filters"]) assert.equal(clique(e), null, e);
   for (const e of ["Pagar fatura", "Ver e pagar fatura", "Ver e quitar fatura", "Baixar pagamento", "Baixar e pagar fatura", "Pedido", "Order", "Order now", "Place orders", "Fazer pedidos", "Novo pedido", "Confirmar pedidos", "Cancelar pedidos", "View and pay invoice", "Baixar assinatura", "Comprar"]) assert.equal(clique(e), DINHEIRO, e);
@@ -197,7 +197,7 @@ test("A4: ver, baixar fatura, menu de pedidos e filtro da tela passam; o que age
 });
 // On GitHub the machine has half the speed and is shared: double time and more tries. An expression rereading the text still passes this.
 const LIMITE = process.env.CI ? 100 : 50, TENTATIVAS = process.env.CI ? 10 : 3;
-test("M1: 50 mil caracteres em qualquer lugar da chamada, sem travar", () => {
+test("M1: 50k characters anywhere in call, without stalling", () => {
   const pedacos = ["a", "A", "aB", "confirm", "sim ", "ok", "_", " ", "\n", "(", "[", "{\"a\":", "\"", "'", "`", "\\", "é", "update a set ", "alter ", "delete", "environment ", "env variable", "remov ", "gh api ", "-f a=b ", "a/", "pay", "createorder", "senha", "x.click", "[ ", "submit(", "=", "--delete-branch ", "<<", "*/ ", "dns ", "nota ", "update zone "];
   const lugares = [
     (x) => [`loja__acao_${x}`, {}], (x) => [`loja__acao_${x.toLowerCase()}`, {}], (x) => [`composio_ana__${x}`, {}], (x) => [`${x}__acao_x`, {}], (x) => ["loja__acao_update_x", { [x]: x }], (x) => ["loja__acao_update_x", { content: x, method: x, status: x, scope: x, visibility: x, role: x, operations: [x], code: x, http: x, private: x }],
@@ -213,10 +213,10 @@ test("M1: 50 mil caracteres em qualquer lugar da chamada, sem travar", () => {
     assert.ok(ms < LIMITE, `${JSON.stringify(p)} no lugar ${i}: ${ms.toFixed(0)} ms`);
   }
 });
-test("M1: texto grande demais para ler no comando fica em dúvida, e o botão vago continua pedindo", () => {
+test("M1: text too big to read in command is in doubt, and vague button still asks", () => {
   assert.equal(cmd(`gh pr comment 5 --body '${"a".repeat(30_000)}'`), DUVIDA);
   for (const e of ["Confirmar", "OK", "Sim, confirmar", "Botão de confirmar", "confirm ".repeat(30)]) assert.equal(casoQuePergunta("playwright__browser_click", { element: e }), DUVIDA, e);
 });
-test("os lados que já passavam na Composio passam também em minúsculas", () => {
+test("sides already passing in Composio pass lowercase too", () => {
   for (const s of lista("GMAIL_SEND_EMAIL GOOGLEDRIVE_CREATE_FOLDER GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND GOOGLECALENDAR_CALENDAR_LIST_INSERT LINKEDIN_CREATE_LINKED_IN_POST FIGMA_DESIGN_TOKENS_TO_TAILWIND SLACK_SEND_MESSAGE GOOGLESHEETS_AUTO_RESIZE_DIMENSIONS")) assert.equal(comp(s.toLowerCase(), {}), null, s);
 });

@@ -51,7 +51,7 @@ const arquivos = (dir, rel = "") => readdirSync(join(dir, rel), { withFileTypes:
 const vaza = (dir) => arquivos(dir).filter((f) => { try { return readFileSync(join(dir, f), "utf8").includes(SEGREDO); } catch { return false; } });
 const naMain = (raiz) => git(raiz, "ls-tree", "-r", "--name-only", "main").split("\n");
 
-test("a worktree só tem os projetos da lista, e nem o git dela leva aos outros", async (t) => {
+test("worktree only has list projects, and not even its git leads to others", async (t) => {
   const { raiz, preparar } = tudo(t), p = await preparar();
   assert.deepEqual(vaza(p.cwd), []);
   const tem = arquivos(p.cwd);
@@ -67,7 +67,7 @@ test("a worktree só tem os projetos da lista, e nem o git dela leva aos outros"
   assert.equal(git(raiz, "status", "--porcelain"), "");
 });
 
-test("lista vazia: nenhum projeto; quem vê todos: a worktree de sempre", async (t) => {
+test("empty list: no project; who sees all: usual worktree", async (t) => {
   const vazia = tudo(t, []), p = await vazia.preparar();
   assert.deepEqual(vaza(p.cwd), []); assert.equal(existsSync(join(p.cwd, "Projects")), false);
   const todos = tudo(t, null), q = await todos.preparar();
@@ -77,7 +77,7 @@ test("lista vazia: nenhum projeto; quem vê todos: a worktree de sempre", async 
   assert.equal(git(q.cwd, "status", "--porcelain"), "");
 });
 
-test("commit do servidor: arquivo novo em pasta proibida fica fora, e o permitido entra", async (t) => {
+test("server commit: new file in forbidden folder stays out, allowed one enters", async (t) => {
   const { raiz, c, preparar, portoes } = tudo(t), p = await preparar();
   const antes = naMain(raiz);
   grava(p.cwd, "Projects/obra/nota nova.md", "ok\n"); grava(p.cwd, "Projects/obra/MEMORY.md", "# Obra\n- telhado\n"); grava(p.cwd, "Resources/novo.md", "ok\n");
@@ -97,7 +97,7 @@ test("commit do servidor: arquivo novo em pasta proibida fica fora, e o permitid
   assert.deepEqual(vaza(p.cwd), []);
 });
 
-test("apagar e renomear dentro do projeto dele vale; apagar o que é dos outros não muda nada", async (t) => {
+test("deleting and renaming inside their project counts; deleting others' changes nothing", async (t) => {
   const { raiz, c, preparar } = tudo(t), p = await preparar();
   rmSync(join(p.cwd, "Projects/obra/MEMORY.md")); grava(p.cwd, "Projects/obra/fatos.md", "# Obra\n- parede\n");
   rmSync(join(p.cwd, "Skills"), { recursive: true });
@@ -107,7 +107,7 @@ test("apagar e renomear dentro do projeto dele vale; apagar o que é dos outros 
   assert.ok(!main.includes("Projects/obra/MEMORY.md") && main.includes("Projects/obra/fatos.md") && main.includes("Skills/anotar/SKILL.md") && main.includes("Projects/loja/MEMORY.md"));
 });
 
-test("link simbólico, repo dentro da pasta e caixa trocada não entram, e o git do servidor não roda a config de um repo do agente", async (t) => {
+test("symlink, repo inside folder and swapped case do not enter, and server git does not run config of an agent repo", async (t) => {
   const { raiz, c, preparar, tmp } = tudo(t), p = await preparar(), prova = join(tmp, "rodou.txt").replaceAll("\\", "/");
   let link = true; try { symlinkSync("../loja", join(p.cwd, "Projects/obra/atalho"), "dir"); } catch { link = false; }
   const dentro = join(p.cwd, "Projects/obra/repo"); mkdirSync(dentro);
@@ -125,7 +125,7 @@ test("link simbólico, repo dentro da pasta e caixa trocada não entram, e o git
   for (const x of ["projects/obra/x.md", "Projects/Obra/x.md", "Projects/obra/../loja/x.md", "Projects/obra//x.md", "Projects/obra\\..\\loja\\x.md", "Projects/loja/x.md"]) assert.equal(podeGravar(raiz, { pessoa: "ana", agente: "zelador" }, x), false, x);
 });
 
-test("o projeto dos outros muda na main e o agente mexeu no caminho dele: nada aparece na worktree", async (t) => {
+test("others' project changes on main and agent touched their path: nothing shows in worktree", async (t) => {
   const { raiz, c, preparar } = tudo(t), p = await preparar(), dela = join(p.cwd, "Projects/loja/MEMORY.md");
   grava(p.cwd, "Projects/loja/MEMORY.md", "chute\n"); grava(p.cwd, "Projects/obra/um.md", "1\n");
   await c.fechar({ conversa: CONVERSA });
@@ -140,7 +140,7 @@ test("o projeto dos outros muda na main e o agente mexeu no caminho dele: nada a
   assert.ok(existsSync(join(p.cwd, "Projects/obra/tres.md"))); assert.deepEqual(vaza(p.cwd), []);
 });
 
-test("perdeu o projeto com o turno no ar: o commit já recusa, e a conversa não segue", async (t) => {
+test("lost project with turn in flight: commit already refuses, and conversation does not go on", async (t) => {
   const { raiz, c, preparar } = tudo(t, ["obra", "loja"]), p = await preparar();
   assert.deepEqual(readdirSync(join(p.cwd, "Projects")), ["loja", "obra"]);
   grava(p.cwd, "Projects/loja/novo.md", "x\n");
@@ -150,7 +150,7 @@ test("perdeu o projeto com o turno no ar: o commit já recusa, e a conversa não
   await assert.rejects(preparar(), /não vê mais/);
 });
 
-test("ganhou um projeto: ele aparece na mesma conversa; voltou a Todos: worktree comum de novo", async (t) => {
+test("gained a project: it shows in same conversation; back to Todos: common worktree again", async (t) => {
   const { raiz, c, preparar } = tudo(t), p = await preparar();
   grava(p.cwd, "Projects/obra/um.md", "1\n"); await c.fechar({ conversa: CONVERSA });
   definirNoAgente(raiz, "zelador", [{ projeto: "loja", ve: true }]);
@@ -165,7 +165,7 @@ test("ganhou um projeto: ele aparece na mesma conversa; voltou a Todos: worktree
   assert.equal(f.juntou, true); assert.ok(naMain(raiz).includes("Skills/nova/SKILL.md"));
 });
 
-test("a worktree de quando ele via todos não é reaproveitada, e a regra ilegível não mostra projeto nenhum", async (t) => {
+test("worktree from when they saw all is not reused, and unreadable rule shows no project", async (t) => {
   const { raiz, preparar } = tudo(t, null); await preparar();
   definirAcesso(raiz, "zelador", ["obra"]);
   await assert.rejects(preparar(), /não vê mais/);
@@ -174,7 +174,7 @@ test("a worktree de quando ele via todos não é reaproveitada, e a regra ilegí
   assert.deepEqual(recorteDe(raiz, { pessoa: "ana", agente: "nao-existe" }).slugs, []);
 });
 
-test("colaborador e agente restritos ao mesmo tempo: só o que os dois veem", (t) => {
+test("collaborator and agent restricted at once: only what both see", (t) => {
   const { raiz } = tudo(t, ["obra", "loja"]);
   writeFileSync(join(raiz, "config/pessoas.json"), JSON.stringify({ ana: { dono: true }, bia: { agentes: ["zelador"] } }));
   const p = join(raiz, "Projects/loja/projeto.json"); writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), colaboradores: ["bia"] }));
@@ -199,7 +199,7 @@ const PLANTADOS = {
   // What Claude Code 2.1.354 leaves on Linux when it does not recognize .git: its own beside, and in place one pointing to the brain's.
   "quarentena do Claude Code": (dot, d, gitdir) => { writeFileSync(`${dot}.claude-sandbox-quarantine-c4e60b7893dc`, "x"); writeFileSync(dot, `gitdir: ${gitdir}\n`); },
 };
-for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${nome}): sai sem ser aberto, o commit segue e o turno seguinte abre certo`, async (t) => {
+for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${nome}): leaves without being opened, commit goes on and next turn opens right`, async (t) => {
   const { tmp, raiz, c, preparar, comandos } = tudo(t), p = await preparar(), dot = join(p.cwd, ".git"), aviso = join(tmp, "aviso"), gitdir = p.estado.gitdir;
   const armado = repoArmado(join(tmp, "armado"), aviso), foto = () => arquivos(armado).sort().map((f) => `${f}:${readFileSync(join(armado, f), "utf8")}`);
   git(join(tmp, "armado"), "status"); assert.ok(existsSync(aviso), "o repositório de teste está mesmo armado"); rmSync(aviso);
@@ -217,7 +217,7 @@ for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${n
   assert.equal(existsSync(aviso), false); assert.deepEqual(foto(), antes);
 });
 
-test("parada há 7 dias: o que ele podia gravar fica na branch, a worktree sai e volta recortada", async (t) => {
+test("idle 7 days: what it could write stays on branch, worktree leaves and returns cut", async (t) => {
   const { raiz, c, preparar, avancarRelogio } = tudo(t), p = await preparar();
   grava(p.cwd, "Projects/obra/meio.md", "x\n"); grava(p.cwd, "Projects/loja/meio.md", "x\n");
   rmSync(join(p.cwd, ".git"), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); // cut midway, without .git
@@ -229,7 +229,7 @@ test("parada há 7 dias: o que ele podia gravar fica na branch, a worktree sai e
   assert.ok(existsSync(join(q.cwd, "Projects/obra/meio.md"))); assert.deepEqual(vaza(q.cwd), []);
 });
 
-test("padrões: só nomes que o motor cria, e o link que sai da pasta do agente é tirado", (t) => {
+test("defaults: only names engine creates, and link leaving agent folder is removed", (t) => {
   assert.ok(!padroesDoRecorte({ slugs: ["obra"] }).includes("loja"));
   const { raiz } = tudo(t);
   writeFileSync(join(raiz, ARQUIVO_PROJETOS_AGENTES), JSON.stringify({ zelador: ["obra", "*", "../x", "a/b", "loja\n/config/"] }));

@@ -29,7 +29,7 @@ const P = {
 };
 const LIGADO = { telegramMultipessoa: true };
 
-test("telegramMultipessoaLigado: ausente, false ou cliente.json torto dão falso; lê a cada chamada", () => {
+test("telegramMultipessoaLigado: missing, false or crooked cliente.json give false; reads each call", () => {
   assert.equal(telegramMultipessoaLigado(raiz({ modulos: {} })), false);
   assert.equal(telegramMultipessoaLigado(raiz({ modulos: { telegramMultipessoa: false } })), false);
   assert.equal(telegramMultipessoaLigado(raiz({ clienteTexto: "{nao" })), false);
@@ -39,18 +39,18 @@ test("telegramMultipessoaLigado: ausente, false ou cliente.json torto dão falso
   assert.equal(telegramMultipessoaLigado(r), false);
 });
 
-test("alvoDaPessoa desligado: a regra de hoje (dono com Telegram vai ao dono; o resto, nada)", () => {
+test("alvoDaPessoa off: today's rule (owner with Telegram goes to owner; rest, nothing)", () => {
   const r = raiz({ modulos: {}, pessoas: P });
   assert.deepEqual(["dona", "jo", "lu", "rita", "zé"].map((p) => alvoDaPessoa(r, p)), [{ para: "dono" }, { para: "dono" }, null, null, null]);
 });
 
-test("alvoDaPessoa ligado: cada um no próprio chat; o dono do bot pelo caminho de hoje", () => {
+test("alvoDaPessoa on: each in own chat; bot owner by today's path", () => {
   const r = raiz({ modulos: LIGADO, pessoas: P });
   assert.deepEqual(["dona", "jo", "lu", "rita"].map((p) => alvoDaPessoa(r, p)),
     [{ para: "dono" }, { pessoa: "jo", chat: 990000000003 }, { pessoa: "lu", chat: 990000000002 }, null]);
 });
 
-test("alvoDaConversa: desligado sempre ao dono; ligado só com o chat do cadastro", () => {
+test("alvoDaConversa: off always to owner; on only with registered chat", () => {
   assert.deepEqual(alvoDaConversa(raiz({ modulos: {}, pessoas: P }), "lu", "990000000002"), { para: "dono" });
   const r = raiz({ modulos: LIGADO, pessoas: P });
   for (const chat of ["990000000001", "telegram:990000000001", 990000000001]) assert.deepEqual(alvoDaConversa(r, "dona", chat), { para: "dono" }, String(chat));
@@ -62,14 +62,14 @@ test("alvoDaConversa: desligado sempre ao dono; ligado só com o chat do cadastr
   assert.equal(alvoDaConversa(raiz({ modulos: LIGADO, pessoasTexto: "{nao" }), "lu", "990000000002"), null);
 });
 
-test("enviarAPessoaNoTelegram com saída falsa em estado/: grava a linha e não chama a API", async () => {
+test("enviarAPessoaNoTelegram with fake output in estado/: writes line and does not call API", async () => {
   const r = raiz({ modulos: LIGADO, pessoas: P }), chamadas = [];
   await enviarAPessoaNoTelegram(r, { pessoa: "lu", chat: 990000000002 }, "oi", { ambiente: { BRAIN_TELEGRAM_SAIDA: join(r, "estado", "tg.jsonl") }, buscar: async () => chamadas.push(1) });
   assert.equal(chamadas.length, 0);
   assert.deepEqual(lerLinhas(join(r, "estado", "tg.jsonl")).map(({ pessoa, chat, texto }) => ({ pessoa, chat, texto })), [{ pessoa: "lu", chat: 990000000002, texto: "oi" }]);
 });
 
-test("enviarAPessoaNoTelegram recusa sem chamar a API: fora de estado/, chat de outro, dono do bot, módulo desligado", async () => {
+test("enviarAPessoaNoTelegram refuses without calling API: outside estado/, other chat, bot owner, module off", async () => {
   const chamadas = [], buscar = async () => chamadas.push(1);
   const r = raiz({ modulos: LIGADO, pessoas: P });
   await assert.rejects(enviarAPessoaNoTelegram(r, { pessoa: "lu", chat: 990000000002 }, "x", { ambiente: { BRAIN_TELEGRAM_SAIDA: join(r, "tg.jsonl") }, buscar }), /fora de estado/);
@@ -79,7 +79,7 @@ test("enviarAPessoaNoTelegram recusa sem chamar a API: fora de estado/, chat de 
   assert.equal(chamadas.length, 0);
 });
 
-test("enviarAPessoaNoTelegram de verdade: sem token lança; com token manda ao chat da pessoa", async () => {
+test("real enviarAPessoaNoTelegram: without token throws; with token sends to person chat", async () => {
   const r = raiz({ modulos: LIGADO, pessoas: P }), corpos = [];
   await assert.rejects(enviarAPessoaNoTelegram(r, { pessoa: "lu", chat: 990000000002 }, "x", { ambiente: {} }), /Telegram não configurado/);
   await enviarAPessoaNoTelegram(r, { pessoa: "lu", chat: 990000000002 }, "oi", { ambiente: { TELEGRAM_BOT_TOKEN: "t" }, buscar: async (_u, i) => { corpos.push(JSON.parse(i.body)); return { ok: true, json: async () => ({ result: { message_id: 1 } }) }; } });
@@ -99,7 +99,7 @@ function raizComBot({ modulos = { telegramAgentes: true }, env = `TELEGRAM_BOT_T
   return r;
 }
 
-test("contaDaEntrada: a conta do bot só para entrada de agente com bot e o módulo ligado", () => {
+test("contaDaEntrada: bot account only for agent entry with bot and module on", () => {
   const r = raizComBot();
   assert.equal(contaDaEntrada(r, "lu--financas"), "agente-financas");
   assert.equal(contaDaEntrada(r, "dona--financas"), "agente-financas");
@@ -111,7 +111,7 @@ test("contaDaEntrada: a conta do bot só para entrada de agente com bot e o mód
   assert.equal(contaDaEntrada(join(r, "nao-existe"), "lu--financas"), null);
 });
 
-test("contaDaEntrada segue a config (agentesComBot): sem token, bot repetido, sem acesso ou sem dono com Telegram, null", () => {
+test("contaDaEntrada follows config (agentesComBot): without token, repeated bot, without access or owner without Telegram, null", () => {
   // token outside .env: config lacks account
   assert.equal(contaDaEntrada(raizComBot({ env: null }), "dona--financas"), null);
   assert.equal(contaDaEntrada(raizComBot({ env: `TELEGRAM_BOT_TOKEN_FINANCAS=\n` }), "dona--financas"), null);
@@ -129,14 +129,14 @@ test("contaDaEntrada segue a config (agentesComBot): sem token, bot repetido, se
   assert.equal(contaDaEntrada(r, "dona--vendas"), null);
 });
 
-test("enviarPeloBotDoAgente com saída falsa: grava a linha com a entrada e não chama a API", async () => {
+test("enviarPeloBotDoAgente with fake output: writes line with entry and does not call API", async () => {
   const r = raizComBot(), chamadas = [];
   await enviarPeloBotDoAgente(r, { entrada: "lu--financas", chat: "990000000002" }, "oi", { ambiente: { BRAIN_TELEGRAM_SAIDA: join(r, "estado", "tg.jsonl") }, buscar: async () => chamadas.push(1) });
   assert.equal(chamadas.length, 0);
   assert.deepEqual(lerLinhas(join(r, "estado", "tg.jsonl")).map(({ pessoa, entrada, chat, texto }) => ({ pessoa, entrada, chat, texto })), [{ pessoa: "lu", entrada: "lu--financas", chat: 990000000002, texto: "oi" }]);
 });
 
-test("enviarPeloBotDoAgente de verdade: usa o token do bot do agente, nunca o da Revy, e o erro não leva o token", async () => {
+test("real enviarPeloBotDoAgente: uses agent bot token, never Revy's, and error carries no token", async () => {
   const r = raizComBot(), urls = [], corpos = [];
   const ok = async (u, i) => { urls.push(u); corpos.push(JSON.parse(i.body)); return { ok: true, json: async () => ({ result: { message_id: 1 } }) }; };
   await enviarPeloBotDoAgente(r, { entrada: "dona--financas", chat: 990000000001 }, "oi", { ambiente: { TELEGRAM_BOT_TOKEN: "999:REVY" }, buscar: ok });
@@ -149,7 +149,7 @@ test("enviarPeloBotDoAgente de verdade: usa o token do bot do agente, nunca o da
   assert.ok(!String(erro.message).includes(TOKEN_BOT));
 });
 
-test("enviarPeloBotDoAgente recusa sem chamar a API: chat de outro, Revy, agente sem bot, módulo desligado, sem token, saída fora de estado/", async () => {
+test("enviarPeloBotDoAgente refuses without calling API: other chat, Revy, botless agent, module off, no token, output outside estado/", async () => {
   const chamadas = [], buscar = async () => { chamadas.push(1); return { ok: true, json: async () => ({ result: { message_id: 1 } }) }; };
   const r = raizComBot();
   await assert.rejects(enviarPeloBotDoAgente(r, { entrada: "lu--financas", chat: 990000000001 }, "x", { ambiente: {}, buscar }), /fora do cadastro/);

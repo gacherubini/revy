@@ -20,38 +20,38 @@ const DE_FORA = {
   COMPOSE_PROJECT_NAME: "outro", COMPOSE_FILE: "outro.yml",
 };
 
-test("chave de modelo, OPENCLAW_* e COMPOSE_* de fora não passam; o resto do ambiente passa", (t) => {
+test("model key, OPENCLAW_* and COMPOSE_* from outside do not pass; the rest of environment does", (t) => {
   const ws = workspace(t);
   assert.deepEqual(ambienteLocal(ws, { ambiente: { ...DE_FORA, HOME: "/casa", BRAIN_PERFIL: "revy", ANTHROPIC_LOG: "x" } }), { HOME: "/casa", BRAIN_PERFIL: "revy", ANTHROPIC_LOG: "x" });
 });
 
-test("os valores do .env do workspace entram e vencem os de fora, lidos como o node --env-file lê", (t) => {
+test("workspace .env values enter and beat outside ones, read as node --env-file reads", (t) => {
   const ws = workspace(t, "# nota\nOPENCODE_API_KEY=do-workspace # minha\nOPENCLAW_GATEWAY_TOKEN='abc'\nBRAIN_DB_PORTA=5999\nVAZIA=\n");
   assert.deepEqual(ambienteLocal(ws, { ambiente: { ...DE_FORA, BRAIN_DB_PORTA: "5434" } }), {
     OPENCODE_API_KEY: "do-workspace", OPENCLAW_GATEWAY_TOKEN: "abc", BRAIN_DB_PORTA: "5999", VAZIA: "",
   });
 });
 
-test("PATH e TZ do ambiente ficam, mesmo com outros no .env", (t) => {
+test("environment PATH and TZ stay, even with others in .env", (t) => {
   const ws = workspace(t, "PATH=/do-env\nTZ=UTC\n");
   assert.deepEqual(ambienteLocal(ws, { ambiente: { Path: "x", TZ: "America/Sao_Paulo" }, plataforma: "win32" }), { Path: "x", TZ: "America/Sao_Paulo" });
   assert.deepEqual(ambienteLocal(ws, { ambiente: {}, plataforma: "linux" }), { PATH: "/do-env", TZ: "UTC" });
 });
 
-test("no Windows o nome casa sem diferença de caixa, e o do .env não vira uma segunda chave; no Linux são nomes diferentes", (t) => {
+test("on Windows name matches case-insensitively, and .env one does not become a second key; on Linux they are different names", (t) => {
   const ws = workspace(t, "BRAIN_DB_PORTA=5999\n");
   const ambiente = { Anthropic_Api_Key: "x", openclaw_home: "/outro", compose_project_name: "outro", brain_db_porta: "5434" };
   assert.deepEqual(ambienteLocal(ws, { ambiente, plataforma: "win32" }), { BRAIN_DB_PORTA: "5999" });
   assert.deepEqual(ambienteLocal(ws, { ambiente, plataforma: "linux" }), { ...ambiente, BRAIN_DB_PORTA: "5999" });
 });
 
-test("não mexe no ambiente recebido", (t) => {
+test("does not touch received environment", (t) => {
   const ambiente = { ...DE_FORA };
   ambienteLocal(workspace(t), { ambiente });
   assert.deepEqual(ambiente, DE_FORA);
 });
 
-test("comNaFrenteDoPath: PATH e Path juntos viram uma chave só, com o valor do Path", () => {
+test("comNaFrenteDoPath: PATH and Path together become one key, with Path value", () => {
   assert.deepEqual(comNaFrenteDoPath({ PATH: "velho", Path: "atual", A: "1" }, ["a", "b"]), { Path: ["a", "b", "atual"].join(delimiter), A: "1" });
   assert.deepEqual(comNaFrenteDoPath({ PATH: "/usr/bin" }, ["/node"]), { PATH: ["/node", "/usr/bin"].join(delimiter) });
   assert.deepEqual(comNaFrenteDoPath({}, ["/node"]), { PATH: "/node" });

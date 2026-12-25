@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { FASES, LI, LINHAS, avisoInterno, comecoDaRapida, linhaDaEtapa } from "./voz.mjs";
 import { NADA_LIGADO, SEM_TESTES } from "./esteira.mjs";
 
-test("linhas do servidor: singular, plural e sem prometer a volta quando o card travou", () => {
+test("server lines: singular, plural and no promise of return when card blocked", () => {
   assert.equal(LINHAS.testesFalharam(), "Um teste falhou. Voltei para arrumar.");
   assert.equal(LINHAS.testesFalharam(false), "Um teste falhou.");
   assert.equal(LINHAS.qaDevolveu(1), "O teste achou 1 problema. Voltei para arrumar.");
@@ -11,18 +11,18 @@ test("linhas do servidor: singular, plural e sem prometer a volta quando o card 
   assert.equal(LINHAS.reviewDevolveu(3, false), "A revisão achou 3 problemas.");
 });
 
-test("o começo da rápida usa o título sem a pontuação do fim", () => {
+test("rapid start uses title without trailing punctuation", () => {
   assert.equal(comecoDaRapida("Troca o texto do botão."), "É uma tarefa rápida. Já vou fazer: Troca o texto do botão. Se não for isso, me fala.");
 });
 
-test("nenhum texto do servidor usa travessão nem passa de uma linha", () => {
+test("no server text uses dash or passes one line", () => {
   for (const x of [...Object.values(FASES), ...Object.values(LINHAS)]) {
     const texto = typeof x === "function" ? x(2, ["Azul"]) : x;
     assert.doesNotMatch(texto, /[—–\n]/, texto);
   }
 });
 
-test("linhas de quem leu: hora em BRT, com o dia quando não é hoje", () => {
+test("who-read lines: time in BRT, with day when not today", () => {
   const agora = Date.parse("2026-12-13T15:00:00Z");
   assert.equal(LI.naFase(FASES.testes), "Li. Estou rodando os testes e já te respondo.");
   assert.equal(LI.noLimite(new Date("2026-12-13T17:10:00Z"), agora), "Li. Bati o limite de uso. Volto às 14:10 e já te respondo.");
@@ -30,7 +30,7 @@ test("linhas de quem leu: hora em BRT, com o dia quando não é hoje", () => {
 });
 
 // Card notices: internal ones (pipeline solved and went on) go inside block; owner ones (only they solve) stay visible.
-test("avisos: internos pela marca ou pelo texto antigo; o resto pede o dono", () => {
+test("notices: internal by mark or old text; rest asks owner", () => {
   const internos = [
     "Os testes que falharam já falham na main; segui.",
     SEM_TESTES,
@@ -56,7 +56,7 @@ test("avisos: internos pela marca ou pelo texto antigo; o resto pede o dono", ()
   assert.equal(avisoInterno({ texto: internos[0], interno: false }), false);
 });
 
-test("andamento: as linhas de etapa entram no bloco; PR, deploy e o Li. ficam na conversa", () => {
+test("progress: stage lines enter block; PR, deploy and Li. stay in conversation", () => {
   for (const c of ["qa", "review", "conflito", "testes", "testes-falharam", "testes-passaram", "nivel", "qa-devolveu", "review-devolveu"]) assert.equal(linhaDaEtapa(c), true, c);
   for (const c of ["pr", "main", "no-ar", "subindo", "segurando:abc", "li-12", "li-parado-3", "desisti", undefined]) assert.equal(linhaDaEtapa(c), false, String(c));
 });

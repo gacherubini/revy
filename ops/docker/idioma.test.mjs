@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { primeiraEntrada } from "./entrada.mjs";
 import { noIdioma } from "./idioma.mjs";
 
-test("em português, ou sem tradução, a linha sai como veio", () => {
+test("in Portuguese, or without translation, line comes as it came", () => {
   assert.equal(noIdioma("pt", "agentes: prontos"), "agentes: prontos");
   assert.equal(noIdioma("en", "uma linha qualquer"), "uma linha qualquer");
 });
 
-test("em inglês, com os valores no lugar", () => {
+test("in English, with values in place", () => {
   assert.equal(noIdioma("en", "agentes: prontos"), "agents: ready");
   assert.equal(noIdioma("en", "usuário: abc$1-x"), "username: abc$1-x");
   const dono = "dono", ws = mkdtempSync(join(tmpdir(), "idioma-")); mkdirSync(join(ws, "estado", "conexoes"), { recursive: true });
@@ -20,12 +20,12 @@ test("em inglês, com os valores no lugar", () => {
 });
 
 // conferir.sh runs in CI and shows log when something fails: what opens dashboard cannot appear in any language.
-test("o conferir.sh esconde a senha e os endereços que entram, nos dois idiomas", () => {
+test("conferir.sh hides password and entry addresses, in both languages", () => {
   const texto = readFileSync(new URL("./conferir.sh", import.meta.url), "utf8");
   assert.match(texto, /grep -vE 'senha:\|password:\|\/entrar\/'/);
 });
 
-test("os erros da chave e do terminal, que a pessoa lê ao restaurar, têm inglês", () => {
+test("key and terminal errors, which person reads on restore, have English", () => {
   const ler = (arquivo) => readFileSync(new URL(arquivo, import.meta.url), "utf8");
   const frases = [...ler("../operacao/cifra.mjs").matchAll(/throw erro\("([^"]+)"\)/g), ...ler("../comum/terminal.mjs").matchAll(/erroComCodigo\("([^"]+)"/g)].map(([, f]) => f);
   assert.ok(frases.length >= 5, frases.join("\n"));
@@ -33,7 +33,7 @@ test("os erros da chave e do terminal, que a pessoa lê ao restaurar, têm ingl�
 });
 
 // Docker log keeps first start: saying password "appears only once" is false.
-test("nem o registro nem os guias prometem que a senha aparece uma vez só", () => {
+test("neither log nor guides promise password shows only once", () => {
   for (const arquivo of ["./entrada.mjs", "./idioma.mjs", "../../docs/docker.md", "../../docs/en/docker.md"]) {
     assert.doesNotMatch(readFileSync(new URL(arquivo, import.meta.url), "utf8"), /só desta vez|só uma vez|only this once|shown only once/, arquivo);
   }

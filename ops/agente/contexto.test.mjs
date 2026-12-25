@@ -12,7 +12,7 @@ function pasta(t, arquivos) {
   return p;
 }
 
-test("o OpenClaw não injeta RULES, WORKSPACE, TOOLS e SKILLS: o contexto extra leva os quatro, nessa ordem", (t) => {
+test("OpenClaw does not inject RULES, WORKSPACE, TOOLS and SKILLS: extra context carries the four, in this order", (t) => {
   assert.deepEqual(ARQUIVOS_DO_CONTEXTO, ["RULES.md", "WORKSPACE.md", "TOOLS.md", "SKILLS.md"]);
   const p = pasta(t, { "SKILLS.md": "| `fonte` | fato |\n", "RULES.md": "8. Não invento, e cito.\n", "WORKSPACE.md": "Spaces/ por cliente\n", "TOOLS.md": "`mcp:brain:brain__ler`\n" });
   const texto = contextoExtra(p);
@@ -26,7 +26,7 @@ test("o OpenClaw não injeta RULES, WORKSPACE, TOOLS e SKILLS: o contexto extra 
   assert.match(texto, /tabela do SKILLS\.md já basta/);
 });
 
-test("o contexto diz o dia da semana e a data de São Paulo (o Temporal Context do OpenClaw só traz a data)", (t) => {
+test("context says weekday and São Paulo date (OpenClaw Temporal Context only brings date)", (t) => {
   // 9 Nov 2026 is a Monday; the model guessed "Saturday" on 9 Nov.
   assert.equal(linhaDeData(new Date("2026-11-09T15:00:00Z")), "segunda-feira, 9 de novembro de 2026");
   assert.equal(linhaDeData(new Date("2026-11-10T02:30:00Z")), "segunda-feira, 9 de novembro de 2026", "02:30 UTC ainda é noite de segunda em São Paulo");
@@ -36,12 +36,12 @@ test("o contexto diz o dia da semana e a data de São Paulo (o Temporal Context 
   assert.equal(contextoExtra(pasta(t, {}), { agora: new Date("2026-11-09T15:00:00Z") }), "");
 });
 
-test("dia da semana de SP depois das 21h em UTC (aceita o instante em ms)", () => {
+test("SP weekday after 21h UTC (accepts instant in ms)", () => {
   // 00:30 UTC of 1 Dec is still Monday, 30 Nov, in São Paulo (21:30).
   assert.match(linhaDeData(Date.parse("2026-12-01T00:30:00Z")), /segunda-feira, 30 de novembro de 2026/);
 });
 
-test("arquivo ausente fica de fora; pasta sem nenhum devolve vazio", (t) => {
+test("missing file stays out; folder with none returns empty", (t) => {
   const p = pasta(t, { "SKILLS.md": "| `anotar` | anota |\n" });
   const texto = contextoExtra(p);
   assert.match(texto, /## SKILLS\.md/);
@@ -50,7 +50,7 @@ test("arquivo ausente fica de fora; pasta sem nenhum devolve vazio", (t) => {
   assert.equal(contextoExtra(undefined), "");
 });
 
-test("arquivo grande é cortado com aviso, para não estourar o prompt", (t) => {
+test("large file is cut with notice, not to blow prompt", (t) => {
   const p = pasta(t, { "RULES.md": "x".repeat(20_000) });
   const texto = contextoExtra(p, { maxPorArquivo: 1000 });
   assert.ok(texto.length < 1800);
@@ -58,14 +58,14 @@ test("arquivo grande é cortado com aviso, para não estourar o prompt", (t) => 
 });
 
 const fora = [{ nome: "composio", apps: ["gmail", "googlecalendar"], desde: 1 }];
-test("quem usa a integração é avisado; quem não usa, não", () => {
+test("who uses integration is warned; who does not, no", () => {
   assert.equal(avisoDeQueda(fora, ["read", "composio_ana__GMAIL_FETCH_EMAILS"]), "Fora do ar agora: gmail, googlecalendar. Se o pedido depender disso, tento uma vez; se falhar, digo em uma frase a quem pediu que não consegui acessar a integração.");
   assert.doesNotMatch(avisoDeQueda(fora, ["composio__X"]), /\bparo\b/);
   assert.equal(avisoDeQueda(fora, ["read", "brain_bia__*"]), "");
   assert.equal(avisoDeQueda([], ["composio__X"]), "");
 });
 
-test("permissoesDoPerfil lê o allow e o deny da entrada, e devolve vazio sem config", () => {
+test("permissoesDoPerfil reads entry allow and deny, and returns empty without config", () => {
   const estado = mkdtempSync(join(tmpdir(), "perm-"));
   assert.deepEqual(permissoesDoPerfil(estado, "ana"), { allow: [], deny: [] });
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify({ agents: { entries: { ana: { tools: { allow: ["a"], deny: ["b"] } } } } }));

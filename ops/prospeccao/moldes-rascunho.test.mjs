@@ -45,7 +45,7 @@ const ARGS = {
   fotos: [{ slot: "assets/hero-1600.webp", foto: "unsplash-AbC123", alt: "Rosto" }],
 };
 
-test("montarRascunho copia a base, grava a vitrine inteira e o conteúdo, referencia a foto do Unsplash sem arquivo e passa na conferência do molde", (t) => {
+test("montarRascunho copies base, writes whole vitrine and content, references Unsplash photo without file and passes mold check", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: ARGS });
   assert.match(r.pasta, /^estetica\.[0-9a-f]{8}$/);
@@ -74,7 +74,7 @@ test("montarRascunho copia a base, grava a vitrine inteira e o conteúdo, refere
   assert.equal(aplicarConteudo("x", null), "x");
 });
 
-test("montarRascunho com foto do Pexels copia o arquivo para assets/ e não põe crédito do Unsplash", (t) => {
+test("montarRascunho with Pexels photo copies file to assets/ and puts no Unsplash credit", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, fotos: [{ slot: "assets/hero-1600.webp", foto: "pexels-42" }] } });
   const pasta = rascunhoDe(agente, r.pasta);
@@ -85,7 +85,7 @@ test("montarRascunho com foto do Pexels copia o arquivo para assets/ e não põe
   assert.ok(!montarHtmlSite(readFileSync(join(pasta, "index.html"), "utf8"), { nome: "Loja Exemplo" }, molde).includes("fotos-credito"));
 });
 
-test("montarRascunho recusa nome com traversal, base que não existe, vitrine incompleta, foto não baixada e trecho que não existe, sem deixar pasta", (t) => {
+test("montarRascunho refuses traversal name, missing base, incomplete vitrine, undownloaded photo and missing excerpt, without leaving folder", (t) => {
   const { raiz, agente } = cenario(t);
   for (const nome of ["../x", "a/b", "Estetica", "", "x".repeat(41), "-x", "estetica\\..\\y"]) assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome } }), (e) => e.status === 400, nome);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, base: "../../x" } }), /base/);
@@ -103,14 +103,14 @@ test("montarRascunho recusa nome com traversal, base que não existe, vitrine in
   assert.throws(() => rascunhoDe(agente, "estetica.00000000"), (e) => e.status === 404);
 });
 
-test("nome que já existe só com atualizar: true; atualizar um que não existe é recusado", (t) => {
+test("existing name only with atualizar: true; updating nonexistent refused", (t) => {
   const { raiz, agente } = cenario(t);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome: "moveis" } }), (e) => e.status === 409);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, atualizar: true } }), /Não existe molde estetica/);
   assert.ok(montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome: "moveis", atualizar: true } }).atualizar);
 });
 
-test("instalarMolde põe o rascunho em config/prospeccao/moldes/<nome>/; nome que já existe sem atualizar dá 409; atualizar troca a pasta", (t) => {
+test("instalarMolde puts draft in config/prospeccao/moldes/<name>/; existing name without atualizar gives 409; atualizar swaps folder", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: ARGS });
   const feito = instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "estetica", pasta: r.pasta } });
@@ -130,7 +130,7 @@ test("instalarMolde põe o rascunho em config/prospeccao/moldes/<nome>/; nome qu
   assert.deepEqual(readdirSync(join(raiz, "config", "prospeccao", "moldes")).sort(), ["estetica", "moveis"], "sem pasta temporária sobrando");
 });
 
-test("commitarMolde: só a pasta do molde, mensagem em inglês; git ocupado tenta de novo e vira pendente; erro do git não lança", async () => {
+test("commitarMolde: only mold folder, English message; busy git retries and becomes pending; git error does not throw", async () => {
   let pedido;
   assert.equal(await commitarMolde({ raiz: "/r", caminho: "config/prospeccao/moldes/estetica/", nome: "estetica", atualizou: false, sincronizar: async (o) => { pedido = o; return { status: "local" }; } }), "feito");
   assert.deepEqual(pedido, { raiz: "/r", mensagem: "Add preview mold estetica", apenas: ["config/prospeccao/moldes/estetica/"] });
@@ -142,7 +142,7 @@ test("commitarMolde: só a pasta do molde, mensagem em inglês; git ocupado tent
   assert.equal(await commitarMolde({ raiz: "/r", caminho: "c/", nome: "x", sincronizar: () => { throw new Error("boom"); } }), "falhou");
 });
 
-test("vitrineCompleta pede todos os tokens; resumo sem mudança diz só a vitrine", () => {
+test("vitrineCompleta asks all tokens; unchanged summary says only vitrine", () => {
   assert.deepEqual(vitrineCompleta(VITRINE), VITRINE);
   assert.throws(() => vitrineCompleta(null), /todos os tokens/);
   assert.throws(() => vitrineCompleta({ ...VITRINE, outro: 1 }), /desconhecido/);

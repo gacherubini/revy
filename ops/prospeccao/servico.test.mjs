@@ -84,7 +84,7 @@ async function novoLead(banco, extra = {}) {
   return inserirLead(banco, { agente: "vendas", canal: "whatsapp", nicho: "marmoraria", nome: "Loja Exemplo", telefone: TEL, chaveTelefone: "519999" + "0011", ...extra });
 }
 
-test("só com o token; rota desconhecida 404; agente comum, inválido e módulo desligado 403", comBanco, async (t) => {
+test("token only; unknown route 404; common agent, invalid and module off 403", comBanco, async (t) => {
   const { pasta, pedir } = await montar(t);
   const s = lerServico(pasta);
   const url = `http://127.0.0.1:${s.porta}`;
@@ -100,7 +100,7 @@ test("só com o token; rota desconhecida 404; agente comum, inválido e módulo 
   if (process.platform !== "win32") assert.equal((await import("node:fs")).statSync(join(pasta, "servico.json")).mode & 0o777, 0o600);
 });
 
-test("módulo desligado com o serviço de pé: o tique e o minuto encerram e a situação fica para o timer religar", comBanco, async (t) => {
+test("module off with service up: tick and minute end and status stays for timer to restart", comBanco, async (t) => {
   for (const relogio of ["tique", "minuto"]) {
     const c = await montar(t);
     await c.ligar();
@@ -112,7 +112,7 @@ test("módulo desligado com o serviço de pé: o tique e o minuto encerram e a s
   }
 });
 
-test("situação de agente sem bloco de prospecção (ou apagado) é limpa na subida", comBanco, async (t) => {
+test("status of agent without prospecting block (or deleted) cleared on startup", comBanco, async (t) => {
   const { pasta } = await montar(t, { antes: ({ pasta }) => {
     gravarSituacao(pasta, "fantasma", { final: "0001", desde: 1, situacao: "ligada" });
     gravarSituacao(pasta, "recados", { final: "0002", desde: 1, situacao: "ligada" });
@@ -120,14 +120,14 @@ test("situação de agente sem bloco de prospecção (ou apagado) é limpa na su
   assert.deepEqual(lerSituacoes(pasta), {});
 });
 
-test("módulo desligado: nenhuma rota abre sessão", comBanco, async (t) => {
+test("module off: no route opens session", comBanco, async (t) => {
   const { pedir, sockets } = await montar(t, { modulo: false });
   await assert.rejects(pedir("/conectar", { agente: "vendas" }), { status: 403 });
   await assert.rejects(pedir("/estado", { agente: "vendas" }), { status: 403 });
   assert.equal(sockets.length, 0);
 });
 
-test("conectar: QR, ligada com o final do número; a situação fica na pasta do serviço sem o número inteiro", comBanco, async (t) => {
+test("connect: QR, linked with number ending; status stays in service folder without whole number", comBanco, async (t) => {
   const { pasta, raiz, casa, pedir, ligar } = await montar(t);
   await ligar();
   assert.deepEqual(await pedir("/estado", { agente: "vendas" }), { estado: "ligada", qr: null, final: "0001" });
@@ -136,7 +136,7 @@ test("conectar: QR, ligada com o final do número; a situação fica na pasta do
   assert.equal(existsSync(join(pastaDaSessao(raiz, "vendas", { casa }), "creds.json")), true);
 });
 
-test("situação ligada gravada religa a sessão na subida, sem QR", comBanco, async (t) => {
+test("written linked status reconnects session on startup, without QR", comBanco, async (t) => {
   const { pedir, sockets } = await montar(t, {
     antes: ({ raiz, casa, pasta }) => {
       gravarSituacao(pasta, "vendas", { final: "0001", desde: 1, situacao: "ligada" });
@@ -151,7 +151,7 @@ test("situação ligada gravada religa a sessão na subida, sem QR", comBanco, a
   assert.equal(sockets.length, 1);
 });
 
-test("situação ligada sem credenciais na pasta: vira deslogada e avisa, sem abrir socket", comBanco, async (t) => {
+test("linked status without credentials in folder: becomes logged out and warns, without opening socket", comBanco, async (t) => {
   const { pasta, sockets, banco, telegrams } = await montar(t, { antes: ({ pasta }) => gravarSituacao(pasta, "vendas", { final: "0001", desde: 1, situacao: "ligada" }) });
   await ate(() => lerSituacoes(pasta).vendas?.situacao === "deslogada" && telegrams.length > 0); // notice goes after situation
   assert.equal(sockets.length, 0);
@@ -159,7 +159,7 @@ test("situação ligada sem credenciais na pasta: vira deslogada e avisa, sem ab
   assert.equal(telegrams.length, 1);
 });
 
-test("deslogado no celular: para, apaga a sessão e abre o aviso desconectado (sem lead) uma vez só", comBanco, async (t) => {
+test("logged out on phone: stops, deletes session and opens disconnected notice (leadless) once", comBanco, async (t) => {
   const { pasta, raiz, casa, banco, pedir, ligar, sockets, telegrams } = await montar(t);
   await ligar();
   sockets.at(-1).ev.emit("connection.update", queda(401));
@@ -173,7 +173,7 @@ test("deslogado no celular: para, apaga a sessão e abre o aviso desconectado (s
   assert.equal(sockets.length, 1);
 });
 
-test("desconectar tira a situação; sem sessão viva por um tempo o serviço sai e leva o servico.json", comBanco, async (t) => {
+test("disconnect removes status; without live session for a while service exits and takes servico.json", comBanco, async (t) => {
   const { pasta, pedir, ligar, servico, encerrou } = await montar(t, { ociosoMs: 50 });
   await ligar();
   await pedir("/desconectar", { agente: "vendas" });
@@ -186,7 +186,7 @@ test("desconectar tira a situação; sem sessão viva por um tempo o serviço sa
 });
 
 // Phase 2b: notice goes when agent will not answer (replies off); with them on round answers.
-test("chegou mensagem de lead: guarda, confere, avisa o dono e o texto dela não aparece em nenhuma saída", comBanco, async (t) => {
+test("lead message arrived: stores, checks, warns owner and her text shows in no output", comBanco, async (t) => {
   const c = await montar(t, { respostasLigadas: false });
   const lead = await novoLead(c.banco, { etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString() });
   await c.ligar();
@@ -199,7 +199,7 @@ test("chegou mensagem de lead: guarda, confere, avisa o dono e o texto dela não
   for (const saida of [...c.falas, JSON.stringify(c.telegrams)]) assert.doesNotMatch(saida, /SENTINELA|5551999990011/);
 });
 
-test("acordar manda a resposta na hora, o ack chega pela sessão e SIGTERM espera o registro", comBanco, async (t) => {
+test("acordar sends reply at once, ack arrives by session and SIGTERM waits record", comBanco, async (t) => {
   const c = await montar(t, { liberado: true });
   const lead = await novoLead(c.banco);
   await mudarControle(c.banco, "vendas", (x) => ({ ...x, envioLigado: true, envioLigadoEm: new Date(DIA - 30 * 86_400_000).toISOString() }));
@@ -218,7 +218,7 @@ test("acordar manda a resposta na hora, o ack chega pela sessão e SIGTERM esper
   for (const f of c.falas) assert.doesNotMatch(f, /5551999990011|Loja Exemplo|Oi, tudo bem/);
 });
 
-test("subida recupera o envio que ficou 'enviando': vira enviado sem confirmação e nada é reenviado", comBanco, async (t) => {
+test("startup recovers send stuck in 'enviando': becomes sent unconfirmed and nothing resent", comBanco, async (t) => {
   let envio;
   const c = await montar(t, {
     liberado: true,
@@ -232,7 +232,7 @@ test("subida recupera o envio que ficou 'enviando': vira enviado sem confirmaç�
   assert.equal(c.sockets.length, 0);
 });
 
-test("reaviso: só depois de 2 horas úteis desde o aviso visto, uma vez, e o aviso não leva texto de lead", comBanco, async (t) => {
+test("rewarn: only 2 business hours after seen notice, once, and notice carries no lead text", comBanco, async (t) => {
   const relogio = { agora: Date.parse("2026-12-03T14:30:00Z") }; // 11h30 in SP
   const c = await montar(t, { relogio });
   const lead = await novoLead(c.banco, { etapa: "abordada" });
@@ -255,7 +255,7 @@ test("reaviso: só depois de 2 horas úteis desde o aviso visto, uma vez, e o av
   assert.doesNotMatch(JSON.stringify(c.telegrams), /SENTINELA|5551999990011/);
 });
 
-test("reaviso conta só horas úteis: da sexta 17h às 9h de segunda não passou nem 1h", comBanco, async (t) => {
+test("rewarn counts business hours only: Friday 17h to Monday 9h not even 1h passed", comBanco, async (t) => {
   const relogio = { agora: Date.parse("2026-12-07T12:00:00Z") }; // Monday 9h in SP
   const c = await montar(t, { relogio });
   const lead = await novoLead(c.banco, { etapa: "abordada" });
@@ -266,7 +266,7 @@ test("reaviso conta só horas úteis: da sexta 17h às 9h de segunda não passou
   assert.equal(c.telegrams.length, 0);
 });
 
-test("D12: a pendência de ensaio do dia anterior vence e o envio dela vira recusado; a de hoje fica", comBanco, async (t) => {
+test("D12: previous day dry-run pending expires and its send becomes refused; today's stays", comBanco, async (t) => {
   const c = await montar(t);
   const lead = await novoLead(c.banco);
   const fila = async (tipo) => {
@@ -286,7 +286,7 @@ test("D12: a pendência de ensaio do dia anterior vence e o envio dela vira recu
   assert.deepEqual([vencida.id, vencida.decididaPor], [ontem.p, "sistema"]);
 });
 
-test("a saída do processo não leva texto de mensagem, telefone nem nome, nem quando o banco cai", comBanco, async (t) => {
+test("process output carries no message text, phone or name, not even when database falls", comBanco, async (t) => {
   const c = await montar(t, { liberado: true });
   const lead = await novoLead(c.banco, { nome: "Loja SENTINELA-NOME" });
   await mudarControle(c.banco, "vendas", (x) => ({ ...x, envioLigado: true, envioLigadoEm: new Date(DIA - 30 * 86_400_000).toISOString() }));
@@ -303,7 +303,7 @@ test("a saída do processo não leva texto de mensagem, telefone nem nome, nem q
   assert.doesNotMatch(c.falas.join("\n"), /SENTINELA|5551999990011|Oi, tudo bem/);
 });
 
-test("lead escreve: o serviço grava a rodada de respostas logo depois do silêncio, sem esperar o relógio, e acorda uma só", comBanco, async (t) => {
+test("lead writes: service writes replies round right after silence, without waiting clock, and wakes once", comBanco, async (t) => {
   const c = await montar(t, { silencioMs: 50 });
   const lead = await novoLead(c.banco, { etapa: "viu-exemplo", abordadaEm: new Date(DIA - 3_600_000).toISOString() });
   await c.ligar();
@@ -326,7 +326,7 @@ test("lead escreve: o serviço grava a rodada de respostas logo depois do silên
 
 // On GitHub Actions suite (2 vCPUs, two files at once), service exited by idleness midway first
 // /connect: session not yet alive and request died with "não respondeu". Request in progress is not idleness.
-test("ócio não derruba o serviço com um pedido em curso; terminado o pedido, o ócio volta a valer", async (t) => {
+test("idleness does not take down service with request in progress; request done, idleness counts again", async (t) => {
   const raiz = workspace(), casa = mkdtempSync(join(tmpdir(), "prosp-casa-")), pasta = pastaDoServico(raiz, { casa });
   let encerrou = 0;
   // Database never answering: /estado does not need it, and idle clock only moves by test's conferirOcio.

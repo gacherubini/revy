@@ -21,7 +21,7 @@ function comGrillPreso(t, banco, extra = {}) {
   return m;
 }
 
-comBanco("três pedidos do chat viram três cards na hora: o primeiro começa e os outros esperam a vaga, em ordem", async (t, banco) => {
+comBanco("three chat requests become three cards at once: first starts and others wait slot, in order", async (t, banco) => {
   const m = comGrillPreso(t, banco), origem = S(1);
   const cs = []; for (const p of ["arruma o login", "troca o botão", "sobe a versão"]) cs.push(await m.criar(p, { origem }));
   assert.deepEqual((await cardsDaOrigem(banco, origem, { pessoa: "ana" })).map((c) => c.numero), cs.map((c) => c.numero));
@@ -31,7 +31,7 @@ comBanco("três pedidos do chat viram três cards na hora: o primeiro começa e 
   await ate(async () => (await m.ler(cs[2])).estado === "spec-para-aprovar");
 });
 
-comBanco("a vaga que libera enquanto a fila é lida é do segundo pedido, não do terceiro", async (t, banco) => {
+comBanco("slot freed while queue read is second request's, not third's", async (t, banco) => {
   // A leitura do terceiro card demora: a vaga do primeiro libera no meio dela.
   let lento = null;
   const devagar = new Proxy(banco, { get: (b, k) => (k !== "consultar" ? b[k] : async (sql, v) => { if (lento && /^\s*select/i.test(sql) && v?.[0] === lento) await new Promise((r) => setTimeout(r, 300)); return b.consultar(sql, v); }) });
@@ -44,7 +44,7 @@ comBanco("a vaga que libera enquanto a fila é lida é do segundo pedido, não d
   await ate(async () => (await m.ler(cs[2])).estado === "spec-para-aprovar");
 });
 
-comBanco("sem origem, o segundo pedido com o dono ocupado segue recusado com 409, sem card solto", async (t, banco) => {
+comBanco("without origin, second request with busy owner still refused with 409, no loose card", async (t, banco) => {
   const m = comGrillPreso(t, banco);
   const a = await m.criar("arruma o login");
   await assert.rejects(m.criar("troca o botão"), (e) => e.status === 409);
@@ -55,7 +55,7 @@ comBanco("sem origem, o segundo pedido com o dono ocupado segue recusado com 409
   await m.esteira.parar(a.numero);
 });
 
-comBanco("o card do chat que esperava a vaga volta depois do reinício, sem começar duas vezes", async (t, banco) => {
+comBanco("chat card that waited slot returns after restart, without starting twice", async (t, banco) => {
   const m = comGrillPreso(t, banco), a = await m.criar("arruma o login", { origem: S(1) }), b = await m.criar("troca o botão", { origem: S(1) });
   await ate(() => m.comecaram.length === 1);
   const novo = comGrillPreso(t, banco, { raiz: m.raiz });
@@ -69,7 +69,7 @@ comBanco("o card do chat que esperava a vaga volta depois do reinício, sem come
   await novo.esteira.ocioso();
 });
 
-comBanco("o modo que o dono pediu fica no card e o Grill não o troca; o plano pronto é um fato", async (t, banco) => {
+comBanco("mode owner asked stays on card and Grill does not change it; ready plan is a fact", async (t, banco) => {
   const m = comGrillPreso(t, banco), c = await m.criar("arruma o login", { origem: S(1), nivel: "cuidadosa" });
   await ate(() => m.comecaram.length === 1); m.soltar(c.numero);
   await ate(async () => (await m.ler(c)).estado === "spec-para-aprovar");
@@ -77,7 +77,7 @@ comBanco("o modo que o dono pediu fica no card e o Grill não o troca; o plano p
   assert.deepEqual((await fatos(banco, c)).map((f) => f.estado), ["spec-para-aprovar"]);
 });
 
-comBanco("fatos: a PR pronta fica gravada uma vez, só no card do chat; devolvida pela revisão não vira fato", async (t, banco) => {
+comBanco("facts: ready PR written once, only on chat card; returned by review does not become fact", async (t, banco) => {
   let voltas = 0;
   const m = montar(t, banco, { etapas: { qa: false, seguranca: false }, rodar: { review: () => fala(voltas++ ? NADA : "## Findings\n- R1 [blocking] src/a.mjs:1 — quebra\n") } });
   const doChat = await m.card(), daTela = await m.card();
@@ -91,7 +91,7 @@ comBanco("fatos: a PR pronta fica gravada uma vez, só no card do chat; devolvid
   assert.equal((await fatos(banco, doChat)).length, 1, "o reinício não repete");
 });
 
-comBanco("fatos: parar não é fato, travar é", async (t, banco) => {
+comBanco("facts: stopping is not fact, blocking is", async (t, banco) => {
   const m = montar(t, banco, { rodar: { dev: nunca } }), c = await m.card();
   await banco.consultar("update esteira_cards set origem = $2 where numero = $1", [c.numero, S(1)]);
   m.esteira.tique(); await ate(() => m.chamadas.length === 1);
@@ -104,7 +104,7 @@ comBanco("fatos: parar não é fato, travar é", async (t, banco) => {
   assert.equal(f.estado, "travou"); assert.match(f.motivo, /caiu/); assert.deepEqual(resto, []);
 });
 
-comBanco("reordenar: primeira, última e antes de outro; quem já roda ou terminou dá 409", async (t, banco) => {
+comBanco("reorder: first, last and before another; running or finished gives 409", async (t, banco) => {
   const m = montar(t, banco, { freios: { processos: 1 }, rodar: { dev: nunca } });
   const [a, b, c, d] = [await m.card(), await m.card(), await m.card(), await m.card()];
   const fila = async () => (await banco.consultar("select numero from esteira_cards where estado = 'na-fila' order by coalesce(ordem, numero), numero")).rows.map((r) => Number(r.numero));
@@ -121,7 +121,7 @@ comBanco("reordenar: primeira, última e antes de outro; quem já roda ou termin
   await m.esteira.parar(c.numero);
 });
 
-comBanco("card do chat: só a aprovação ou o modo rápido escolhido na tela abrem o Dev; o card da tela não muda", async (t, banco) => {
+comBanco("chat card: only approval or fast mode chosen on screen open Dev; screen card does not change", async (t, banco) => {
   const m = montar(t, banco, { rodar: { dev: nunca, grill: nunca, produto: nunca } });
   const doChat = async (campos = {}) => { const c = await m.card(); await banco.consultar("update esteira_cards set exige_plano = true, estado = $2, etapa = $3 where numero = $1", [c.numero, campos.estado ?? "spec-para-aprovar", campos.etapa ?? "aprovacao"]); return c; };
   const a = await doChat();

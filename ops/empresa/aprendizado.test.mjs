@@ -19,7 +19,7 @@ function raiz() {
   return r;
 }
 
-test("cada laço tem o seu horário e roda uma vez no período", () => {
+test("each loop has own time and runs once per period", () => {
   // Monday, 19 Oct 2026, 23h in São Paulo.
   const seg23 = SP("2026-10-20T02:00:00Z");
   assert.deepEqual(devidos({}, seg23), { reflexao: true, colheita: true, skillsSemanal: true });
@@ -27,13 +27,13 @@ test("cada laço tem o seu horário e roda uma vez no período", () => {
   assert.equal(devidos({}, SP("2026-10-19T12:00:00Z")).reflexao, false);
 });
 
-test("o pedido da reflexão traz sinais e conversas, limita as propostas e pede prova", () => {
+test("reflection request carries signals and conversations, limits proposals and asks proof", () => {
   const p = pedidoDaReflexao({ dia: "2026-10-19", sinais: [{ criada: "2026-10-19T13:05:00.000Z", pessoa: "vanusa", tipo: "recusa_fila", detalhe: { motivo: "é às 17h" } }], conversas: [{ pessoa: "vanusa", canal: "whatsapp", titulo: "horário", mensagens: [{ papel: "user", texto: "que horas fecha?" }, { papel: "assistant", texto: "às 18h" }] }] });
   assert.match(p, /Execução agendada/); assert.match(p, /No máximo 5 propostas/); assert.match(p, /prova/);
   assert.match(p, /@vanusa recusa_fila \{"motivo":"é às 17h"\}/); assert.match(p, /Pessoa: que horas fecha\?/);
 });
 
-test("reflexão roda também em dia sem conversa nem sinal; com eles, chama no perfil reflexao e registra", async () => {
+test("reflection runs also on day without conversation or signal; with them, calls on reflexao profile and records", async () => {
   const r = raiz(), perguntas = [], gravados = [];
   const sinais = { desde: async () => [], registrar: async (s) => gravados.push(s) };
   const banco = { consultar: async () => ({ rows: [] }) };
@@ -49,7 +49,7 @@ test("reflexão roda também em dia sem conversa nem sinal; com eles, chama no p
   assert.ok(!existsSync(join(r, "privado/reflexao/BOOTSTRAP.md"))); assert.ok(!existsSync(join(r, "privado/reflexao/.git"))); assert.equal(gravados[0].detalhe.resumo, "Propus 1 linha.");
 });
 
-test("colheita: propostas primeiro, sinais contados; \"1, 3\" acha as propostas da colheita entregue", async () => {
+test("harvest: proposals first, signals counted; \"1, 3\" finds delivered harvest proposals", async () => {
   const r = raiz();
   const pendentes = async () => [{ id: "p1", pessoa: "gustavo", tipo: "edicao", caminho: "Skills/anotar/SKILL.md" }, { id: "p2", pessoa: "vanusa", caminho: "MEMORY.md" }];
   const sinais = { desde: async () => [{ tipo: "cortado" }, { tipo: "cortado" }, { tipo: "recusa_fila" }] };
@@ -64,7 +64,7 @@ test("colheita: propostas primeiro, sinais contados; \"1, 3\" acha as propostas 
   assert.equal(propostasDosNumeros(r, [1], 1000 + 8 * 86400000), null);
 });
 
-test("laços no timer: marca antes de rodar e não repete no mesmo período", async () => {
+test("timer loops: mark before running and do not repeat same period", async () => {
   const r = raiz(), perguntas = [], enviados = [];
   const banco = { consultar: async (sql) => sql.includes("from sinais") ? { rows: [{ pessoa: "vanusa", tipo: "cortado", conversa: null, detalhe: {}, criada: new Date() }] } : { rows: [] } };
   const seg23 = SP("2026-10-20T02:00:00Z");
@@ -75,20 +75,20 @@ test("laços no timer: marca antes de rodar e não repete no mesmo período", as
   assert.deepEqual(await lacosDeAprendizado(args), []);
 });
 
-test("sem dono a reflexão não roda: o perfil reflexao só existe na config com alguém para aprovar", async () => {
+test("without owner reflection does not run: reflexao profile only exists in config with someone to approve", async () => {
   const r = raiz();
   writeFileSync(arquivoPessoas(r), JSON.stringify({ vanusa: {} }));
   const sinais = { desde: async () => [{ criada: "2026-10-19T13:00:00.000Z", pessoa: "vanusa", tipo: "cortado", detalhe: {} }], registrar: async () => {} };
   assert.deepEqual(await refletir({ raiz: r, banco: { consultar: async () => ({ rows: [] }) }, sinais, perguntar: async () => assert.fail("não devia perguntar") }), { feito: false, motivo: "sem dono" });
 });
 
-test("coletaDevida: das 3h em diante, uma vez por dia", () => {
+test("coletaDevida: from 3h on, once a day", () => {
   assert.equal(coletaDevida({}, SP("2026-10-19T05:59:00Z")), false); // 2h59 in São Paulo
   assert.equal(coletaDevida({}, SP("2026-10-19T06:00:00Z")), true);
   assert.equal(coletaDevida({ coletaFontes: "2026-10-19" }, SP("2026-10-19T12:00:00Z")), false);
 });
 
-test("devidos: sem a opção, as três chaves de sempre (fixa); com promocao, dia 1 a partir das 9h, uma vez por mês", () => {
+test("due: without option, the three usual keys (fixed); with promocao, day 1 from 9h, once a month", () => {
   const dia1as9 = SP("2026-12-01T12:00:00Z"), dia1as8 = SP("2026-12-01T11:59:00Z"), dia2 = SP("2026-12-02T12:00:00Z");
   assert.deepEqual(Object.keys(devidos({}, dia1as9)).sort(), ["colheita", "reflexao", "skillsSemanal"]);
   assert.equal(devidos({}, dia1as9, { promocao: true }).promocao, true);
@@ -98,13 +98,13 @@ test("devidos: sem a opção, as três chaves de sempre (fixa); com promocao, di
   assert.equal(devidos({ promocao: "2026-11" }, dia1as9, { promocao: true }).promocao, true);
 });
 
-test("marcarFeito: a promoção guarda o mês, os outros o dia", () => {
+test("marcarFeito: promotion keeps month, others day", () => {
   const r = raiz();
   marcarFeito(r, "promocao", SP("2026-12-01T12:00:00Z")); marcarFeito(r, "reflexao", SP("2026-12-01T12:00:00Z"));
   assert.deepEqual(lerFeitos(r), { promocao: "2026-12", reflexao: "2026-12-01" });
 });
 
-test("laço da promoção: só com promocaoMemoria; roda no perfil da reflexão e não repete no mês", async () => {
+test("promotion loop: only with promocaoMemoria; runs on reflection profile and does not repeat in month", async () => {
   const r = raiz(), perguntas = [];
   mkdirSync(join(r, "config"), { recursive: true });
   const dia1 = SP("2026-12-01T12:30:00Z"); // Tuesday, 9h30 in São Paulo: only promotion is due
@@ -120,7 +120,7 @@ test("laço da promoção: só com promocaoMemoria; roda no perfil da reflexão 
   assert.deepEqual(await lacosDeAprendizado({ ...args, agora: dia1 + 3600e3 }), []);
 });
 
-test("colheita: rotina por evento só aparece como espera no painel; o \"1\" não aplica nada", async () => {
+test("harvest: event routine only shows as waiting on dashboard; \"1\" applies nothing", async () => {
   const { proporCron, usarFila, pendentes } = await import("./brain.mjs"); const { filaEmMemoria } = await import("./fila.mjs");
   const { mkdirSync: mk, writeFileSync: wf, existsSync: ex } = await import("node:fs"); const { arquivoCrons } = await import("../comum/caminhos.mjs");
   const r = raiz(); usarFila(r, filaEmMemoria());

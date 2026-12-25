@@ -53,7 +53,7 @@ async function montar(t, opcoes = {}) {
   return { banco, raiz, pasta, sockets, proibidas, servico, pedir, ligar, encerrou: () => encerrou };
 }
 
-test("só com o token, só o dono, e o QR não sai para quem não é a pessoa", { skip: semBanco }, async (t) => {
+test("only with token, only owner, and QR does not go to non-person", { skip: semBanco }, async (t) => {
   const { pasta, pedir } = await montar(t);
   const s = lerServico(pasta);
   const semToken = await fetch(`http://127.0.0.1:${s.porta}/estado`, { method: "POST", body: "{}" });
@@ -65,7 +65,7 @@ test("só com o token, só o dono, e o QR não sai para quem não é a pessoa", 
   if (process.platform !== "win32") assert.equal(statSync(join(pasta, "servico.json")).mode & 0o777, 0o600);
 });
 
-test("conectar: QR, ligada com o final do número, e a situação fica no workspace sem o número inteiro", { skip: semBanco }, async (t) => {
+test("connect: QR, linked with number ending, and status stays in workspace without whole number", { skip: semBanco }, async (t) => {
   const { raiz, pedir, ligar } = await montar(t);
   await ligar();
   assert.deepEqual(await pedir("/estado", { pessoa: "caio" }), { estado: "ligada", qr: null, final: "0001" });
@@ -73,7 +73,7 @@ test("conectar: QR, ligada com o final do número, e a situação fica no worksp
   assert.equal(readFileSync(join(raiz, "estado", "whatsapp-pessoal.json"), "utf8").includes("5511900000001"), false);
 });
 
-test("enviar só com o sim, pela sessão da pessoa, e o mesmo sim não manda de novo", { skip: semBanco }, async (t) => {
+test("send only with yes, by person session, and same yes does not send again", { skip: semBanco }, async (t) => {
   const { banco, pedir, ligar, sockets } = await montar(t);
   await ligar();
   const g = guardaDe(banco, "caio");
@@ -90,7 +90,7 @@ test("enviar só com o sim, pela sessão da pessoa, e o mesmo sim não manda de 
   assert.equal((await banco.consultar("select enviada from whatsapp_pessoal_envios")).rows[0].enviada, true);
 });
 
-test("deslogado no celular: para, apaga a sessão, avisa no painel e a conta fica deslogada", { skip: semBanco }, async (t) => {
+test("logged out on phone: stops, deletes session, warns on dashboard and account stays logged out", { skip: semBanco }, async (t) => {
   const { raiz, pasta, pedir, ligar, sockets } = await montar(t);
   await ligar();
   sockets.at(-1).ev.emit("connection.update", queda(401));
@@ -102,7 +102,7 @@ test("deslogado no celular: para, apaga a sessão, avisa no painel e a conta fic
   assert.equal(sockets.length, 1);
 });
 
-test("desconectar tira a conta; sem ninguém conectado o serviço sai sozinho e leva o servico.json", { skip: semBanco }, async (t) => {
+test("disconnecting removes account; with nobody connected service exits alone taking servico.json", { skip: semBanco }, async (t) => {
   const { raiz, pasta, pedir, ligar, servico, encerrou } = await montar(t);
   await ligar();
   await pedir("/desconectar", { pessoa: "caio" });
@@ -141,7 +141,7 @@ async function montarAudio(t, { baixar = async function* () { yield pedaco(1000)
   return { ...m, g, contas, log, pedidosGroq, transcrever, texto };
 }
 
-test("transcrever: ptt comum baixa, transcreve, grava na mensagem e a segunda vez vem do cache sem baixar nem chamar o Groq", { skip: semBanco }, async (t) => {
+test("transcribe: common ptt downloads, transcribes, writes in message and second time comes from cache without downloading or calling Groq", { skip: semBanco }, async (t) => {
   const { transcrever, texto, contas, pedidosGroq, proibidas, raiz } = await montarAudio(t);
   const antes = readdirSync(raiz, { recursive: true }).sort();
   assert.deepEqual(await transcrever("A1"), { texto: FALA, cache: false });
@@ -155,7 +155,7 @@ test("transcrever: ptt comum baixa, transcreve, grava na mensagem e a segunda ve
   assert.deepEqual(readdirSync(raiz, { recursive: true }).sort(), antes);
 });
 
-test("transcrever só para o dono, com o módulo ligado e a sessão ligada; senão nada é baixado", { skip: semBanco }, async (t) => {
+test("transcribe only for owner, with module on and session linked; else nothing downloaded", { skip: semBanco }, async (t) => {
   const { transcrever, raiz, contas, sockets } = await montarAudio(t);
   await assert.rejects(transcrever("A1", "dora"), { status: 403 });
   sockets.at(-1).ev.emit("connection.update", queda(500));
@@ -166,7 +166,7 @@ test("transcrever só para o dono, com o módulo ligado e a sessão ligada; sen�
   assert.deepEqual(contas, { baixar: 0, groq: 0 });
 });
 
-test("id desconhecido 404, mensagem que não é áudio 400 e áudio antigo sem chave 410, sem baixar", { skip: semBanco }, async (t) => {
+test("unknown id 404, non-audio message 400 and old keyless audio 410, without downloading", { skip: semBanco }, async (t) => {
   const { transcrever, contas } = await montarAudio(t);
   await assert.rejects(transcrever("NAO-EXISTE"), { status: 404, message: /Não achei essa mensagem/ });
   await assert.rejects(transcrever("T1"), { status: 400, message: /não é um áudio/ });
@@ -174,7 +174,7 @@ test("id desconhecido 404, mensagem que não é áudio 400 e áudio antigo sem c
   assert.deepEqual(contas, { baixar: 0, groq: 0 });
 });
 
-test("áudio grande demais: declarado não baixa; o que passa de 5 MB de verdade é cortado; nada é gravado", { skip: semBanco }, async (t) => {
+test("too big audio: declared does not download; truly over 5 MB is cut; nothing written", { skip: semBanco }, async (t) => {
   let pedacos = 0;
   const { transcrever, texto, contas } = await montarAudio(t, { baixar: async function* () { for (;;) { pedacos++; yield pedaco(1024 * 1024); } } });
   await assert.rejects(transcrever("LONGO"), { status: 413, message: /5 minutos/ });
@@ -186,14 +186,14 @@ test("áudio grande demais: declarado não baixa; o que passa de 5 MB de verdade
   assert.equal((await texto("A1")).texto, null);
 });
 
-test("sem GROQ_API_KEY: 503 claro, sem baixar, sem chamar o Groq e sem gravar texto", { skip: semBanco }, async (t) => {
+test("without GROQ_API_KEY: clear 503, without downloading, calling Groq or writing text", { skip: semBanco }, async (t) => {
   const { transcrever, texto, contas } = await montarAudio(t, { ambiente: {} });
   await assert.rejects(transcrever("A1"), { status: 503, message: /não está ligada/ });
   assert.deepEqual(contas, { baixar: 0, groq: 0 });
   assert.equal((await texto("A1")).texto, null);
 });
 
-test("download que falha 502, download parado 504 e Groq parado 504; nada é gravado e nada vaza", { skip: semBanco }, async (t) => {
+test("failing download 502, stalled download 504 and stalled Groq 504; nothing written and nothing leaks", { skip: semBanco }, async (t) => {
   let modo = "falha";
   const baixar = async function* (midia, { signal }) {
     if (modo === "falha") throw new Error(`404 em ${midia.url} ${midia.directPath} ${midia.mediaKey}`);

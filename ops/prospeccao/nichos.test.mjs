@@ -7,19 +7,19 @@ import {
 
 const base = { slug: "marmoraria", nome: "Marmoraria", canal: "whatsapp", buscas: ["marmoraria"], cidades: [{ nome: "Porto Alegre", lat: -30.03, lon: -51.23 }], entra: ["marmor"], corta: [], link: null };
 
-test("regex torta, catastrófica ou enorme é recusada com o campo na frase", () => {
+test("crooked, catastrophic or huge regex refused with field in sentence", () => {
   for (const r of ["(a+)+$", "(abc", "x".repeat(201)]) assert.throws(() => validarNicho({ ...base, entra: [r] }), /entra/);
   assert.throws(() => validarNicho({ ...base, corta: ["(a*)*b"] }), /corta/);
 });
 
-test("grupo repetido com repetição ou escolha dentro é recusado em qualquer profundidade, e a frase diz o que fazer", () => {
+test("repeated group with repetition or choice inside refused at any depth, and sentence says what to do", () => {
   const pesadas = ["((\\w+ ?))+!", "((\\w+))+!", "(\\w|\\w\\w)+!", "(a+)+$", "(a*)*b", "(a?){30}", "(?:a|b)*c", "(((a{2,})))+", "(?<nome>a+)+", "(?=a+)*", "([)]|a)+", "(\\(a+)+", "(a[^)]+)+", "x(y(z|w)q){2}", "(a+)+?", "((a)+b)+"];
   for (const r of pesadas) {
     assert.throws(() => validarNicho({ ...base, entra: [r] }), (e) => e.status === 400 && /^O campo entra tem um trecho entre parênteses que se repete/.test(e.message) && /Tire o sinal/.test(e.message), r);
   }
 });
 
-test("sinais demais ou número alto são recusados: compilar a expressão já travaria o painel", () => {
+test("too many signs or high number refused: compiling expression would already hang dashboard", () => {
   const v = (n, s) => s.repeat(n), recusa = (r, frase) => assert.throws(() => validarNicho({ ...base, corta: [r] }), (e) => e.status === 400 && e.message.startsWith("O campo corta ") && frase.test(e.message), r);
   // No time limit interrupts V8 while compiling: `a?` 60 times and 60 letters stopped process 54 s.
   for (const r of [v(60, "a?") + v(60, "a"), v(60, "\\w?") + "a", v(11, "a{0,3}"), v(11, "a*"), v(11, "a+?"), v(6, "a+") + v(5, "(?:b|c)"), v(39, "(a|)") + v(40, "a"), `(${v(11, "a|")}b)`]) recusa(r, /sinais demais.*Divida em duas/);
@@ -28,13 +28,13 @@ test("sinais demais ou número alto são recusados: compilar a expressão já tr
   for (const r of [v(10, "a?") + "b", v(10, "a+?"), v(10, "(?:ab)?"), v(10, "(?=ab)") + v(10, "c*"), v(20, "\\?") + "[*+?{}|]+", v(60, "a|") + "b", v(5, "a+") + v(5, "(b|c)"), "a{50}", "a{0,50}"]) assert.ok(validarNicho({ ...base, corta: [r] }), r);
 });
 
-test("expressão comum passa: escolha sem repetição em volta, sinal escapado ou entre colchetes, chave que é só texto", () => {
+test("common expression passes: choice without surrounding repetition, escaped or bracketed sign, brace that is just text", () => {
   // Forms of expressions in use: word list, brackets with accent, optional letter, group at end and word border.
   const emUso = ["pedra|sob medida|vidr|lou[çc]a|t[áa]bua", "pe[çc]a(s|is)|lou[çc]as|p[õo]e?s?|rest", "pedr[áa]|vidros?\\b|caixa para loja", "aut[óo]|\\baut\\b|fot[óo]x|pe[çc]a(l|is)", "\\bl[óo]ia", "ra[çc][ãa]o|loja de"];
   for (const r of [...emUso, "(l|is)?", "(abc)+", "\\(a+\\)+", "[(a+)]+", "[\\](a+)]+", "a+b+", "a{x}", "(a{x})+", "(a\\+)+", "(?:ab)+", "(?<!x)a+", "(a)(b|c)"]) assert.ok(validarNicho({ ...base, entra: [r], corta: [r] }), r);
 });
 
-test("limites do nicho: slug, nome, entra vazio, buscas, cidades, profundidade, link, trechos", () => {
+test("niche limits: slug, name, empty entra, searches, cities, depth, link, excerpts", () => {
   assert.ok(validarNicho(base));
   const ruim = [
     { slug: "A" }, { slug: "x" }, { nome: "n".repeat(61) }, { entra: [] }, { entra: Array(21).fill("a") }, { buscas: [] },
@@ -49,13 +49,13 @@ test("limites do nicho: slug, nome, entra vazio, buscas, cidades, profundidade, 
   assert.equal(cheio.profundidade, 5);
 });
 
-test("compilar devolve regex com a flag i", () => {
+test("compilar returns regex with i flag", () => {
   const { entra, corta } = compilar(validarNicho({ ...base, corta: ["franquia"] }));
   assert.ok(entra[0].test("MARMORARIA Silva") && entra[0].flags.includes("i"));
   assert.ok(corta[0].test("Franquia X"));
 });
 
-test("nicho em rascunho fica fora de listarNichos({ estados: ['ativo'] }) até ser ativado; versão sobe a cada salvar", { skip: semBanco }, async (t) => {
+test("draft niche stays out of listarNichos({ estados: ['ativo'] }) until activated; version rises on each save", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const a = await salvarNicho(b, { agente: "vendas", nicho: base, estado: "rascunho" });
   assert.equal(a.versao, 1);
@@ -71,7 +71,7 @@ test("nicho em rascunho fica fora de listarNichos({ estados: ['ativo'] }) até s
   assert.equal(await lerNicho(b, "outro", "marmoraria"), null);
 });
 
-test("um rascunho não rebaixa um nicho que já vale; só o rascunho é apagado", { skip: semBanco }, async (t) => {
+test("a draft does not demote an active niche; only draft is deleted", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho: base, estado: "ativo" });
   await assert.rejects(salvarNicho(b, { agente: "vendas", nicho: base, estado: "rascunho" }), { status: 409 });
@@ -82,7 +82,7 @@ test("um rascunho não rebaixa um nicho que já vale; só o rascunho é apagado"
   assert.equal(await lerNicho(b, "vendas", "vidraca"), null);
 });
 
-test("listas do agente: padrão vazio, salvar e ler de volta", { skip: semBanco }, async (t) => {
+test("agent lists: default empty, save and read back", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   assert.deepEqual(await lerListas(b, "vendas"), LISTAS_PADRAO);
   const listas = { franquias: ["Rede X"], regiao: ["Canoas"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], ignorar: ["Loja Exemplo"], persona: "Consultor local" };
@@ -93,7 +93,7 @@ test("listas do agente: padrão vazio, salvar e ler de volta", { skip: semBanco 
   assert.deepEqual(await lerListas(b, "outro"), LISTAS_PADRAO);
 });
 
-test("validarListas recusa tipo errado e chave desconhecida; completa o que falta com o padrão", () => {
+test("validarListas refuses wrong type and unknown key; completes missing with default", () => {
   assert.deepEqual(validarListas({}), LISTAS_PADRAO);
   assert.throws(() => validarListas({ franquias: "x" }), /franquias/);
   assert.throws(() => validarListas({ ignorar: [1] }), /ignorar/);
@@ -101,7 +101,7 @@ test("validarListas recusa tipo errado e chave desconhecida; completa o que falt
   assert.throws(() => validarListas({ outra: [] }), { status: 400 });
 });
 
-test("N12: previa print sem molde é 400; molde com .. ou nome inválido é recusado; padrão é previa nada", () => {
+test("N12: screenshot preview without mold is 400; mold with .. or invalid name refused; default is preview none", () => {
   assert.throws(() => validarNicho({ ...base, previa: "print" }), (e) => e.status === 400 && /Escolha um molde para a prévia\./.test(e.message));
   assert.throws(() => validarNicho({ ...base, previa: "foto" }), (e) => e.status === 400 && /previa/.test(e.message));
   for (const molde of ["../fora", "a/b", "..", "A B", "", "x".repeat(41), 7]) assert.throws(() => validarNicho({ ...base, molde }), (e) => e.status === 400 && /molde/.test(e.message), JSON.stringify(molde));

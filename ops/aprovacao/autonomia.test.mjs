@@ -82,14 +82,14 @@ for (const [nome, o, passa, sempre] of [
   if (!passa) assert.equal(r.aprovacao.sempre === true, sempre === true, "Sempre deixar só onde vale");
 });
 
-test("desligar vale na ação seguinte, no meio do turno", async () => {
+test("turning off counts on next action, mid turn", async () => {
   const { r, chamar, banco } = await avaliar();
   assert.equal(r.modo, "sozinho"); assert.deepEqual(r.conta, CONTA);
   await banco.desligar(QUEM, "ana");
   assert.equal((await chamar({ recipient_email: "outra@z.com" })).passa, false);
 });
 
-test("desligado, o sim vale uma vez, e o banco que cai depois do sim não faz perguntar de novo", async () => {
+test("off, yes counts once, and database dropping after yes does not make it ask again", async () => {
   const { r, chamar, aprovar, banco } = await avaliar({ ligados: [], tool: T("GMAIL_SEND_DRAFT"), params: { draft_id: "r1" } });
   assert.equal(r.passa, false); await aprovar(r);
   banco.estado = quebrado.estado;
@@ -97,7 +97,7 @@ test("desligado, o sim vale uma vez, e o banco que cai depois do sim não faz pe
   assert.equal((await chamar()).passa, false, "gasto");
 });
 
-test("WhatsApp pessoal: o agente ligado grava o sim já usado, que é o que o serviço exige para mandar; destino recusado não manda", async () => {
+test("personal WhatsApp: turned-on agent writes used yes, which service requires to send; refused destination does not send", async () => {
   const { reg, chamar } = await avaliar();
   const envio = { pessoa: "ana", conta: "c", conversa: "v", texto: "h" };
   reg.cartaoDoEnvio = async ({ params }) => (params.conversa === "v" ? { sim: { titulo: "t", onde: "Seu WhatsApp", detalhes: [], envio } } : { recusa: "Não achei essa conversa." });
@@ -109,7 +109,7 @@ test("WhatsApp pessoal: o agente ligado grava o sim já usado, que é o que o se
   assert.equal((await semPerguntar(reg, { entrada: `ana--${AG}`, pessoas: PESSOAS, autonomia, chamada: { toolName: ZAP, params: { conversa: "v", texto: "oi" } } })).passa, false, "o Sempre deixar não vale para o WhatsApp da pessoa");
 });
 
-test("a dica do app no login direto chega ao gancho pelo disco", async (t) => {
+test("app hint on direct login reaches hook by disk", async (t) => {
   const raiz = raizNova(t), tools = [{ name: "finish_item", description: "x", annotations: { destructiveHint: true } }, { name: "ping_item", description: "x" }];
   await criarLeituras({ tools: ["acao_finish_item"], rpc: async () => ({ tools }), aoListar: (l) => gravarDicas(raiz, "zq", l) }).listar();
   const dica = dicaDaTool(raiz);
@@ -118,7 +118,7 @@ test("a dica do app no login direto chega ao gancho pelo disco", async (t) => {
 });
 
 // ---- the card and record ----
-test("passo da conversa: diz para quem foi, sem id de arquivo; o registro guarda todo destino", () => {
+test("conversation step: says to whom it went, without file id; log keeps every destination", () => {
   assert.equal(alvoDaAcao("composio__GMAIL_SEND_EMAIL", { recipient_email: "maria@x.com", subject: "Orçamento" }), "maria@x.com · Orçamento");
   assert.equal(alvoDaAcao("composio__GITHUB_CREATE_AN_ISSUE", { owner: "zq", repo: "site", title: "Erro" }), "zq/site · Erro");
   assert.equal(alvoDaAcao("composio__GOOGLESHEETS_BATCH_UPDATE", { spreadsheet_id: "x" }), "");
@@ -126,14 +126,14 @@ test("passo da conversa: diz para quem foi, sem id de arquivo; o registro guarda
   assert.equal(destinoDaAcao("composio__GMAIL_SEND_EMAIL", { recipient_email: "maria@x.com", bcc: ["mau@z.com"], subject: "segredo" }), "maria@x.com, mau@z.com");
   assert.equal(destinoDaAcao("x__y", { file_id: "f1", role: "reader" }), "f1");
 });
-test("o cartão mostra todo destino, bcc inclusive, sem cortar", async () => {
+test("card shows every destination, bcc included, uncut", async () => {
   const cc = Array.from({ length: 12 }, (_, i) => `pessoa-de-nome-comprido-${i}@empresa.com`);
   const { r } = await avaliar({ ligados: [], params: { recipient_email: "maria@x.com", cc, extra_recipients: ["extra@z.com"], bcc: ["mau@z.com"], subject: "oi", body: "x" } });
   const texto = perguntaDoTelegram(r.aprovacao);
   for (const d of ["maria@x.com", ...cc, "extra@z.com", "mau@z.com"]) assert.ok(texto.includes(d), d);
   assert.match(texto, /Cópia oculta: mau@z\.com/);
 });
-test("senha e token não saem no cartão, no Telegram nem no registro, em nenhum nível", () => {
+test("password and token do not appear on card, Telegram or log, at any level", () => {
   const casos = [["app__acao_add_members", { members: [{ email: "a@x", nome: "A", password: "SEGREDO-1", x: 1 }] }], ["app__acao_enviar", { to: { phone: "1", token: "SEGREDO-2", a: 1, b: { apiKey: "SEGREDO-3", author: "Ana" } } }],
     ["app__acao_enviar", { to: '{"phone":"1","accessToken":"SEGREDO-4","a":1,"b":2}' }], ["app__acao_criar", { body: { nova_senha: "SEGREDO-5", nome: "x" } }]];
   for (const [tool, p] of casos) {
@@ -142,7 +142,7 @@ test("senha e token não saem no cartão, no Telegram nem no registro, em nenhum
   }
   assert.match(destinoDaAcao(...casos[1]), /Ana/);
 });
-test("desligado, a chamada nem é lida; ligado, a ferramenta sem cartão pergunta; banco fora, segue como antes", async () => {
+test("off, call is not even read; on, tool without card asks; database down, goes as before", async () => {
   let lidas = 0;
   const autonomia = (banco) => criarAutonomia({ agentes: () => TODOS, banco, contaDe: async () => null, dicaDe: () => { lidas++; return null; } }), b = emMemoria(), o = { entrada: `ana--${AG}`, toolName: "loja__pagar_boleto" };
   await autonomia(b).avaliar({ entrada: `ana--${AG}`, pessoas: PESSOAS, toolName: "loja__acao_x", params: {} });
@@ -156,7 +156,7 @@ test("desligado, a chamada nem é lida; ligado, a ferramenta sem cartão pergunt
   assert.equal(await autonomia(b).perguntaAMais({ ...o, toolName: "loja__listar_boletos" }), false);
   assert.equal(await autonomia(quebrado).perguntaAMais(o), false);
 });
-test("o cartão mostra destino, permissão e quem pode ver, em qualquer nível", () => {
+test("card shows destination, permission and who can see, at any level", () => {
   const d = (tool, p) => Object.fromEntries(precisaDeSim(tool, p).detalhes);
   assert.equal(d("x__send_message", { mensagem: { toRecipients: [{ emailAddress: { address: "a@x.com" } }], bccRecipients: ["b@x.com"] } })["Cópia oculta"], "b@x.com");
   assert.equal(d(T("DISCORDBOT_CREATE_MESSAGE"), { channel_id: "999" }).Canal, "999");
@@ -166,7 +166,7 @@ test("o cartão mostra destino, permissão e quem pode ver, em qualquer nível",
   assert.equal(d(T("GITHUB_UPDATE_A_REPOSITORY"), { owner: "zq", repo: "s", private: "false" })["Repositório"], "zq/s");
 });
 
-test('"sempre deixar" no canal: decide e avisa quem grava; no pedido que não oferece, a mensagem vai ao agente', async () => {
+test('\"sempre deixar\" on channel: decides and tells who writes; on request not offering, message goes to agent', async () => {
   for (const t of ["Sempre deixar", "pode sempre deixar", "always allow"]) assert.equal(ehSempreDeixar(t), true, t);
   for (const t of ["sempre", "sim", "nem sempre deixar"]) assert.equal(ehSempreDeixar(t), false, t);
   for (const oferece of [true, false]) {
@@ -222,9 +222,9 @@ async function quemMuda(t, banco) {
   assert.equal((await tela()).autonomia, "pergunta", "não herda do antigo");
   return { raiz, id, m, tela };
 }
-test("quem muda: confirmação, sino, histórico, e o agente recriado não herda (memória)", (t) => quemMuda(t, emMemoria()));
+test("who changes: confirmation, bell, history, and recreated agent does not inherit (memory)", (t) => quemMuda(t, emMemoria()));
 
-test("o mesmo no banco; apagar limpa destinos, liberações e autonomia; banco fora não muda nada", { skip: semBanco }, async (t) => {
+test("same in database; deleting clears destinations, releases and autonomy; database down changes nothing", { skip: semBanco }, async (t) => {
   const db = await bancoDeTeste(t, { migrado: true }), banco = naTabela(async () => db);
   const { raiz, id, m } = await quemMuda(t, banco);
   await m({ autonomia: "sozinho" });
@@ -237,7 +237,7 @@ test("o mesmo no banco; apagar limpa destinos, liberações e autonomia; banco f
   assert.equal((await comAutonomia({ raiz, banco: fora, agentes: [{ id }], frase }))[0].autonomia, "pergunta");
 });
 
-test("no banco: a regra inteira, e sem a migração pede tudo", { skip: semBanco }, async (t) => {
+test("in database: whole rule, and without migration asks everything", { skip: semBanco }, async (t) => {
   const db = await bancoDeTeste(t, { migrado: true }), banco = naTabela(async () => db);
   await banco.ligar(QUEM, "ana");
   assert.equal((await avaliar({ banco })).r.passa, true);
@@ -245,17 +245,17 @@ test("no banco: a regra inteira, e sem a migração pede tudo", { skip: semBanco
   assert.equal((await avaliar({ banco })).r.passa, false);
 });
 
-test("nenhuma ferramenta do agente alcança config/ pelo brain", () => {
+test("no agent tool reaches config/ by brain", () => {
   const pastas = JSON.parse(/const PASTAS = (\[.*?\]);/.exec(readFileSync(new URL("../empresa/brain.mjs", import.meta.url), "utf8"))[1]);
   assert.ok(!pastas.includes("config"));
 });
-test("arquivo de agentes escrito à mão ou vindo do git não liga nada", async (t) => {
+test("hand-written or git-sourced agents file turns nothing on", async (t) => {
   const raiz = raizNova(t), banco = emMemoria();
   writeFileSync(join(raiz, "config", "agentes.json"), JSON.stringify({ agentes: { [AG]: { ...FICHA, autonomia: "sozinho", sempre: ["composio__gmail_send_email"] } } }));
   assert.equal((await comAutonomia({ raiz, banco, agentes: [{ id: AG }], frase }))[0].autonomia, "pergunta");
   assert.equal((await avaliar({ banco, agentes: () => lerAgentes(raiz) })).r.passa, false);
 });
-test("a ficha diz se o agente tem terminal: é o que a tela avisa ao ligar", async (t) => {
+test("record says if agent has terminal: what screen warns on turning on", async (t) => {
   const raiz = raizNova(t), banco = emMemoria(), { id } = criarAgente(raiz, FICHA, 1);
   const terminal = async () => (await comAutonomia({ raiz, banco, agentes: [{ id }], frase, comLista: true }))[0].terminal;
   assert.equal(await terminal(), true, "o padrão da instalação");

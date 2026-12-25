@@ -22,7 +22,7 @@ function servidorFalso({ registro = true, semOauth } = {}) {
   return { buscar, chamadas };
 }
 
-test('descoberta, registro dinâmico e PKCE S256 com state e resource', async () => {
+test('discovery, dynamic registration and PKCE S256 with state and resource', async () => {
   const { buscar, chamadas } = servidorFalso();
   const l = await iniciarLogin({ url: 'https://mcp.app.test/mcp', redirect: 'http://127.0.0.1:8787/api/fontes/retorno', buscar });
   const u = new URL(l.url), q = u.searchParams;
@@ -35,14 +35,14 @@ test('descoberta, registro dinâmico e PKCE S256 com state e resource', async ()
   assert.deepEqual(reg.redirect_uris, ['http://127.0.0.1:8787/api/fontes/retorno']);
 });
 
-test('sem 401 não há OAuth; sem registro dinâmico pede token', async () => {
+test('without 401 no OAuth; without dynamic registration asks token', async () => {
   assert.deepEqual(await descobrir({ url: 'https://mcp.app.test/mcp', buscar: servidorFalso({ semOauth: 200 }).buscar }), { oauth: false, aberto: true });
   assert.equal((await descobrir({ url: 'https://mcp.app.test/mcp', buscar: servidorFalso({ semOauth: 403 }).buscar })).aberto, false);
   await assert.rejects(descobrir({ url: 'https://mcp.app.test/mcp', buscar: servidorFalso({ registro: false }).buscar }), /token/);
   await assert.rejects(descobrir({ url: 'http://mcp.app.test/mcp' }), /https/);
 });
 
-test('troca do código e renovação com refresh_token; tokens ficam em arquivo 0600', async () => {
+test('code exchange and refresh with refresh_token; tokens in 0600 file', async () => {
   const { buscar, chamadas } = servidorFalso();
   const l = await iniciarLogin({ url: 'https://mcp.app.test/mcp', redirect: 'http://127.0.0.1:1/r', buscar });
   const c = await trocarCodigo({ pendente: l.pendente, code: 'COD', buscar, agora: () => 1000 });
@@ -61,7 +61,7 @@ test('troca do código e renovação com refresh_token; tokens ficam em arquivo 
   assert.ok(!readFileSync(arquivoConexao(raiz, 'app'), 'utf8').includes('code_verifier'));
 });
 
-test('o que o servidor do app indica nunca leva o painel para dentro da máquina ou da rede', async () => {
+test('what app server indicates never takes dashboard into machine or network', async () => {
   const URL_APP = 'https://mcp.app.test/mcp', dentro = u => !/\.app\.test$/.test(new URL(u).hostname);
   const app = ({ metadados = 'https://mcp.app.test/pr', auth = 'https://auth.app.test', registro = 'https://auth.app.test/reg', token = 'https://auth.app.test/token', desvia }) => {
     const pedidos = [];
@@ -92,7 +92,7 @@ test('o que o servidor do app indica nunca leva o painel para dentro da máquina
   assert.deepEqual(guardada.pedidos, []);
 });
 
-test('MCP que o dono ligou na rede dele entra; o mesmo endereço vindo do catálogo, não', async () => {
+test('MCP owner linked on their network enters; same address from catalog no', async () => {
   const CASA = 'https://192.168.0.20:8443', pedidos = [];
   const buscar = async (url) => {
     pedidos.push(url);

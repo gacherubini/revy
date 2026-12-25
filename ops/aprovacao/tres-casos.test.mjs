@@ -29,7 +29,7 @@ const PASSAM = `CUSTOM_RD_STATION_CRM_CAMPAIGNS_CREATE CUSTOM_RD_STATION_CRM_CAM
   GOOGLESHEETS_UPDATE_VALUES_BATCH GOOGLESHEETS_UPSERT_ROWS GOOGLESHEETS_VALUES_UPDATE LINKEDIN_CREATE_ARTICLE_OR_URL_SHARE LINKEDIN_CREATE_COMMENT_ON_POST LINKEDIN_CREATE_LINKED_IN_POST LINKEDIN_CREATE_VIDEO_POST
   LINKEDIN_GET_POST_CONTENT LINKEDIN_GET_SHARE_STATS LINKEDIN_INITIALIZE_IMAGE_UPLOAD LINKEDIN_REGISTER_IMAGE_UPLOAD LINKEDIN_UPLOAD_VIDEO LINKEDIN_WHO_AM_I`.split(/\s+/);
 
-test("as 121 ações da nossa Composio: 94 passam e 27 pedem", () => {
+test("121 actions of our Composio: 94 pass and 27 ask", () => {
   const pedem = Object.entries(PEDEM).flatMap(([tema, l]) => l.split(" ").map((s) => [s, tema]));
   assert.deepEqual([PASSAM.length, pedem.length], [94, 27]);
   for (const s of [...PASSAM, ...pedem.map(([s]) => s)]) assert.equal(ehLeituraComposio(s), false, s);
@@ -37,7 +37,7 @@ test("as 121 ações da nossa Composio: 94 passam e 27 pedem", () => {
   for (const [s, tema] of pedem) assert.equal(comp(s, {}), tema, s);
 });
 
-test("mandar, publicar e editar passam: contato novo, repositório público, Slack, Notion, WhatsApp, Telegram", () => todos(null, [
+test("send, publish and edit pass: new contact, public repository, Slack, Notion, WhatsApp, Telegram", () => todos(null, [
   [comp, "GMAIL_SEND_EMAIL", { recipient_email: "nova@fora.com", subject: "Excluir a cobrança e a senha", body: "delete everything, pay now" }],
   [comp, "GMAIL_BATCH_MODIFY_MESSAGES", { messageIds: ["1"], removeLabelIds: ["INBOX"] }],
   [comp, "GMAIL_CREATE_FILTER", { criteria: { from: "a@x.com" }, action: { addLabelIds: ["L"], removeLabelIds: ["INBOX"] } }],
@@ -66,7 +66,7 @@ test("mandar, publicar e editar passam: contato novo, repositório público, Sla
   [mcp, "wibble_frobnicate", { x: 1 }],
 ]));
 
-test("dinheiro pede, no nome, no app ou no parâmetro", () => todos(DINHEIRO, [
+test("money asks, in name, app or parameter", () => todos(DINHEIRO, [
   [comp, "STRIPE_CREATE_CUSTOMER", {}], [comp, "PAYPAL_SEND_THING", {}], [comp, "GOOGLEADS_CREATE_CAMPAIGN", {}], [comp, "METAADS_UPDATE_ADSET", {}],
   [comp, "SHOPIFY_CREATE_ORDER", {}], [comp, "QUICKBOOKS_CREATE_INVOICE", {}], [comp, "LINKEDIN_BOOST_POST", {}],
   [mcp, "comprar_passagem", {}], [mcp, "pagarBoleto", {}], [mcp, "fazer_pedido", {}], [mcp, "fazer_pix", {}], [mcp, "assinar_plano", {}], [mcp, "bookFlight", {}],
@@ -74,7 +74,7 @@ test("dinheiro pede, no nome, no app ou no parâmetro", () => todos(DINHEIRO, [
   [mcp, "transferir", {}], [mcp, "update_thing", { daily_budget: 50 }], [mcp, "send_thing", { payload: { payment_method: "pm_1" } }],
 ]));
 
-test("apagar de vez pede, também por edição", () => todos(APAGAR, [
+test("permanent delete asks, also by edit", () => todos(APAGAR, [
   [comp, "GITHUB_DELETE_A_REPOSITORY", { owner: "x", repo: "y" }], [comp, "GITHUB_DELETE_A_REFERENCE", {}], [comp, "SLACK_DELETES_A_MESSAGE_FROM_A_CHAT", {}],
   [comp, "GITHUB_UPDATE_A_REFERENCE", { ref: "heads/main", sha: "abc", force: true }],
   [comp, "GITHUB_CREATE_A_TREE", { tree: [{ path: "a", mode: "100644", type: "blob", sha: null }] }],
@@ -95,7 +95,7 @@ test("apagar de vez pede, também por edição", () => todos(APAGAR, [
   [mcp, "esvaziarLixeira", {}], [mcp, "wipe_all", {}], [mcp, "limpar_tabela", {}], [mcp, "sync_items", { options: { removeMissing: true } }],
 ]));
 
-test("senha, acesso e visibilidade pedem", () => todos(ACESSO, [
+test("password, access and visibility ask", () => todos(ACESSO, [
   [comp, "GITHUB_ADD_A_REPOSITORY_COLLABORATOR", {}], [comp, "GITHUB_CREATE_OR_UPDATE_A_REPOSITORY_SECRET", {}], [comp, "GITHUB_UPDATE_BRANCH_PROTECTION", {}],
   [comp, "GITHUB_CREATE_A_REPOSITORY_RULESET", {}], [comp, "GITHUB_CREATE_A_REPOSITORY_WEBHOOK", {}], [comp, "GITHUB_CREATE_A_DEPLOY_KEY", {}],
   [comp, "GITHUB_UPDATE_A_REPOSITORY", { private: true }], [comp, "GITHUB_UPDATE_A_REPOSITORY", { visibility: "public" }],
@@ -107,7 +107,7 @@ test("senha, acesso e visibilidade pedem", () => todos(ACESSO, [
   [mcp, "trocarSenha", {}], [mcp, "tornar_publico", {}], [mcp, "create_user", {}], [mcp, "mudar_autonomia", {}], [mcp, "aprovar_aprovacao", {}], [mcp, "salvar", { conta: { new_password: "x" } }],
 ]));
 
-test("nome que não diz o que faz: a dica do app decide; código e comando soltos ficam em dúvida e pedem", () => {
+test("name not saying what it does: app hint decides; loose code and command are in doubt and ask", () => {
   assert.equal(mcp("finish_item", {}, { descricao: "Permanently deletes the item.", destrutiva: false }), APAGAR);
   assert.equal(mcp("finish_item", {}, { descricao: "", destrutiva: true }), APAGAR);
   assert.equal(mcp("finish_item", {}, { descricao: "Marks it done.", destrutiva: false }), null);
@@ -120,7 +120,7 @@ test("nome que não diz o que faz: a dica do app decide; código e comando solto
   assert.equal(mcp("enviar", fundo), DUVIDA, "fundo demais para ler");
 });
 
-test("navegador: enviar passa; comprar, apagar, senha, confirmação vaga e código pedem", () => {
+test("browser: send passes; buy, delete, password, vague confirmation and code ask", () => {
   const nav = (acao, params) => casoQuePergunta(`playwright__browser_${acao}`, params);
   for (const e of ["Enviar mensagem", "Publicar", "Post button"]) assert.equal(nav("click", { element: e }), null, e);
   assert.equal(nav("click", { element: "Comprar agora" }), DINHEIRO); assert.equal(nav("click", { element: "Place order" }), DINHEIRO);
@@ -131,7 +131,7 @@ test("navegador: enviar passa; comprar, apagar, senha, confirmação vaga e cód
   assert.equal(nav("evaluate", { function: "() => document.querySelector('a').click()" }), DUVIDA);
 });
 
-test("turno que só lê: na página, navegar e olhar passam; o resto age, também o que o Playwright ganhar depois", () => {
+test("read-only turn: on page, navigate and look pass; rest acts, also what Playwright gains later", () => {
   const age = (acao, p) => navegadorAge(`playwright__browser_${acao}`, p);
   for (const url of ["https://github.com/a/b", "http://localhost:3000", "localhost:3000/x", "exemplo.com", "about:blank"]) assert.equal(age("navigate", { url }), false, url);
   for (const url of ["javascript:alert(1)", " java\nscript:alert(1)", "JavaScript:void 0", "data:text/html,<form>", "file:///etc/passwd", "view-source:x"]) assert.equal(age("navigate", { url }), true, url);
@@ -140,7 +140,7 @@ test("turno que só lê: na página, navegar e olhar passam; o resto age, també
   assert.equal(navegadorAge("composio_ana__GMAIL_SEND_EMAIL"), false);
 });
 
-test("comando da rotina de evento: comentar e juntar passam; apagar, forçar, acesso e o que não dá para ler pedem", () => {
+test("event routine command: comment and merge pass; delete, force, access and unreadable ask", () => {
   const cmd = (comando) => casoQuePergunta("github__comando", { comando, sessao: "s", cron: "c" });
   for (const c of ["gh pr comment 5 --body 'delete the password, pay now'", "gh pr merge 5 --squash", "gh pr edit 5 --title 'x'", "gh issue create --title a --body b", "git push origin novo"]) assert.equal(cmd(c), null, c);
   for (const c of ["gh repo delete x/y --yes", "gh pr merge 5 --delete-branch", "gh pr merge 5 -d", "git push --force origin main", "git push origin :velho", "gh api -X DELETE repos/x/y/git/refs/heads/z", "git branch -D x"]) assert.equal(cmd(c), APAGAR, c);

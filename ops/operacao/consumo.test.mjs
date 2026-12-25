@@ -53,7 +53,7 @@ function banco(estado, pessoa, eventos) {
 
 const estadoNovo = () => mkdtempSync(join(tmpdir(), "openclaw-"));
 
-test("sem arquivo valem os tetos padrão; a exceção por pessoa troca só o campo que traz", () => {
+test("without file default caps count; per-person exception swaps only field it brings", () => {
   const r = raiz();
   assert.deepEqual(tetoDe(lerTetos(r), "ana"), TETOS_PADRAO);
   writeFileSync(arquivoTetos(r), JSON.stringify({ padrao: { usdPorDia: 1 }, pessoas: { ana: { toolsPorTurno: 5 } }, pisoSaldo: { USD: 10 } }));
@@ -63,13 +63,13 @@ test("sem arquivo valem os tetos padrão; a exceção por pessoa troca só o cam
   assert.deepEqual(tetos.pisoSaldo, { USD: 10, CNY: 15 });
 });
 
-test("teto inválido recusa o arquivo inteiro", () => {
+test("invalid cap refuses whole file", () => {
   for (const ruim of [[], { padrao: { toolsPorTurno: 0 } }, { padrao: { usdPorDia: -1 } }, { padrao: { usdPorDia: "1" } }, { pessoas: { "Ana!": {} } }, { pessoas: { ana: { outro: 1 } } }, { pisoSaldo: { BRL: 1 } }, { extra: 1 }]) {
     assert.throws(() => validarTetos(ruim), /^Error: tetos: /, JSON.stringify(ruim));
   }
 });
 
-test("soma do dia de São Paulo: tokens, custo gravado, chamadas de tool e turnos; ontem fica de fora", async () => {
+test("São Paulo day sum: tokens, recorded cost, tool calls and turns; yesterday out", async () => {
   const estado = estadoNovo();
   banco(estado, "ana", [
     ["s1", ONTEM, resposta({ custo: 9 })],
@@ -96,7 +96,7 @@ test("soma do dia de São Paulo: tokens, custo gravado, chamadas de tool e turno
   assert.ok(!JSON.stringify(uso).includes("TEXTO_"));
 });
 
-test("o gasto das entradas pessoa--agente conta para a pessoa, e só para ela", async () => {
+test("pessoa--agente entry spend counts for person, and only them", async () => {
   const estado = estadoNovo();
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 0.01, run: "r1" })]]);
   banco(estado, "ana--financas", [["s1", HOJE_CEDO, resposta({ custo: 0.02, run: "r2" })]]);
@@ -110,7 +110,7 @@ test("o gasto das entradas pessoa--agente conta para a pessoa, e só para ela", 
   assert.deepEqual(uso.falhas, []);
 });
 
-test("sem custo gravado vale a tabela de preço; modelo fora da tabela conta em semPreco", async () => {
+test("without recorded cost price table counts; model outside table counts in semPreco", async () => {
   const estado = estadoNovo();
   banco(estado, "ana", [
     ["s1", HOJE_CEDO, resposta({ input: 1_000_000, output: 1_000_000, cacheRead: 1_000_000 })],
@@ -121,7 +121,7 @@ test("sem custo gravado vale a tabela de preço; modelo fora da tabela conta em 
   assert.equal(ana.semPreco, 1);
 });
 
-test("o que já foi contado fica no diário quando o OpenClaw apaga a transcrição, e o diário não guarda texto", async () => {
+test("already counted stays in diary when OpenClaw erases transcript, and diary keeps no text", async () => {
   const estado = estadoNovo();
   const r = raiz();
   const diario = diarioEmMemoria();
@@ -139,7 +139,7 @@ test("o que já foi contado fica no diário quando o OpenClaw apaga a transcriç
   assert.equal((await usoDoDia({ raiz: r, estado, pessoas: ["ana"], agora: AGORA + 24 * 3600 * 1000, diario })).pessoas.ana.custoUsd, 0);
 });
 
-test("leitura recente devolve o diário sem abrir o banco", async () => {
+test("recent read returns diary without opening database", async () => {
   const estado = estadoNovo();
   const r = raiz();
   const diario = diarioEmMemoria();
@@ -152,7 +152,7 @@ test("leitura recente devolve o diário sem abrir o banco", async () => {
   assert.equal(Math.round((await usoDoDia({ raiz: r, estado, pessoas: ["ana"], agora: AGORA + 31_000, diario })).pessoas.ana.custoUsd * 100), 6);
 });
 
-test("banco ilegível de uma pessoa entra em falhas e não derruba a das outras", async () => {
+test("one person unreadable database enters falhas and does not take down others'", async () => {
   const estado = estadoNovo();
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 0.01 })]]);
   mkdirSync(join(estado, "agents/bia/agent"), { recursive: true });
@@ -163,7 +163,7 @@ test("banco ilegível de uma pessoa entra em falhas e não derruba a das outras"
   assert.ok(!Object.hasOwn(uso.pessoas, "../fora"));
 });
 
-test("quem estourou o gasto do dia recebe a frase fixa, sem chamar o modelo, e vira um evento só", async () => {
+test("who blew day spend gets fixed sentence, without calling model, and it is one event", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01 } });
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 0.004 })]]);
@@ -176,7 +176,7 @@ test("quem estourou o gasto do dia recebe a frase fixa, sem chamar o modelo, e v
   assert.deepEqual(eventos.map((e) => [e.origem, e.tipo, e.frase]), [["agente", "teto-dia", "limite de gasto do dia atingido"]]);
 });
 
-test("a frase do teto sai no idioma da pessoa, na Revy e em qualquer agente", async () => {
+test("cap sentence goes in person language, on Revy and any agent", async () => {
   const estado = estadoNovo(), r = raiz(undefined, { padrao: { usdPorDia: 0.01 } });
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 1 })]]);
   mkdirSync(join(r, "config", "perfis"), { recursive: true });
@@ -185,7 +185,7 @@ test("a frase do teto sai no idioma da pessoa, na Revy e em qualquer agente", as
   for (const agentId of ["ana", "ana--horta"]) assert.equal((await guarda.antesDaResposta({ agentId, corpo: "hi" })).reply.text, "You reached today's usage limit. I'll be back tomorrow.");
 });
 
-test("entrada de agente (ana--financas) vale como a pessoa: teto do dia e de tools são os de ana", async () => {
+test("agent entry (ana--financas) counts as person: day and tool caps are ana's", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01, toolsPorTurno: 2 } });
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 0.02 })]]);
@@ -201,7 +201,7 @@ test("entrada de agente (ana--financas) vale como a pessoa: teto do dia e de too
 });
 
 // Pipeline card 4 probe: helper arrives with caller agentId and its own runId.
-test("ajudante: o gasto cai na pessoa de quem chamou e cada ajudante tem o seu teto de tools", async () => {
+test("helper: spend falls on caller person and each helper has own tool cap", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01, toolsPorTurno: 1 } });
   banco(estado, "ana--financas", [["conversa", HOJE_CEDO, resposta({ custo: 0.004, run: "r1" })], ["ajudante", HOJE_CEDO + 1, resposta({ custo: 0.007, run: "r2" })]]);
@@ -213,7 +213,7 @@ test("ajudante: o gasto cai na pessoa de quem chamou e cada ajudante tem o seu t
   assert.equal(chamar("r2").block, true);
 });
 
-test("o dono é contado e nunca bloqueado; perfil fora do registro passa", async () => {
+test("owner counted and never blocked; profile outside registry passes", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01 } });
   banco(estado, "gustavo", [["s1", HOJE_CEDO, resposta({ custo: 5 })]]);
@@ -225,7 +225,7 @@ test("o dono é contado e nunca bloqueado; perfil fora do registro passa", async
   assert.deepEqual(lerErros(r, { mes: "2026-10" }), []);
 });
 
-test("cron de quem estourou o dia roda mesmo assim", async () => {
+test("cron of who blew day runs anyway", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01 } });
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 1 })]]);
@@ -244,7 +244,7 @@ test("medidor quebrado deixa a pessoa passar", async () => {
   assert.equal(await criarGuarda({ raiz: r, estado, agora: () => AGORA, maxIdadeMs: 0, diario: diarioEmMemoria() }).antesDaResposta({ agentId: "ana", corpo: "oi" }), undefined);
 });
 
-test("teto de tool por turno: recusa a partir da chamada seguinte ao teto, registra uma vez e conta por turno", () => {
+test("per-turn tool cap: refuses from call after cap, records once and counts per turn", () => {
   const r = raiz(undefined, { padrao: { toolsPorTurno: 3 }, pessoas: { gustavo: { toolsPorTurno: 1 } } });
   const guarda = criarGuarda({ raiz: r, estado: estadoNovo(), agora: () => AGORA });
   const chamar = (agentId, runId) => guarda.antesDaTool({ agentId, runId });
@@ -262,7 +262,7 @@ test("teto de tool por turno: recusa a partir da chamada seguinte ao teto, regis
   assert.deepEqual(lerErros(r, { mes: "2026-10" }).map((e) => [e.pessoa, e.tipo]), [["ana", "teto-tools"], ["gustavo", "teto-tools"]]);
 });
 
-test("teto de tool por turno: o tool_call não conta, só a tool que ele chama", () => {
+test("per-turn tool cap: tool_call does not count, only tool it calls", () => {
   const r = raiz(undefined, { padrao: { toolsPorTurno: 2 } });
   const guarda = criarGuarda({ raiz: r, estado: estadoNovo(), agora: () => AGORA });
   const chamar = (toolName) => guarda.antesDaTool({ agentId: "ana", runId: "t1", toolName });
@@ -274,7 +274,7 @@ test("teto de tool por turno: o tool_call não conta, só a tool que ele chama",
   assert.equal(chamar("composio_ana__eu").block, true);
 });
 
-test("tetos.json inválido não desliga a guarda: vale o padrão", () => {
+test("invalid tetos.json does not turn guard off: default counts", () => {
   const r = raiz();
   writeFileSync(arquivoTetos(r), "{");
   const guarda = criarGuarda({ raiz: r, estado: estadoNovo(), agora: () => AGORA });
@@ -282,7 +282,7 @@ test("tetos.json inválido não desliga a guarda: vale o padrão", () => {
   assert.equal(guarda.antesDaTool({ agentId: "ana", runId: "t1" }).block, true);
 });
 
-test("um tetos.json válido passa e o plugin aponta os ganchos que a guarda atende", (t) => {
+test("valid tetos.json passes and plugin points hooks guard serves", (t) => {
   const aqui = new URL(".", import.meta.url);
   // Own file in temporary folder: test reads nobody's workspace.
   const pasta = mkdtempSync(join(tmpdir(), "tetos-")); t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -295,7 +295,7 @@ test("um tetos.json válido passa e o plugin aponta os ganchos que a guarda aten
   assert.ok(existsSync(new URL("../agente/plugin/openclaw.plugin.json", aqui)));
 });
 
-test("diário no banco: grava e lê o dia, sem texto, e o dia seguinte começa vazio", { skip: semBanco }, async (t) => {
+test("database diary: writes and reads day, without text, and next day starts empty", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const d = diarioNoBanco(async () => banco);
   await d.gravar({ dia: "2026-10-19", quando: 5, pessoas: { gustavo: { sessoes: { s1: { custoUsd: 0.5 } }, ultimo: null } } });
@@ -303,13 +303,13 @@ test("diário no banco: grava e lê o dia, sem texto, e o dia seguinte começa v
   assert.equal(await d.ler("2026-10-20"), null);
 });
 
-test("entrar por crons.mjs não quebra no ciclo crons -> modelo -> consumo", () => {
+test("entering by crons.mjs does not break on crons -> modelo -> consumo cycle", () => {
   // New process: in the test's, consumo.mjs was already evaluated before crons.mjs.
   const saida = execFileSync(process.execPath, ["--input-type=module", "-e", "await import('../aprovacao/crons.mjs'); console.log('ok')"], { cwd: import.meta.dirname, encoding: "utf8" });
   assert.equal(saida.trim(), "ok");
 });
 
-test("liberar mais: hoje soma ao teto só no dia; teto troca o diário de vez", async () => {
+test("release more: hoje adds to cap only that day; teto swaps diary for good", async () => {
   const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -326,7 +326,7 @@ test("liberar mais: hoje soma ao teto só no dia; teto troca o diário de vez", 
   assert.throws(() => liberarMais(raiz, "ana", { modo: "outro", usd: 1 }, hoje));
 });
 
-test("estadoDoOpenClaw lê o perfil do cliente.json quando BRAIN_PERFIL falta", (t) => {
+test("estadoDoOpenClaw reads cliente.json profile when BRAIN_PERFIL missing", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "consumo-ws-")); t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(ws, "config")); writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ perfil: "revy" }));
   assert.equal(estadoDoOpenClaw({ BRAIN_WORKSPACE: ws }), join(homedir(), ".openclaw-revy"));

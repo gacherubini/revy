@@ -77,7 +77,7 @@ const opcoes = (c, s, extra = {}) => {
   return { alertas, o: { raiz: c.raiz, mesma: true, executar: s.executar, alertar: async (a) => { alertas.push(a); return "enviado"; }, destinoUnits: join(c.tmp, "units"), ocupado: () => ({ ocupado: false }), buscasAbertas: async () => [], esperarMs: 0, dormir: async () => {}, gerar: () => [], ...extra } };
 };
 
-test("fecho segue import relativo, modulo() e join(MOTOR, ...) do plugin; ignora pacote", (t) => {
+test("closure follows relative import, modulo() and join(MOTOR, ...) of plugin; ignores package", (t) => {
   const c = montar(t);
   assert.deepEqual([...fecho(c.raiz, ["site/servidor/server.mjs"])].sort(), ["ops/comum/util.mjs", "site/servidor/a.mjs", "site/servidor/server.mjs"]);
   const g = fecho(c.raiz, entradasDoGateway(c.raiz));
@@ -85,7 +85,7 @@ test("fecho segue import relativo, modulo() e join(MOTOR, ...) do plugin; ignora
   assert.ok(!g.has("ops/agente/config.mjs"), "a config é gerada, não carregada pelo processo do gateway");
 });
 
-test("planejar: cada mudança reinicia só o que a carrega", (t) => {
+test("planejar: each change restarts only what loads it", (t) => {
   const c = montar(t);
   const p = (...m) => planejar(c.raiz, m);
   assert.deepEqual(p("site/servidor/a.mjs").reiniciar, ["painel"]);
@@ -104,7 +104,7 @@ test("planejar: cada mudança reinicia só o que a carrega", (t) => {
   assert.deepEqual(p("site/servidor/a.mjs").importar, ["site/servidor/server.mjs"]);
 });
 
-test("planejar: o serviço da prospecção só é reiniciado se estiver de pé, e quando o fecho dele muda ou há npm ci", (t) => {
+test("planejar: prospecting service only restarted if up, and when its closure changes or there is npm ci", (t) => {
   const c = montar(t);
   const p = (...m) => planejar(c.raiz, m);
   assert.deepEqual(p("ops/prospeccao/despacho.mjs").tentar, ["prospeccao"]);
@@ -113,14 +113,14 @@ test("planejar: o serviço da prospecção só é reiniciado se estiver de pé, 
   assert.deepEqual(p("site/servidor/a.mjs").tentar, []);
 });
 
-test("unit mudada do serviço da prospecção (ou do WhatsApp pessoal) também entra em tentar, sem duplicar", () => {
+test("changed prospecting (or personal WhatsApp) service unit also enters tentar, without duplicating", () => {
   assert.deepEqual(tentarComUnits([], ["brain-prospeccao.service"], "brain-"), ["prospeccao"]);
   assert.deepEqual(tentarComUnits(["prospeccao"], ["brain-prospeccao.service", "brain-vigia.timer"], "brain-"), ["prospeccao"]);
   assert.deepEqual(tentarComUnits(undefined, ["brain-painel.service"], "brain-"), []);
   assert.deepEqual(tentarComUnits(["whatsapp-pessoal"], ["revy-prospeccao.service"], "revy-"), ["whatsapp-pessoal", "prospeccao"]);
 });
 
-test("primeira rodada só anota o HEAD; depois puxa a main e reinicia o painel", async (t) => {
+test("first round only notes HEAD; then pulls main and restarts dashboard", async (t) => {
   const c = montar(t), s = sistema();
   const { alertas, o } = opcoes(c, s);
   const inicio = await rodarDeploy(o);
@@ -139,7 +139,7 @@ test("primeira rodada só anota o HEAD; depois puxa a main e reinicia o painel",
   assert.equal((await rodarDeploy(o)).status, "em-dia");
 });
 
-test("conversa em andamento no painel segura o restart; livre, segue", async (t) => {
+test("running dashboard conversation holds restart; free, goes", async (t) => {
   const c = montar(t), s = sistema();
   let ocupado = true;
   const { o } = opcoes(c, s, { ocupado: () => (ocupado ? { ocupado: true, desde: "x" } : { ocupado: false }) });
@@ -151,7 +151,7 @@ test("conversa em andamento no painel segura o restart; livre, segue", async (t)
   assert.equal((await rodarDeploy(o)).status, "ok");
 });
 
-test("só a checagem de um card rodando: segura o deploy até o teto, contado da primeira espera; conversa segura sempre", async (t) => {
+test("only a card check running: holds deploy up to cap, counted from first wait; conversation always holds", async (t) => {
   const c = montar(t), s = sistema();
   const inicio = Date.parse("2026-12-23T12:00:00Z"), em = (ms) => ({ ...o, agora: inicio + ms });
   let marcador = { ocupado: true, desde: "x", cede: true };
@@ -169,7 +169,7 @@ test("só a checagem de um card rodando: segura o deploy até o teto, contado da
   assert.equal(lerDeploy(c).esperando, undefined);
 });
 
-test("erro de sintaxe: nada reinicia, alerta, e o mesmo HEAD só é tentado de novo depois", async (t) => {
+test("syntax error: nothing restarts, alerts, and same HEAD only retried later", async (t) => {
   const c = montar(t), s = sistema();
   let agora = Date.parse("2026-12-01T12:00:00Z");
   const { alertas, o } = opcoes(c, s);
@@ -189,7 +189,7 @@ test("erro de sintaxe: nada reinicia, alerta, e o mesmo HEAD só é tentado de n
   assert.ok(s.chamadas.includes("systemctl --user restart brain-painel.service"));
 });
 
-test("serviço que não volta depois do restart vira alerta, e o HEAD fica anotado", async (t) => {
+test("service not returning after restart becomes alert, and HEAD noted", async (t) => {
   const c = montar(t), s = sistema({ falhar: (cmd, args) => cmd === "systemctl" && args.includes("is-active") });
   const { alertas, o } = opcoes(c, s);
   await rodarDeploy(o);
@@ -201,7 +201,7 @@ test("serviço que não volta depois do restart vira alerta, e o HEAD fica anota
   assert.equal((await rodarDeploy(o)).status, "em-dia");
 });
 
-test("config/: gera a config do gateway sem reiniciar; package-lock: npm ci antes", async (t) => {
+test("config/: generates gateway config without restarting; package-lock: npm ci first", async (t) => {
   const c = montar(t), s = sistema();
   const { o } = opcoes(c, s);
   await rodarDeploy(o);
@@ -215,7 +215,7 @@ test("config/: gera a config do gateway sem reiniciar; package-lock: npm ci ante
   assert.ok(s.chamadas.includes("systemctl --user restart brain-gateway.service"));
 });
 
-test("commit local na raiz: não puxa, mas sobe o que está no HEAD", async (t) => {
+test("local commit at root: does not pull, but deploys what is at HEAD", async (t) => {
   const c = montar(t), s = sistema();
   const { o } = opcoes(c, s);
   await rodarDeploy(o);
@@ -231,7 +231,7 @@ test("commit local na raiz: não puxa, mas sobe o que está no HEAD", async (t) 
   assert.equal(JSON.parse(readFileSync(join(c.raiz, ".git", "brain-deploy.json"), "utf8")).motor, local);
 });
 
-test("merge local na raiz sem fetch: a rodada seguinte reinicia o painel", async (t) => {
+test("local merge at root without fetch: next round restarts dashboard", async (t) => {
   const c = montar(t), s = sistema();
   const { o } = opcoes(c, s);
   await rodarDeploy(o);
@@ -244,7 +244,7 @@ test("merge local na raiz sem fetch: a rodada seguinte reinicia o painel", async
   assert.equal(JSON.parse(readFileSync(join(c.raiz, ".git", "brain-deploy.json"), "utf8")).motor, b);
 });
 
-test("raiz à frente do origin não é tratada como commit local que bloqueia", async (t) => {
+test("root ahead of origin not treated as blocking local commit", async (t) => {
   const c = montar(t), s = sistema();
   const { o } = opcoes(c, s);
   await rodarDeploy(o);
@@ -255,7 +255,7 @@ test("raiz à frente do origin não é tratada como commit local que bloqueia", 
   assert.equal(r.status, "ok");
 });
 
-test("sincronizarUnits: copia só o que mudou, liga a nova, reinicia o serviço de pé mudado", (t) => {
+test("sincronizarUnits: copies only changed, enables new, restarts changed running service", (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "units-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const destino = join(tmp, "user");
@@ -278,7 +278,7 @@ test("sincronizarUnits: copia só o que mudou, liga a nova, reinicia o serviço 
   assert.deepEqual(s.chamadas, []);
 });
 
-test("ocupação: o arquivo existe enquanto há chamada; pid morto vale como livre", async (t) => {
+test("occupancy: file exists while there is call; dead pid counts free", async (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "ocupado-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const arquivo = join(tmp, "m.json");
@@ -307,7 +307,7 @@ test("ocupação: o arquivo existe enquanto há chamada; pid morto vale como liv
   assert.equal(painelOcupado(arquivo, { vivo: () => true }).ocupado, true);
 });
 
-test("unit do painel mudada com o painel ocupado: não copia, não reinicia, não anota o HEAD; livre, copia e reinicia", async (t) => {
+test("changed dashboard unit with dashboard busy: does not copy, restart or note HEAD; free, copies and restarts", async (t) => {
   const c = montar(t), s = sistema();
   let ocupado = true;
   const destino = join(c.tmp, "units");
@@ -328,12 +328,12 @@ test("unit do painel mudada com o painel ocupado: não copia, não reinicia, nã
   assert.ok(s.chamadas.includes("systemctl --user restart brain-painel.service"));
 });
 
-test("entradasDoGateway acha os MCPs pelo caminho do motor", () => {
+test("entradasDoGateway finds MCPs by engine path", () => {
   assert.ok(entradasDoGateway(raizDoMotor()).includes("ops/empresa/brain-mcp.mjs"));
   assert.ok(entradasDoGateway(raizDoMotor()).includes("ops/agente/openclaw-remendo.mjs"), "mudar o remendo reinicia o gateway, que o reaplica");
 });
 
-test("entradasDoGateway inclui config/mcps.json e os MCPs que ele declara", () => {
+test("entradasDoGateway includes config/mcps.json and MCPs it declares", () => {
   const ler = (caminho) => {
     if (caminho.endsWith(join("config", "mcps.json"))) return JSON.stringify({ pluggy: { arquivo: "mcps/pluggy-mcp.mjs", env: [], quem: "dono" }, ruim: 7 });
     throw new Error("ENOENT");
@@ -361,7 +361,7 @@ function repoTemp(t, arquivos = { "ops/a.mjs": "a\n", ".gitignore": "node_module
   return { tmp, dir, patches: join(tmp, "motor-patches") };
 }
 
-test("pastas separadas: guarda patch com arquivo novo e binário, volta ao HEAD, mantém node_modules", (t) => {
+test("separate folders: keeps patch with new file and binary, returns to HEAD, keeps node_modules", (t) => {
   const { dir: motor, patches } = repoTemp(t);
   escrever(motor, "ops/a.mjs", "mudou"); escrever(motor, "ops/novo.mjs", "x");
   mkdirSync(join(motor, "site"), { recursive: true }); writeFileSync(join(motor, "site", "i.png"), Buffer.from([0, 1, 2, 255, 0, 137, 80]));
@@ -376,7 +376,7 @@ test("pastas separadas: guarda patch com arquivo novo e binário, volta ao HEAD,
   assert.equal(guardarMexido({ git: gitEm(motor), pastaPatches: patches, agora: Date.now() }), null);
 });
 
-test("mesma pasta: arquivo sujo continua sujo depois do deploy", async (t) => {
+test("same folder: dirty file stays dirty after deploy", async (t) => {
   const c = montar(t), s = sistema();
   const patches = join(c.tmp, "motor-patches");
   const { o } = opcoes(c, s, { pastaPatches: patches });
@@ -388,7 +388,7 @@ test("mesma pasta: arquivo sujo continua sujo depois do deploy", async (t) => {
   assert.equal(existsSync(patches), false);
 });
 
-test("canal estavel anda até a tag e não passa dela", (t) => {
+test("estavel channel walks to tag and not past", (t) => {
   const c = montar(t);
   c.empurrar({ "ops/comum/util.mjs": "export const u = 3;\n" }, "c1");
   const outro = join(c.tmp, "outro");
@@ -409,7 +409,7 @@ function separados(t, extra = {}) {
   return { c, s, ws, ...r };
 }
 
-test("mudança em config/ do workspace gera a config do gateway sem reiniciar o painel", async (t) => {
+test("workspace config/ change generates gateway config without restarting dashboard", async (t) => {
   const { c, s, ws, o } = separados(t);
   assert.equal((await rodarDeploy(o)).status, "inicio");
   escrever(ws.dir, "config/pessoas.json", '{ "ana": {} }\n'); escrever(ws.dir, "privado/x/MEMORY.md", "outra\n");
@@ -423,7 +423,7 @@ test("mudança em config/ do workspace gera a config do gateway sem reiniciar o 
   assert.equal((await rodarDeploy(o)).status, "em-dia");
 });
 
-test("workspace muda só fora de config/ e dos MCPs: anota e não faz nada", async (t) => {
+test("workspace changes only outside config/ and MCPs: notes and does nothing", async (t) => {
   const { s, ws, o } = separados(t);
   await rodarDeploy(o);
   escrever(ws.dir, "privado/x/MEMORY.md", "outra\n"); git(ws.dir, "add", "-A"); git(ws.dir, "commit", "-q", "-m", "memoria");
@@ -431,7 +431,7 @@ test("workspace muda só fora de config/ e dos MCPs: anota e não faz nada", asy
   assert.deepEqual(s.chamadas, []);
 });
 
-test("pastas separadas: motor mexido vira patch, volta ao oficial e alerta com o nome do cliente", async (t) => {
+test("separate folders: touched engine becomes patch, returns to official and alerts with client name", async (t) => {
   const { c, ws, o, alertas } = separados(t);
   await rodarDeploy(o);
   escrever(c.raiz, "ops/comum/util.mjs", "mexido na VPS\n");
@@ -446,7 +446,7 @@ test("pastas separadas: motor mexido vira patch, volta ao oficial e alerta com o
   assert.ok(existsSync(ws.patches));
 });
 
-test("estado sem motor: primeira rodada só anota", async (t) => {
+test("state without engine: first round only notes", async (t) => {
   const c = montar(t), s = sistema();
   const { o } = opcoes(c, s);
   writeFileSync(join(c.raiz, ".git", "brain-deploy.json"), JSON.stringify({ sha: "0".repeat(40), quando: "2026-12-01T00:00:00Z" }));
@@ -456,7 +456,7 @@ test("estado sem motor: primeira rodada só anota", async (t) => {
   assert.equal(JSON.parse(readFileSync(join(c.raiz, ".git", "brain-deploy.json"), "utf8")).motor, git(c.raiz, "rev-parse", "HEAD"));
 });
 
-test("pastas separadas: o painel ocupado é o marcado no workspace, onde o painel grava", async (t) => {
+test("separate folders: busy dashboard is one marked in workspace, where dashboard writes", async (t) => {
   const { c, s, ws, o } = separados(t, { ocupado: undefined });
   await rodarDeploy(o);
   c.empurrar({ "site/servidor/a.mjs": "export const a = 9;\n" }, "painel");
@@ -466,7 +466,7 @@ test("pastas separadas: o painel ocupado é o marcado no workspace, onde o paine
   assert.deepEqual(s.chamadas, []);
 });
 
-test("pastas separadas: commit local no motor vira patch, o motor volta à main oficial e alerta", async (t) => {
+test("separate folders: local engine commit becomes patch, engine returns to official main and alerts", async (t) => {
   const { c, ws, o, alertas } = separados(t);
   await rodarDeploy(o);
   escrever(c.raiz, "ops/comum/util.mjs", "commit feito na VPS\n");
@@ -481,7 +481,7 @@ test("pastas separadas: commit local no motor vira patch, o motor volta à main 
   assert.ok(readdirSync(ws.patches).some((d) => d.endsWith("-commits")));
 });
 
-test("pastas separadas, canal main: checkout destacado volta para a main", async (t) => {
+test("separate folders, main channel: detached checkout returns to main", async (t) => {
   const { c, o, alertas } = separados(t);
   await rodarDeploy(o);
   git(c.raiz, "checkout", "-q", "--detach", "HEAD");
@@ -492,7 +492,7 @@ test("pastas separadas, canal main: checkout destacado volta para a main", async
   assert.equal(alertas.length, 1);
 });
 
-test("planejar: arquivo importado por um MCP do workspace também reinicia o gateway", (t) => {
+test("planejar: file imported by workspace MCP also restarts gateway", (t) => {
   const c = montar(t);
   const ws = mkdtempSync(join(tmpdir(), "deploy-ws-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -506,7 +506,7 @@ test("planejar: arquivo importado por um MCP do workspace também reinicia o gat
 const MIN = 60_000;
 const T0 = Date.parse("2026-12-03T12:00:00Z");
 
-test("motor novo na main espera segurarMs antes de entrar, com um aviso só no começo da espera", async (t) => {
+test("new engine on main waits segurarMs before entering, with one notice only at wait start", async (t) => {
   const { c, s, o, alertas } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   const antes = git(c.raiz, "rev-parse", "HEAD");
@@ -530,7 +530,7 @@ test("motor novo na main espera segurarMs antes de entrar, com um aviso só no c
   assert.deepEqual(s.chamadas, ["systemctl --user restart brain-painel.service", "systemctl --user is-active --quiet brain-painel.service"]);
 });
 
-test("commit novo durante a espera (um revert) recomeça a contagem e avisa de novo", async (t) => {
+test("new commit during wait (a revert) restarts count and warns again", async (t) => {
   const { c, s, o, alertas } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 6;\n" }, "Change a");
@@ -548,7 +548,7 @@ test("commit novo durante a espera (um revert) recomeça a contagem e avisa de n
 const lerJson = (c, nome) => JSON.parse(readFileSync(join(c.raiz, ".git", nome), "utf8"));
 const pedirPular = (c, sha) => writeFileSync(join(c.raiz, ".git", "brain-deploy-pular.json"), JSON.stringify({ sha, quando: new Date(T0).toISOString() }));
 
-test("pedido de pular para o sha que segura: sobe antes dos 10 min; as rodadas que seguram não mexem no pedido nem no desde", async (t) => {
+test("skip request for held sha: goes before 10 min; holding rounds touch neither request nor desde", async (t) => {
   const { c, o } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 8;\n" }, "Change a");
@@ -567,7 +567,7 @@ test("pedido de pular para o sha que segura: sobe antes dos 10 min; as rodadas q
   assert.equal(git(c.raiz, "rev-parse", "HEAD"), sha);
 });
 
-test("pedido de pular para um sha velho: commit novo na main recomeça a contagem", async (t) => {
+test("skip request for old sha: new commit on main restarts count", async (t) => {
   const { c, o } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 9;\n" }, "Change a");
@@ -580,7 +580,7 @@ test("pedido de pular para um sha velho: commit novo na main recomeça a contage
   assert.equal(segurando.desde, new Date(T0 + 2 * MIN).toISOString());
 });
 
-test("arquivo do pedido de pular quebrado: segura normal, sem exceção", async (t) => {
+test("broken skip request file: holds normally, without exception", async (t) => {
   const { c, o } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 10;\n" }, "Change a");
@@ -589,7 +589,7 @@ test("arquivo do pedido de pular quebrado: segura normal, sem exceção", async 
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 2 * MIN })).puxou, "segurando");
 });
 
-test("mudança no workspace durante a espera sobe na hora e não zera a espera do motor", async (t) => {
+test("workspace change during wait goes at once and does not zero engine wait", async (t) => {
   const { c, s, ws, o, alertas } = separados(t, { segurarMs: 10 * MIN });
   await rodarDeploy({ ...o, agora: T0 });
   const antes = git(c.raiz, "rev-parse", "HEAD");
@@ -604,7 +604,7 @@ test("mudança no workspace durante a espera sobe na hora e não zera a espera d
   assert.equal(alertas.length, 1);
 });
 
-test("gerarUnitsDoCheckout: as units saem do servico.mjs que está no disco, não do carregado antes do pull", (t) => {
+test("gerarUnitsDoCheckout: units come from servico.mjs on disk, not loaded before pull", (t) => {
   // 7 Dec 2026: deploy pulled new prospecting unit template, but generated with old code in memory and
   // rewrote unit without EnvironmentFile.
   const motor = mkdtempSync(join(tmpdir(), "motor-novo-"));
@@ -630,7 +630,7 @@ test("gerarUnitsDoCheckout: as units saem do servico.mjs que está no disco, nã
 
 const lerDeploy = (c) => JSON.parse(readFileSync(join(c.raiz, ".git", "brain-deploy.json"), "utf8"));
 
-test("aplicando está no arquivo quando o restart roda e some no fim bom", async (t) => {
+test("aplicando is in file when restart runs and vanishes on good end", async (t) => {
   const c = montar(t), s = sistema();
   let visto = null;
   const executar = (cmd, args, o) => {
@@ -647,7 +647,7 @@ test("aplicando está no arquivo quando o restart roda e some no fim bom", async
   assert.equal("caidos" in lerDeploy(c), false);
 });
 
-test("aplicando some na falha e no esperando", async (t) => {
+test("aplicando vanishes on failure and on esperando", async (t) => {
   const c = montar(t), s = sistema();
   let ocupado = false;
   const { o } = opcoes(c, s, { ocupado: () => ({ ocupado }) });
@@ -666,7 +666,7 @@ test("aplicando some na falha e no esperando", async (t) => {
   assert.ok(lerDeploy(c).esperando);
 });
 
-test("caidos guarda o serviço que não voltou e o deploy bom seguinte tira", async (t) => {
+test("caidos keeps service that did not return and next good deploy removes", async (t) => {
   let derrubar = true, soGateway = false;
   const c = montar(t), s = sistema({ falhar: (cmd, args) => derrubar && cmd === "systemctl" && args.includes("is-active") && (!soGateway || args.at(-1).includes("gateway")) });
   const { o } = opcoes(c, s);
@@ -690,7 +690,7 @@ test("caidos guarda o serviço que não voltou e o deploy bom seguinte tira", as
   assert.equal("caidos" in lerDeploy(c), false);
 });
 
-test("erro ao gravar aplicando não impede o deploy", async (t) => {
+test("error writing aplicando does not block deploy", async (t) => {
   const c = montar(t), s = sistema();
   const tmp = temporarioDe(join(c.raiz, ".git", "brain-deploy.json"));
   // A folder in place of temporary makes every state write fail until restart.
@@ -707,7 +707,7 @@ test("erro ao gravar aplicando não impede o deploy", async (t) => {
   assert.ok(s.chamadas.includes("systemctl --user restart brain-painel.service"));
 });
 
-test("busca no Maps aberta segura o restart do painel até fechar; o HEAD não é anotado e a próxima rodada tenta de novo", async (t) => {
+test("open Maps search holds dashboard restart until close; HEAD not noted and next round retries", async (t) => {
   const c = montar(t), s = sistema();
   const agora = Date.parse("2026-12-16T12:00:00Z");
   let abertas = [{ id: 7, estado: "rodando", desde: new Date(agora - 30 * 60_000).toISOString() }];
@@ -730,7 +730,7 @@ test("busca no Maps aberta segura o restart do painel até fechar; o HEAD não �
   assert.deepEqual(s.chamadas, ["systemctl --user restart brain-painel.service", "systemctl --user is-active --quiet brain-painel.service"]);
 });
 
-test("busca aberta há mais que o teto não segura: o deploy segue e diz qual era; mudança que não reinicia o painel nem olha", async (t) => {
+test("search open longer than cap does not hold: deploy goes and says which; change not restarting dashboard does not even look", async (t) => {
   const c = montar(t), s = sistema();
   const agora = Date.parse("2026-12-16T12:00:00Z");
   let olhou = 0;
@@ -747,7 +747,7 @@ test("busca aberta há mais que o teto não segura: o deploy segue e diz qual er
   assert.ok(s.chamadas.includes("systemctl --user restart brain-painel.service"));
 });
 
-test("buscasAbertasNoBanco: só rodando e na-fila, com o início ou a criação; sem URL ou com o banco fora, lista vazia", { skip: semBanco }, async (t) => {
+test("buscasAbertasNoBanco: only rodando and na-fila, with start or creation; without URL or database down, empty list", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const inicio = new Date("2026-12-16T10:00:00Z");
   const inserir = async (estado, comInicio) => Number((await banco.consultar(
@@ -763,7 +763,7 @@ test("buscasAbertasNoBanco: só rodando e na-fila, com o início ou a criação;
   assert.deepEqual(await buscasAbertasNoBanco({ banco: { consultar: async () => { throw new Error("fora do ar"); } } }), []);
 });
 
-test("buscasAbertasNoBanco sem BRAIN_DB_URL nem .env: lista vazia, sem abrir conexão", async (t) => {
+test("buscasAbertasNoBanco without BRAIN_DB_URL or .env: empty list, without opening connection", async (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "deploy-sem-url-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const antes = process.env.BRAIN_DB_URL;
@@ -795,7 +795,7 @@ function comGh(t, chaves, extra = {}) {
 }
 const COM_PASSO = [{ name: "tests", conclusion: "failure", steps: [{ name: "Tests" }] }];
 
-test("esperarTestes: rodando espera além dos 10 min, sem aviso; verde sobe na hora", async (t) => {
+test("esperarTestes: running waits past 10 min, without notice; green goes at once", async (t) => {
   const { c, o, gh, alertas } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 5;\n" }, "Change a");
@@ -811,7 +811,7 @@ test("esperarTestes: rodando espera além dos 10 min, sem aviso; verde sobe na h
   assert.deepEqual(alertas, []);
 });
 
-test("esperarTestes: já verde na primeira rodada sobe sem esperar 10 min", async (t) => {
+test("esperarTestes: already green first round goes without waiting 10 min", async (t) => {
   const { c, o, gh } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 5;\n" }, "Change a");
@@ -819,7 +819,7 @@ test("esperarTestes: já verde na primeira rodada sobe sem esperar 10 min", asyn
   assert.equal((await rodarDeploy({ ...o, agora: T0 + MIN })).puxou, "puxou");
 });
 
-test("esperarTestes: vermelho não sobe, avisa uma vez com o job e o link (nem no dia seguinte); commit novo recomeça", async (t) => {
+test("esperarTestes: red does not go, warns once with job and link (not next day); new commit restarts", async (t) => {
   const { c, o, gh, alertas } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 6;\n" }, "Break a");
@@ -837,7 +837,7 @@ test("esperarTestes: vermelho não sobe, avisa uma vez com o job e o link (nem n
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 27 * 60 * MIN + MIN })).puxou, "puxou");
 });
 
-test("esperarTestes: alerta que não saiu é tentado de novo na rodada seguinte", async (t) => {
+test("esperarTestes: alert that did not go out retried next round", async (t) => {
   let saidas = 0;
   const { c, o, gh } = comGh(t, { esperarTestes: true }, { alertar: async () => (++saidas === 1 ? "falhou" : "enviado") });
   await rodarDeploy({ ...o, agora: T0 });
@@ -847,7 +847,7 @@ test("esperarTestes: alerta que não saiu é tentado de novo na rodada seguinte"
   assert.equal(saidas, 2);
 });
 
-test("esperarTestes: job sem nenhum passo (cota), nenhuma execução e gh fora do ar não sobem e avisam uma vez; Publicar agora libera", async (t) => {
+test("esperarTestes: stepless job (quota), no run and gh down do not go and warn once; Publish now releases", async (t) => {
   for (const [nome, preparar, primeiro] of [
     ["cota", (gh) => { gh.conclusao = "failure"; gh.jobs = [{ name: "tests", conclusion: "failure", steps: [] }]; }, 1],
     ["nenhuma execução", () => {}, 31],
@@ -868,7 +868,7 @@ test("esperarTestes: job sem nenhum passo (cota), nenhuma execução e gh fora d
   }
 });
 
-test("esperarTestes: Publicar agora libera também com teste vermelho", async (t) => {
+test("esperarTestes: Publish now releases red test too", async (t) => {
   const { c, o, gh } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 6;\n" }, "Break a");
@@ -878,7 +878,7 @@ test("esperarTestes: Publicar agora libera também com teste vermelho", async (t
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 2 * MIN })).puxou, "puxou");
 });
 
-test("esperarTestes: checkout destacado ou com commit local volta ao que estava no ar, não à main sem teste", async (t) => {
+test("esperarTestes: detached checkout or local commit returns to what was live, not untested main", async (t) => {
   const { c, o, gh, alertas } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   const bom = git(c.raiz, "rev-parse", "HEAD");
@@ -895,7 +895,7 @@ test("esperarTestes: checkout destacado ou com commit local volta ao que estava 
   assert.equal(alertas.length, 2, "não repete");
 });
 
-test("esperarTestes desligado com um commit esperando: volta a valer a hora em que ele chegou", async (t) => {
+test("esperarTestes off with waiting commit: time it arrived counts again", async (t) => {
   const { c, ws, o } = comGh(t, { esperarTestes: true });
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 5;\n" }, "Change a");
@@ -906,7 +906,7 @@ test("esperarTestes desligado com um commit esperando: volta a valer a hora em q
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 11 * MIN })).puxou, "puxou");
 });
 
-test("esperarTestes desligado (o padrão): nenhuma chamada ao gh e a espera de 10 min de sempre", async (t) => {
+test("esperarTestes off (default): no gh call and usual 10 min wait", async (t) => {
   const { c, o, gh, alertas } = comGh(t, {});
   await rodarDeploy({ ...o, agora: T0 });
   c.empurrar({ "site/servidor/a.mjs": "export const a = 5;\n" }, "Change a");
@@ -926,7 +926,7 @@ function comVolta(t, { caiCom = (a) => a.includes("ruim"), chaves = { voltarSozi
 const RUIM = { "site/servidor/a.mjs": "export const a = 'ruim';\n" };
 const pedirPularEm = (c, sha, em) => writeFileSync(join(c.raiz, ".git", "brain-deploy-pular.json"), JSON.stringify({ sha, quando: new Date(em).toISOString() }));
 
-test("voltarSozinho: painel que não responde faz o motor voltar, reiniciar e avisar; o sha ruim não é tentado de novo", async (t) => {
+test("voltarSozinho: unresponsive dashboard makes engine roll back, restart and warn; bad sha not retried", async (t) => {
   const { c, s, o, alertas, head } = comVolta(t);
   await rodarDeploy({ ...o, agora: T0 });
   const bom = head();
@@ -951,7 +951,7 @@ test("voltarSozinho: painel que não responde faz o motor voltar, reiniciar e av
   assert.equal("voltou" in lerDeploy(c), false);
 });
 
-test("voltarSozinho: o workspace que muda depois da volta não apaga a marca nem traz o sha ruim", async (t) => {
+test("voltarSozinho: workspace changing after rollback neither erases mark nor brings bad sha", async (t) => {
   const { c, ws, o, head } = comVolta(t);
   await rodarDeploy({ ...o, agora: T0 });
   const bom = head();
@@ -971,7 +971,7 @@ test("voltarSozinho: o workspace que muda depois da volta não apaga a marca nem
   assert.equal(lerDeploy(c).voltou.sha, git(c.raiz, "rev-parse", "origin/main"));
 });
 
-test("voltarSozinho: Publicar agora força o sha ruim uma vez; o pedido velho não vira laço", async (t) => {
+test("voltarSozinho: Publish now forces bad sha once; old request does not loop", async (t) => {
   const { c, s, o, head } = comVolta(t);
   await rodarDeploy({ ...o, agora: T0 });
   const bom = head();
@@ -991,7 +991,7 @@ test("voltarSozinho: Publicar agora força o sha ruim uma vez; o pedido velho n�
   assert.equal(head(), ruim);
 });
 
-test("voltarSozinho: com o lock mudado roda npm ci na ida e na volta; o gateway caído também faz voltar", async (t) => {
+test("voltarSozinho: changed lock runs npm ci both ways; fallen gateway also rolls back", async (t) => {
   let ruimNoAr = false;
   const { c, s, o, head } = comVolta(t, { caiCom: () => false });
   const base = o.executar;
@@ -1009,7 +1009,7 @@ test("voltarSozinho: com o lock mudado roda npm ci na ida e na volta; o gateway 
   assert.ok(s.chamadas.lastIndexOf("npm ci --no-audit --no-fund") < s.chamadas.lastIndexOf("systemctl --user restart brain-gateway.service"));
 });
 
-test("voltarSozinho: se a volta também falha, para e alerta, sem tentar de novo", async (t) => {
+test("voltarSozinho: if rollback fails too, stops and alerts, without retrying", async (t) => {
   const { c, s, o, alertas, head } = comVolta(t, { caiCom: () => ligado });
   let ligado = false;
   await rodarDeploy({ ...o, agora: T0 });
@@ -1031,7 +1031,7 @@ test("voltarSozinho: se a volta também falha, para e alerta, sem tentar de novo
   assert.equal(s.chamadas.filter((x) => x.includes(" restart ")).length, 1);
 });
 
-test("voltarSozinho: git ou npm que falha na volta alerta e não entra em laço", async (t) => {
+test("voltarSozinho: git or npm failing on rollback alerts and does not loop", async (t) => {
   for (const onde of ["git", "npm"]) {
     const { c, s, o, alertas } = comVolta(t);
     const base = o.executar;
@@ -1051,7 +1051,7 @@ test("voltarSozinho: git ou npm que falha na volta alerta e não entra em laço"
   }
 });
 
-test("voltarSozinho: a migração que já rodou não impede a volta, e o aviso diz qual ficou no banco", async (t) => {
+test("voltarSozinho: already run migration does not block rollback, and notice says which stayed in database", async (t) => {
   const { c, o, alertas, head } = comVolta(t);
   await rodarDeploy({ ...o, agora: T0 });
   const bom = head();
@@ -1061,7 +1061,7 @@ test("voltarSozinho: a migração que já rodou não impede a volta, e o aviso d
   assert.match(alertas[0].linhas.join("\n"), /042-nova\.sql/);
 });
 
-test("voltarSozinho no canal estavel: volta para a versão anterior e não refaz o checkout da tag ruim", async (t) => {
+test("voltarSozinho on estavel channel: returns to previous version and does not redo bad tag checkout", async (t) => {
   const { c, o, head } = comVolta(t, { chaves: { voltarSozinho: true, canalMotor: "estavel" } });
   const marcar = () => { git(c.raiz, "fetch", "-q", "origin"); git(c.raiz, "push", "-q", "-f", "origin", "origin/main:refs/tags/estavel"); };
   marcar();
@@ -1076,7 +1076,7 @@ test("voltarSozinho no canal estavel: volta para a versão anterior e não refaz
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 3 * MIN })).status, "ok");
 });
 
-test("voltarSozinho desligado, um repo só, ou navegador caído: só o alerta de sempre", async (t) => {
+test("voltarSozinho off, single repo, or fallen browser: usual alert only", async (t) => {
   const desligado = comVolta(t, { chaves: {} });
   await rodarDeploy({ ...desligado.o, agora: T0 });
   desligado.c.empurrar(RUIM, "Break");
@@ -1094,7 +1094,7 @@ test("voltarSozinho desligado, um repo só, ou navegador caído: só o alerta de
   assert.equal(git(c.raiz, "rev-parse", "HEAD"), ruim, "a pasta com os dados do cliente nunca é desfeita");
 });
 
-test("painelResponde: qualquer resposta HTTP conta como vivo; porta fechada, não, depois das tentativas", async (t) => {
+test("painelResponde: any HTTP answer counts alive; closed port no, after retries", async (t) => {
   const servidor = createServer((_, res) => { res.statusCode = 500; res.end("x"); });
   await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
   const url = `http://127.0.0.1:${servidor.address().port}/`;

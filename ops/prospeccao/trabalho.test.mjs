@@ -25,14 +25,14 @@ async function conversa(b, lead, mensagens) {
   }
 }
 
-test("janela: hoje e os dias antes, em SP; fora de 1 a 7 vira o padrão ou o teto", () => {
+test("window: today and days before, in SP; outside 1 to 7 becomes default or cap", () => {
   assert.deepEqual(janela(AGORA, 2), { dias: 2, inicio: "2026-12-15", desde: new Date("2026-12-15T03:00:00Z"), hoje: "2026-12-16" });
   assert.equal(janela(AGORA, 30).dias, 7);
   assert.equal(janela(AGORA, 0).dias, 1);
   assert.equal(janela(new Date("2026-12-16T02:00:00Z"), 1).hoje, "2026-12-15", "23h de SP ainda é ontem");
 });
 
-test("trabalho: envios, respostas dela, etapa, recusa, fila parada, busca e aviso, por dia, sem telefone", comBanco, async (t) => {
+test("trabalho: sends, her replies, stage, refusal, stopped queue, search and notice, by day, without phone", comBanco, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho: { slug: "marmoraria", nome: "Marmoraria", canal: "whatsapp", buscas: ["marmoraria"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], entra: ["m[áa]rmor"], corta: [] }, estado: "ativo" });
   const a = await novoLead(b), c = await novoLead(b), velho = await novoLead(b);
@@ -89,7 +89,7 @@ test("trabalho: envios, respostas dela, etapa, recusa, fila parada, busca e avis
   assert.deepEqual(horas, [...horas].sort((x, y) => x - y));
 });
 
-test("trabalho: dia vazio vem com resumo zerado; a lista é limitada aos mais novos", comBanco, async (t) => {
+test("trabalho: empty day comes with zeroed summary; list limited to newest", comBanco, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const vazio = await trabalhoDoAgente(b, { agente: "vendas", agora: AGORA, dias: 1 });
   assert.deepEqual(vazio.dias, [{ data: "2026-12-16", eventos: [], resumo: { data: "2026-12-16", aberturas: 0, lembretes: 0, respostas: 0, responderam: 0, passaram: 0, naoSairam: 0 } }]);

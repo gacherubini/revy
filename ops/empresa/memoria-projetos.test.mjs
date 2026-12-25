@@ -16,13 +16,13 @@ function raiz({ modulos } = {}) {
   return r;
 }
 
-test("memoriaProjetosLigada segue modulos a cada chamada; cliente.json ilegível é falso", () => {
+test("memoriaProjetosLigada follows modulos each call; unreadable cliente.json is false", () => {
   const r = raiz({ modulos: { memoriaProjetos: true } });
   assert.equal(memoriaProjetosLigada(r), true);
   writeFileSync(join(r, "config", "cliente.json"), "{nao");
   assert.equal(memoriaProjetosLigada(r), false);
 });
-test("coletaFontesLigada pede coletaFontes, memoriaProjetos e pessoas", () => {
+test("coletaFontesLigada asks coletaFontes, memoriaProjetos and pessoas", () => {
   assert.equal(coletaFontesLigada(raiz({ modulos: { coletaFontes: true } })), false);
   assert.equal(coletaFontesLigada(raiz({ modulos: { memoriaProjetos: true } })), false);
   assert.equal(coletaFontesLigada(raiz({ modulos: { memoriaProjetos: true, coletaFontes: true } })), false);

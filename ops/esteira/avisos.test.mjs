@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { criarAvisos, linkDoCard, textoDaPergunta, textoDoAviso, tituloDoPushDoCard } from "./avisos.mjs";
 
-test("linkDoCard usa o domínio sem espaços e em minúsculas; sem domínio dá null", () => {
+test("linkDoCard uses domain without spaces and lowercase; without domain gives null", () => {
   assert.equal(linkDoCard("abc", { PAINEL_DOMINIO: " Painel.Exemplo.com.br " }), "https://painel.exemplo.com.br/conversa?abrir=abc");
   assert.equal(linkDoCard("abc", { PAINEL_DOMINIO: "" }), null);
   assert.equal(linkDoCard("a b", { PAINEL_DOMINIO: "p.com" }), "https://p.com/conversa?abrir=a%20b");
 });
 
-test("textoDoAviso: uma linha só, motivo cortado em 200 com reticências, link no fim", () => {
+test("textoDoAviso: one line only, reason cut at 200 with ellipsis, link at end", () => {
   const travou = { estado: "travou", titulo: "Somar", repo: "gustavocardoso/x", motivo: "a mesma falha 3 vezes" };
   assert.equal(textoDoAviso(travou, { link: null }), "Travou: Somar (gustavocardoso/x): a mesma falha 3 vezes");
   assert.equal(textoDoAviso({ ...travou, estado: "pr-pronta" }, { link: "https://p.com/c" }), "PR pronta: Somar (gustavocardoso/x) https://p.com/c");
@@ -19,7 +19,7 @@ test("textoDoAviso: uma linha só, motivo cortado em 200 com reticências, link 
   assert.equal(textoDoAviso({ estado: "fazendo", titulo: "t", repo: "r" }, {}), null);
 });
 
-test("depois só manda na entrada em pr-pronta ou travou", async () => {
+test("depois only sends on entering pr-pronta or travou", async () => {
   const enviados = [];
   const a = criarAvisos({ enviarAoDono: async (t) => { enviados.push(t); }, env: { PAINEL_DOMINIO: "p.com" }, segredos: () => [] });
   const card = { estado: "pr-pronta", titulo: "T", repo: "o/r", conversa: "abc" };
@@ -32,7 +32,7 @@ test("depois só manda na entrada em pr-pronta ou travou", async () => {
   assert.deepEqual(await a.depois("travou", { ...card, estado: "travou", motivo: "outro" }), { enviado: false });
 });
 
-test("o motivo sai mascarado e a falha do envio vira { erro } sem lançar", async () => {
+test("reason goes masked and send failure becomes { erro } without throwing", async () => {
   const enviados = [];
   const a = criarAvisos({ enviarAoDono: async (t) => { enviados.push(t); }, env: {}, segredos: () => ["segredo-muito-longo-123"] });
   await a.depois("fazendo", { estado: "travou", titulo: "T", repo: "o/r", motivo: "erro com segredo-muito-longo-123 aqui" });
@@ -41,11 +41,11 @@ test("o motivo sai mascarado e a falha do envio vira { erro } sem lançar", asyn
   assert.deepEqual(await b.depois("fazendo", { estado: "travou", titulo: "T", repo: "o/r", motivo: "m" }), { erro: "Telegram não configurado" });
 });
 
-test("domínio com esquema e barra final vira só o host", () => {
+test("domain with scheme and trailing slash becomes host only", () => {
   assert.equal(linkDoCard("abc", { PAINEL_DOMINIO: "https://X.com/" }), "https://x.com/conversa?abrir=abc");
 });
 
-test("só o motivo é mascarado, antes de cortar; título e link sobrevivem", async () => {
+test("only reason masked, before cutting; title and link survive", async () => {
   const segredo = "sk-ant-abcdefghijklmnopqrstuvwxyz0123456789";
   const enviados = [];
   const a = criarAvisos({ enviarAoDono: async (t) => { enviados.push(t); }, env: { PAINEL_DOMINIO: "p.com" }, segredos: () => [segredo] });
@@ -60,7 +60,7 @@ test("só o motivo é mascarado, antes de cortar; título e link sobrevivem", as
   for (let n = 6; n <= segredo.length; n++) assert.ok(!enviados[1].includes(segredo.slice(0, n)), `prefixo de ${n} caracteres sobrou`);
 });
 
-test("segredo achado só pelo padrão (sem lista literal): o motivo some, título e link ficam", async () => {
+test("secret found only by pattern (no literal list): reason vanishes, title and link stay", async () => {
   const chave = "sk-ant-api03-ZXCVBNMASDFGHJKLQWERTYUIOP1234567890abcd";
   const enviados = [];
   const a = criarAvisos({ enviarAoDono: async (t) => { enviados.push(t); }, env: { PAINEL_DOMINIO: "p.com" }, segredos: () => [] });
@@ -70,7 +70,7 @@ test("segredo achado só pelo padrão (sem lista literal): o motivo some, títul
   assert.ok(enviados[0].endsWith("https://p.com/conversa?abrir=abc"));
 });
 
-test("dizer: uma linha com o link do card; segredo mascarado; Telegram fora devolve erro sem lançar", async () => {
+test("dizer: one line with card link; secret masked; Telegram down returns error without throwing", async () => {
   const enviados = [];
   const a = criarAvisos({ enviarAoDono: async (t) => { enviados.push(t); }, env: { PAINEL_DOMINIO: "p.com" }, segredos: () => ["segredo-muito-longo-123"] });
   assert.deepEqual(await a.dizer("Está no ar: T\nsegredo-muito-longo-123", "abc"), { enviado: true });
@@ -97,14 +97,14 @@ function comBot({ bot = true, ligados = [], cards = { c7: CARD } } = {}) {
   return { a, principal, peloBot, focos };
 }
 
-test("textoDaPergunta: o card, as opções numeradas com a recomendada marcada, e como responder", () => {
+test("textoDaPergunta: card, numbered options with recommended marked, and how to answer", () => {
   assert.equal(textoDaPergunta(CARD, [COR]), "Card #7: Tela de login\n\nQual cor?\n1. Azul (recomendada)\n2. Verde\n\nResponda com o número ou escreva.");
   assert.equal(textoDaPergunta(CARD, [COR, { question: "Fonte?", options: [{ label: "Inter" }] }], { link: "https://p.com/x" }),
     "Card #7: Tela de login\n\n1) Qual cor?\n1. Azul (recomendada)\n2. Verde\n\n2) Fonte?\n1. Inter\n\nResponda com um número por pergunta (por exemplo: 1, 2) ou escreva.\n\nhttps://p.com/x");
   assert.equal(textoDaPergunta(CARD, [{ question: "Qual o repo?" }]), "Card #7: Tela de login\n\nQual o repo?\n\nResponda aqui.");
 });
 
-test("com bot do agente: dizer e depois saem por ele com o mesmo texto; sem bot ou com ele quebrado, pelo principal como antes", async () => {
+test("with agent bot: dizer and depois go by it with same text; without bot or broken, by main as before", async () => {
   const pr = { ...CARD, estado: "pr-pronta" };
   const linha = "PR pronta: Tela de login (o/r) https://p.com/conversa?abrir=c7";
   const com = comBot();
@@ -123,7 +123,7 @@ test("com bot do agente: dizer e depois saem por ele com o mesmo texto; sem bot 
   assert.deepEqual([semCard.peloBot, semCard.principal], [[], ["Solto. https://p.com/conversa?abrir=outra"]]);
 });
 
-test("pergunta: em segundo plano vai sempre (pelo bot com as opções; sem bot, a linha de sempre); com o dono olhando, só se o card está ligado ao Telegram", async () => {
+test("question: in background always goes (by bot with options; without bot, usual line); with owner watching, only if card linked to Telegram", async () => {
   const com = comBot();
   assert.deepEqual(await com.a.pergunta(CARD, [COR], { emFundo: true }), { enviado: true });
   assert.equal(com.peloBot[0][1], `${textoDaPergunta(CARD, [COR])}\n\nhttps://p.com/conversa?abrir=c7`);
@@ -137,7 +137,7 @@ test("pergunta: em segundo plano vai sempre (pelo bot com as opções; sem bot, 
   assert.deepEqual(sem.principal, ["Pergunta: Tela de login: Qual cor? https://p.com/conversa?abrir=c7"]);
 });
 
-test("plano e resposta: só para card ligado ao Telegram e só pelo bot do agente; segredo mascarado; nunca lança", async () => {
+test("plan and answer: only for card linked to Telegram and only by agent bot; secret masked; never throws", async () => {
   const solto = comBot();
   assert.deepEqual(await solto.a.plano(CARD), { enviado: false });
   assert.deepEqual(await solto.a.resposta(CARD, "Feito."), { enviado: false });
@@ -157,7 +157,7 @@ test("plano e resposta: só para card ligado ao Telegram e só pelo bot do agent
   assert.deepEqual(await quebrado.pergunta(CARD, [COR], { emFundo: true }), { erro: "x" });
 });
 
-test("push do card: evento e número, nunca o começo do pedido; o título só se é curto e não é o pedido; Telegram e sino iguais", async () => {
+test("card push: event and number, never request start; title only if short and not the request; Telegram and bell equal", async () => {
   const pedido = "No repo gustavocardoso/revy-teste-cards: crie um arquivo ola.md com uma linha dizendo oi";
   const rapido = { numero: 12, titulo: pedido.slice(0, 70), pedido, repo: "gustavocardoso/revy-teste-cards", estado: "pr-pronta", conversa: "c1", pessoa: "ana", agente: "zq-cards-8" };
   assert.equal(tituloDoPushDoCard(rapido, "pr-pronta"), "PR pronta · card #12");
@@ -172,7 +172,7 @@ test("push do card: evento e número, nunca o começo do pedido; o título só s
   assert.equal(telegrama[0], `PR pronta: ${rapido.titulo} (gustavocardoso/revy-teste-cards)`, "o Telegram segue igual");
 });
 
-test("foco: só o aviso de plano, pergunta, PR pronta ou travou pede o foco do Telegram; a fala do card e a linha solta não", async () => {
+test("focus: only plan, question, PR ready or stuck notice asks Telegram focus; card talk and loose line no", async () => {
   const { a, focos } = comBot({ ligados: [7] });
   await a.plano({ ...CARD, estado: "spec-para-aprovar" });
   await a.pergunta(CARD, [COR]);

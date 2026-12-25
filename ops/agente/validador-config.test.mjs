@@ -47,7 +47,7 @@ function montar(t) {
   return { raiz, pacote, bin, config, arquivoEnv };
 }
 
-test("pacoteDoOpenclaw: acha o pacote pelo .bin do node_modules e pelo npm global do Windows; sem pacote, erro", (t) => {
+test("pacoteDoOpenclaw: finds package by node_modules .bin and Windows npm global; without package, error", (t) => {
   const raiz = pastaTemp(t, "pacote-");
   const { pacote, bin } = pacoteFalso(raiz);
   assert.equal(pacoteDoOpenclaw(bin), pacote);
@@ -56,7 +56,7 @@ test("pacoteDoOpenclaw: acha o pacote pelo .bin do node_modules e pelo npm globa
   assert.throws(() => pacoteDoOpenclaw(join(pastaTemp(t, "vazio-"), "openclaw")), /não achei o pacote do openclaw/);
 });
 
-test("valida a config em uso a cada pedido, com o .env do CLI carregado uma vez; recusa a inválida com o motivo", async (t) => {
+test("validates config in use on each request, with CLI .env loaded once; refuses invalid with reason", async (t) => {
   const { bin, config, arquivoEnv } = montar(t);
   const antes = globalThis.dotenvDoCli ?? 0;
   const validar = await carregar({ binario: bin, arquivoEnv });
@@ -80,7 +80,7 @@ test("valida a config em uso a cada pedido, com o .env do CLI carregado uma vez;
   assert.equal(globalThis.dotenvDoCli, antes + 1);
 });
 
-test("config que não existe: recusa", async (t) => {
+test("missing config: refuses", async (t) => {
   const { bin, config, arquivoEnv } = montar(t);
   rmSync(config);
   const r = await (await carregar({ binario: bin, arquivoEnv }))();
@@ -88,7 +88,7 @@ test("config que não existe: recusa", async (t) => {
   assert.match(r.erro, /Config file not found/);
 });
 
-test("o .env ou o OpenClaw mudaram desde a subida: responde velho, sem validar", async (t) => {
+test(".env or OpenClaw changed since startup: answers stale, without validating", async (t) => {
   const { bin, arquivoEnv } = montar(t);
   const validar = await carregar({ binario: bin, arquivoEnv });
   writeFileSync(arquivoEnv, "A=2\n");
@@ -99,7 +99,7 @@ test("o .env ou o OpenClaw mudaram desde a subida: responde velho, sem validar",
   assert.deepEqual(await validarOutro(), { velho: true });
 });
 
-test("OpenClaw sem o pedaço de validação do CLI: carregar falha (quem pede cai no CLI)", async (t) => {
+test("OpenClaw without CLI validation piece: load fails (caller falls to CLI)", async (t) => {
   const { bin, pacote, arquivoEnv } = montar(t);
   rmSync(join(pacote, "dist", "config-cli-validation-Cccc.mjs"));
   await assert.rejects(carregar({ binario: bin, arquivoEnv }), /não achei finishConfigValidationForCli/);

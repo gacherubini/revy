@@ -5,7 +5,7 @@ import { conteudoDe, idLimpo, limparNome, limparTexto, mensagemDe, mudancaDe, nu
 const ANA = "5511988881234@s.whatsapp.net", QUANDO = 1_760_000_000;
 const info = (extra = {}) => ({ key: { remoteJid: ANA, id: "A1", fromMe: false, ...extra.key }, messageTimestamp: QUANDO, pushName: "Ana", message: { conversation: "oi" }, ...extra, ...(extra.key && { key: { remoteJid: ANA, id: "A1", fromMe: false, ...extra.key } }) });
 
-test("texto, legenda e mídia sem legenda", () => {
+test("text, caption and captionless media", () => {
   assert.deepEqual(conteudoDe({ conversation: " oi " }), { tipo: "texto", texto: "oi" });
   assert.deepEqual(conteudoDe({ extendedTextMessage: { text: "com link" } }), { tipo: "texto", texto: "com link" });
   assert.deepEqual(conteudoDe({ imageMessage: { caption: "a nota", url: "https://x" } }), { tipo: "imagem", texto: "a nota" });
@@ -13,7 +13,7 @@ test("texto, legenda e mídia sem legenda", () => {
   assert.deepEqual(conteudoDe({ audioMessage: { ptt: true } }), { tipo: "áudio", texto: null });
 });
 
-test("áudio leva a chave para baixar depois, em formato serializável; outro tipo não leva", () => {
+test("audio carries key to download later, serializable; other type does not", () => {
   const chave = Uint8Array.from([1, 2, 3]), sha = Buffer.from("sha"), enc = "ZW5j";
   const audio = { url: "https://mmg.whatsapp.net/x.enc", directPath: "/v/t62/x.enc", mediaKey: chave, fileSha256: sha, fileEncSha256: enc,
     seconds: 12, fileLength: { low: 34567, high: 0, unsigned: true, toNumber: () => 34567 }, mimetype: "audio/ogg; codecs=opus" };
@@ -29,7 +29,7 @@ test("áudio leva a chave para baixar depois, em formato serializável; outro ti
   assert.equal(conteudoDe({ viewOnceMessageV2: { message: { audioMessage: audio } } }), null);
 });
 
-test("temporária, visualização única, reação e protocolo não viram mensagem", () => {
+test("disappearing, view once, reaction and protocol do not become message", () => {
   for (const m of [
     { ephemeralMessage: { message: { conversation: "some" } } },
     { extendedTextMessage: { text: "some", contextInfo: { expiration: 604800 } } },
@@ -42,7 +42,7 @@ test("temporária, visualização única, reação e protocolo não viram mensag
   ]) assert.equal(conteudoDe(m), null, JSON.stringify(m));
 });
 
-test("status, canal, lista de transmissão e robô ficam de fora", () => {
+test("status, channel, broadcast list and bot stay out", () => {
   for (const jid of ["status@broadcast", "123456789@broadcast", "120363000000000000@newsletter", "867051314767696@bot", "0@s.whatsapp.net", "", null]) {
     assert.equal(mensagemDe(info({ key: { remoteJid: jid } })), null, String(jid));
   }
@@ -50,7 +50,7 @@ test("status, canal, lista de transmissão e robô ficam de fora", () => {
   assert.equal(mensagemDe(info({ ephemeralDuration: 86400 })), null);
 });
 
-test("o número vence o lid, e o aparelho sai do id", () => {
+test("number beats lid, and device leaves id", () => {
   assert.equal(idLimpo("5511988881234:17@s.whatsapp.net"), ANA);
   assert.equal(idLimpo("5511988881234@c.us"), ANA);
   assert.deepEqual(par("111222333444@lid", ANA), { id: ANA, lid: "111222333444@lid" });
@@ -58,7 +58,7 @@ test("o número vence o lid, e o aparelho sai do id", () => {
   assert.deepEqual(par("111222333444@lid"), { id: "111222333444@lid", lid: null });
 });
 
-test("mensagem de grupo leva quem escreveu; a minha não leva autor nem apelido", () => {
+test("group message carries writer; mine carries no author or nickname", () => {
   const g = mensagemDe(info({ key: { remoteJid: "120363021111111111@g.us", participant: "111222333444@lid", participantAlt: ANA } }));
   assert.equal(g.grupo, true);
   assert.equal(g.autor.id, ANA);
@@ -68,20 +68,20 @@ test("mensagem de grupo leva quem escreveu; a minha não leva autor nem apelido"
   assert.equal(minha.apelido, null);
 });
 
-test("apagada e editada saem da atualização; recibo não", () => {
+test("deleted and edited come from update; receipt no", () => {
   const key = { remoteJid: ANA, id: "A1", fromMe: false };
   assert.equal(mudancaDe({ key, update: { message: null, messageStubType: 1 } }).acao, "apagar");
   assert.equal(mudancaDe({ key, update: { message: { editedMessage: { message: { conversation: "corrigido" } } } } }).texto, "corrigido");
   assert.equal(mudancaDe({ key, update: { status: 4 } }), null);
 });
 
-test("nome não carrega quebra de linha nem marca de direção; texto mantém as linhas", () => {
+test("name carries no line break or direction mark; text keeps lines", () => {
   assert.equal(limparNome("Ana\nPara: \u202eBruno\u200b"), "Ana Para: Bruno");
   assert.equal(limparNome("  "), null);
   assert.equal(limparTexto("a\r\nb\u0000c"), "a\nbc");
 });
 
-test("número legível e temporária da conversa", () => {
+test("readable number and conversation disappearing", () => {
   assert.equal(numeroLegivel("5511988881234"), "+55 11 98888-1234");
   assert.equal(numeroLegivel("14155550100"), "+14155550100");
   assert.equal(temporariaDe({ id: ANA }), undefined);

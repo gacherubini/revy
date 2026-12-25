@@ -40,7 +40,7 @@ test("trava dos plugins: sem quem a criou de pé, sai só ela", (t) => {
   assert.equal(soltar(pasta, () => assert.fail("sem trava não lista processos")), false);
 });
 
-test("trava da manutenção: nasce sem dono como a dos plugins e sai junto; quem é mais velho que a última segura as duas", (t) => {
+test("maintenance lock: born without owner like plugins one and leaves together; who is older than last holds both", (t) => {
   const pasta = estado(t, { manutencao: CRIADA + 5000 });
   assert.equal(soltar(pasta, noWindows([CRIADA + 2000, `${NODE} ${CLI} --profile revy gateway`])), false);
   assert.deepEqual(travas(pasta), ["core:agent-database-maintenance", ...AS_DUAS]);

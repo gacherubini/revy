@@ -43,7 +43,7 @@ function montar({ vendo = () => false, nivel = () => "tudo" } = {}) {
   return { raiz, a, pushes, telegramas, andar, timers };
 }
 
-test("formato: o título é o nome do agente, o ícone o rosto dele, o link a conversa; igual para os três tipos", () => {
+test("format: title is agent name, icon its face, link conversation; equal for three types", () => {
   const raiz = montarRaiz();
   for (const [id, nome, personagem] of [["zq-comum-3", "Faísca", "ideias"], ["zq-cards-8", "Oficina", "trabalho"], ["zq-leads-5", "Vitrine", "vendas"]]) {
     const quem = quemAvisa(raiz, id);
@@ -54,13 +54,13 @@ test("formato: o título é o nome do agente, o ícone o rosto dele, o link a co
   assert.equal(quemAvisa(raiz, null).nome, "Revy", "sem agente é a Revy");
 });
 
-test("níveis: tudo deixa passar tudo; precisa só o que pede o dono; nada, nada", () => {
+test("levels: all lets all pass; needed only what asks owner; nothing, nothing", () => {
   for (const e of ["resposta", "no-ar", "rotina"]) { assert.equal(passaNoNivel("tudo", e), true); assert.equal(passaNoNivel("precisa", e), false); }
   for (const e of ["pergunta", "plano", "travou", "pr-pronta", "conferir", "deploy-falhou", "lead", "rotina-falhou", "interrompida"]) assert.equal(passaNoNivel("precisa", e), true);
   assert.equal(passaNoNivel("nada", "pergunta"), false);
 });
 
-test("avisar: Telegram primeiro, depois o sino com o rosto do agente e o push em todos os aparelhos", async () => {
+test("avisar: Telegram first, then bell with agent face and push on all devices", async () => {
   const m = montar();
   const ordem = [];
   const s = await m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "deploy-falhou", titulo: "O deploy falhou: Botão", conversa: CONVERSA, noSino: true, telegram: async () => { ordem.push("telegram"); return { enviado: true }; } });
@@ -71,7 +71,7 @@ test("avisar: Telegram primeiro, depois o sino com o rosto do agente e o push em
   assert.deepEqual(m.pushes, [{ pessoa: "ana", presenca: false, excetoVendo: CONVERSA, aviso: { titulo: "Oficina", corpo: "O deploy falhou: Botão", url: `/conversa?abrir=${CONVERSA}`, tag: `agente-${CONVERSA}`, icone: "/personagens/trabalho-rosto.png", agente: "zq-cards-8" } }]);
 });
 
-test("sino: o que espera uma ação (pergunta, plano, PR pronta, travou, lead) não entra no Para saber; o sino o lê do estado", async () => {
+test("bell: what awaits action (question, plan, PR ready, stuck, lead) not in For your information; bell reads from state", async () => {
   const m = montar();
   for (const [evento, titulo] of [["pergunta", "Tem uma pergunta: X"], ["plano", "Plano pronto para aprovar: X"], ["pr-pronta", "PR pronta: X"], ["travou", "Travou: X"]]) {
     const s = await m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento, titulo, conversa: CONVERSA, noSino: true });
@@ -83,7 +83,7 @@ test("sino: o que espera uma ação (pergunta, plano, PR pronta, travou, lead) n
   assert.deepEqual(m.pushes.map((x) => x.aviso.corpo), ["Tem uma pergunta: X", "Lead 3 quer fechar"]);
 });
 
-test("avisar: o Telegram que lança não segura o resto, e o resto que falha não muda o Telegram", async () => {
+test("avisar: throwing Telegram does not hold rest, failing rest does not change Telegram", async () => {
   const m = montar();
   const s = await m.a.avisar({ pessoa: "ana", agente: "zq-comum-3", evento: "resposta", titulo: "Respondeu.", conversa: CONVERSA, telegram: async () => { throw new Error("fora"); } });
   assert.deepEqual(s.telegram, { erro: "fora" }); assert.equal(s.push, "saiu");
@@ -92,7 +92,7 @@ test("avisar: o Telegram que lança não segura o resto, e o resto que falha nã
   assert.equal(r.telegram, true);
 });
 
-test("com a conversa aberta num aparelho: o push vai aos outros, sem aquele; a resposta não vai ao sino, o estado vai", async () => {
+test("with conversation open on a device: push goes to others, not that one; answer does not go to bell, state does", async () => {
   const m = montar({ vendo: (p, c) => p === "ana" && c === CONVERSA });
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "resposta", titulo: "Respondeu no card: X", conversa: CONVERSA, noSino: true })).push, "outros");
   assert.equal(lerAvisos(m.raiz).avisos.length, 0);
@@ -105,7 +105,7 @@ test("com a conversa aberta num aparelho: o push vai aos outros, sem aquele; a r
   assert.equal(m.pushes[2].excetoVendo, OUTRA);
 });
 
-test("Me avisar: precisa corta a resposta e deixa a pergunta; nada corta o push, mas o sino e o Telegram seguem", async () => {
+test("Notify me: needed cuts answer and leaves question; nothing cuts push, but bell and Telegram go on", async () => {
   const niveis = { "zq-comum-3": "precisa", "zq-leads-5": "nada" };
   const m = montar({ nivel: (p, ag) => niveis[ag] ?? "tudo" });
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-comum-3", evento: "resposta", titulo: "R", conversa: CONVERSA })).push, "nivel");
@@ -118,7 +118,7 @@ test("Me avisar: precisa corta a resposta e deixa a pergunta; nada corta o push,
   assert.deepEqual(m.pushes.map((x) => x.aviso.corpo), ["P"]);
 });
 
-test("sem barulho: vários avisos da mesma conversa na janela viram um push só, no fim dela, com quantos vieram", async () => {
+test("no noise: several notices of same conversation in window become one push, at its end, with how many", async () => {
   const m = montar();
   const card = (evento, titulo) => m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento, titulo, conversa: CONVERSA, noSino: true });
   assert.equal((await card("deploy-falhou", "O deploy falhou: X")).push, "saiu");
@@ -143,7 +143,7 @@ test("sem barulho: vários avisos da mesma conversa na janela viram um push só,
   assert.equal((await card("no-ar", "Está no ar: X")).push, "saiu");
 });
 
-test("sem perda: na janela, o resumo mostra o aviso que pede o dono, não o último; o informativo não troca a tag dele", async () => {
+test("no loss: in window, summary shows notice asking owner, not last; informative does not swap its tag", async () => {
   // Prospecting: every notice is `lead`, without conversation. "Ana respondeu", "Lead 7 quer fechar", "Bruno respondeu" in 20 s.
   const m = montar({ nivel: () => "precisa" });
   const lead = (tipo, texto, n) => avisarDoAgente({ raiz: m.raiz, agente: "zq-leads-5", dono: "ana", tipo, texto, link: `/prospeccao?agente=zq-leads-5&lead=${n}` }, { avisar: m.a.avisar });
@@ -181,14 +181,14 @@ test("sem perda: na janela, o resumo mostra o aviso que pede o dono, não o últ
   ], "entre os que pedem o dono, o mais recente; a resposta depois dele não o engole");
 });
 
-test("tarefa do chat: quem está com o chat de origem aberto não recebe o push, nem no resumo da janela; o sino não muda", async () => {
+test("chat task: who has origin chat open gets no push, not in window summary either; bell unchanged", async () => {
   const CHAT = "99999999-9999-4999-8999-999999999999", m = montar({ vendo: (p, c) => c === CHAT }), aviso = (mais) => m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "travou", titulo: "Travou", conversa: CONVERSA, ...mais });
   assert.equal((await aviso({ origem: CHAT })).push, "outros"); assert.deepEqual(m.pushes[0].excetoVendo, [CONVERSA, CHAT]);
   await m.andar(1000); await aviso({ origem: CHAT }); await m.andar(JANELA_MS); assert.deepEqual(m.pushes[1].excetoVendo, [CONVERSA, CHAT]);
   const n = montar({ vendo: (p, c) => c === CHAT }); assert.equal((await n.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "travou", titulo: "Travou", conversa: CONVERSA })).push, "saiu", "sem origem, como sempre"); assert.equal(n.pushes[0].excetoVendo, CONVERSA);
 });
 
-test("voz: a falha depois da chamada pede o dono e passa no padrão; a resposta pronta só no Tudo", async () => {
+test("voice: failure after call asks owner and passes by default; ready answer only on All", async () => {
   assert.deepEqual(avisoDaVoz({ pessoa: "ana", conversa: CONVERSA, erro: "caiu" }), { pessoa: "ana", agente: null, evento: "interrompida", titulo: VOZ_NAO_TERMINOU, conversa: CONVERSA });
   const m = montar({ nivel: () => NIVEL_PADRAO });
   assert.equal((await m.a.avisar(avisoDaVoz({ pessoa: "ana", conversa: CONVERSA, erro: "caiu" }))).push, "saiu");
@@ -199,12 +199,12 @@ test("voz: a falha depois da chamada pede o dono e passa no padrão; a resposta 
   assert.equal(t.pushes[0].aviso.corpo, RESPONDEU);
 });
 
-test("migração 038: o comentário diz o padrão de verdade do Me avisar", () => {
+test("migration 038: comment says real Notify me default", () => {
   const sql = readFileSync(new URL("../comum/banco/migracoes/038-avisos-dos-agentes.sql", import.meta.url), "utf8");
   assert.match(sql, new RegExp(`Sem linha vale '${NIVEL_PADRAO}'`));
 });
 
-test("sino: a mesma chave junta só enquanto não foi lido; lido, o próximo abre um item novo", () => {
+test("bell: same key joins only while unread; read, next opens new item", () => {
   const raiz = montarRaiz();
   registrarAviso(raiz, { tipo: "agente", agente: "zq-comum-3", titulo: "A", agora: 1000, chave: "k" });
   registrarAviso(raiz, { tipo: "agente", agente: "zq-comum-3", titulo: "B", agora: 2000, chave: "k" });
@@ -220,7 +220,7 @@ test("sino: a mesma chave junta só enquanto não foi lido; lido, o próximo abr
   assert.equal(registrarAviso(raiz, { tipo: "agente", agente: "../x", titulo: "D", agora: 4000 }).agente, undefined);
 });
 
-test("esteira: os eventos do card vão ao push e ao sino depois do Telegram, que devolve o de sempre", async () => {
+test("pipeline: card events go to push and bell after Telegram, which returns usual", async () => {
   const chamados = [], telegrama = [];
   const card = { numero: 12, titulo: "Botão de exportar", repo: "o/r", estado: "pr-pronta", conversa: CONVERSA, pessoa: "ana", agente: "zq-cards-8" };
   const a = criarAvisos({ enviarAoDono: async (t) => { telegrama.push(t); }, env: {}, segredos: () => ["segredo123"], cardDe: async () => card,
@@ -250,7 +250,7 @@ test("esteira: os eventos do card vão ao push e ao sino depois do Telegram, que
   assert.deepEqual(await b.depois({ estado: "fazendo" }, card), { enviado: true });
 });
 
-test("prospecção: o aviso do lead vai ao push com o nome do agente e o caminho do Quadro; devolve o que o Telegram fez", async () => {
+test("prospecting: lead notice goes to push with agent name and Board path; returns what Telegram did", async () => {
   const chamados = [];
   const avisar = async (x) => { chamados.push(x); return { telegram: await x.telegram(), sino: false, push: "saiu" }; };
   const raiz = montarRaiz();
@@ -261,7 +261,7 @@ test("prospecção: o aviso do lead vai ao push com o nome do agente e o caminho
   assert.deepEqual([chamados[1].pedeODono, chamados[1].assunto], [false, null], "o lead que respondeu só informa; sem lead no link, sem assunto");
 });
 
-test("rotina: a resposta entregue vira push com o agente da rotina; NADA A ENVIAR não avisa", async () => {
+test("routine: delivered answer becomes push with routine agent; NADA A ENVIAR does not notify", async () => {
   const raiz = montarRaiz();
   writeFileSync(join(raiz, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true } }));
   const chamados = [];
@@ -275,7 +275,7 @@ test("rotina: a resposta entregue vira push com o agente da rotina; NADA A ENVIA
   assert.doesNotMatch(chamados[1].titulo, /cliente|900/);
 });
 
-test("banco: Me avisar por pessoa e agente, padrão Quando precisar de você; presença por aparelho e saída na hora", { skip: semBanco }, async (t) => {
+test("database: Notify me per person and agent, default When I need you; presence per device and immediate leave", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const pref = preferenciasNoBanco(async () => banco);
   assert.equal(NIVEL_PADRAO, "precisa");
@@ -318,7 +318,7 @@ test("banco: Me avisar por pessoa e agente, padrão Quando precisar de você; pr
   assert.equal(rows[0].vendo, null);
 });
 
-test("o push sai no idioma de quem recebe, com o resumo dos juntos", async (t) => {
+test("push goes in receiver language, with summary of joined", async (t) => {
   idiomaDeTeste(t, { perfis: { bia: "en" } });
   for (const [pessoa, primeiro, juntos] of [["bia", "Replied. Tap to read.", /And 1 more notification\.$/], ["rui", RESPONDEU, /E mais 1 aviso\.$/]]) {
     const m = montar();

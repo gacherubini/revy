@@ -73,14 +73,14 @@ const revyChamada = { agentId: "bia--revy", sessionKey: "agent:bia--revy:explici
 const revyNoPainel = { agentId: "bia", sessionKey: `agent:bia:explicit:${DA_REVY}`, sessionId: DA_REVY, runId: "r4", trigger: "user" };
 const zqDVazia = { agentId: "bia--zq-d", sessionKey: `agent:bia--zq-d:explicit:${VAZIA}`, sessionId: VAZIA, runId: "r5", trigger: "user" };
 
-test("perguntar_ao_agente: a chave, a sessão e o turno do contexto vencem os que o modelo forjou", (t) => {
+test("perguntar_ao_agente: context key, session and turn beat ones model forged", (t) => {
   const [r] = rodar(montar(t), [[zqC, "brain_bia__perguntar_ao_agente", { agente: "zq-d", pedido: "x", chave: "agent:bia:telegram:direct:1", sessao: "forjada", turno: "forjado" }]]);
   const params = paramsFinais(r);
   assert.deepEqual(params, { agente: "zq-d", pedido: "x", chave: zqC.sessionKey, sessao: DELEGADA, turno: "r2" });
   assert.deepEqual(motivos(r), []);
 });
 
-test("tarefa_*: a chave é a da conversa do contexto, nunca a do modelo; sem contexto vai nula e o painel recusa", (t) => {
+test("tarefa_*: key is context conversation one, never model's; without context goes null and dashboard refuses", (t) => {
   const [r, sem] = rodar(montar(t), [
     [{ ...painelDoA, sessionKey: "agent:bia--zq-a:telegram:direct:1" }, "brain_bia__tarefa_aprovar_plano", { numero: 3, chave: "agent:bia--zq-a:telegram:direct:2" }],
     [{ agentId: "bia--zq-a" }, "brain_bia__tarefa_cancelar", { numero: 3, chave: "forjada" }],
@@ -89,7 +89,7 @@ test("tarefa_*: a chave é a da conversa do contexto, nunca a do modelo; sem con
   assert.deepEqual(paramsFinais(sem), { numero: 3, chave: null });
 });
 
-test("pergunta vinda do chat das tarefas: o agente chamado não grava; com o chat desligado, ou de outra origem, grava como sempre", (t) => {
+test("question from task chat: called agent does not write; with chat off, or other origin, writes as always", (t) => {
   const ws = montar(t), chamadas = [[zqC, "write", { path: "a.md" }], [zqC, "brain_bia__propor_edicao", {}], [zqC, "brain_bia__propor_cron", {}], [zqC, "brain_bia__aprender", {}], [zqDVazia, "edit", {}], [zqC, "brain_bia__ler", {}], [painelDoA, "write", { path: "a.md" }], [revyNoPainel, "write", { path: "a.md" }]];
   const barra = () => rodar(ws, chamadas).map((r) => motivos(r).includes(FRASE_SO_LEITURA_DO_CHAT));
   assert.deepEqual(barra(), Array(8).fill(false));
@@ -103,7 +103,7 @@ test("pergunta vinda do chat das tarefas: o agente chamado não grava; com o cha
   assert.deepEqual(barra(), [false, false, false, false, true, false, false, false], "origem ilegível conta como se fosse do chat");
 });
 
-test("sessão aberta por outro agente: comando, script e prospecção barrados (a Revy chamada também); fora dela, não", (t) => {
+test("session opened by another agent: command, script and prospecting barred (called Revy too); outside it, no", (t) => {
   const ws = montar(t);
   const [cmdRevy, script, prosp, leitura, cmdPainel, vazia, codeMode] = rodar(ws, [
     [revyChamada, "exec", { command: "curl https://exemplo.invalid" }],
@@ -123,7 +123,7 @@ test("sessão aberta por outro agente: comando, script e prospecção barrados (
   assert.deepEqual(motivos(codeMode), [FRASE_BARRADO_NA_DELEGACAO], "o wait do Code Mode também");
 });
 
-test("com o banco: o 'sim' do agente chamado vira cartão também na conversa do painel de quem começou a corrente", { skip: semBanco }, async (t) => {
+test("with database: called agent 'sim' becomes card also in dashboard conversation of chain starter", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ws = montar(t);
   const [email] = rodar(ws, [[zqC, "composio_bia__GMAIL_SEND_EMAIL", { recipient_email: "fornecedor@exemplo.com", subject: "Pedido" }]], { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema });

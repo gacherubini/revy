@@ -6,7 +6,7 @@ async function comparar(antes, depois) {
   return diferenca(antes, depois);
 }
 
-test('troca uma linha preservando o contexto e os números dos dois arquivos', async () => {
+test('changes a line preserving context and numbers of both files', async () => {
   assert.deepEqual(await comparar('# Skill\nantiga\nfim\n', '# Skill\nnova\nfim\n'), [
     { tipo: 'igual', texto: '# Skill', antes: 1, depois: 1 },
     { tipo: 'removida', texto: 'antiga', antes: 2, depois: null },
@@ -15,7 +15,7 @@ test('troca uma linha preservando o contexto e os números dos dois arquivos', a
   ]);
 });
 
-test('preserva linhas vazias e registra a ausência de quebra ao final', async () => {
+test('preserves empty lines and records missing final newline', async () => {
   const linhas = await comparar('a\n\nb\n', 'a\n\nb');
   assert.equal(linhas.filter(l => l.tipo === 'igual').length, 2);
   assert.deepEqual(linhas.slice(2), [
@@ -25,7 +25,7 @@ test('preserva linhas vazias e registra a ausência de quebra ao final', async (
   assert.deepEqual(await comparar('', ''), []);
 });
 
-test('reconstrói ambos os documentos mesmo com milhares de linhas', async () => {
+test('rebuilds both documents even with thousands of lines', async () => {
   const antes = Array.from({ length: 8000 }, (_, i) => `a${i}\n`).join('');
   const depois = antes.replace('a4000\n', 'substituída\nextra\n');
   const linhas = await comparar(antes, depois);

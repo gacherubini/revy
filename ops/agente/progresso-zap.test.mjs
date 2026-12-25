@@ -4,7 +4,7 @@ import { criarNarrador, INTERVALO_MS, MAXIMO, narracaoDe, NOTA_NARRACAO, notaDaN
 
 const comTool = (texto) => ({ content: [{ type: "text", text: texto }, { type: "toolCall", name: "dispatch_action" }] });
 
-test("narração é o texto escrito junto de uma tool; resposta final não é", () => {
+test("narration is text written with a tool; final answer is not", () => {
   assert.equal(narracaoDe(comTool("Vou listar os projetos no timesheet.")), "Vou listar os projetos no timesheet.");
   assert.equal(narracaoDe({ content: [{ type: "text", text: "14 projetos ativos." }] }), null);
   assert.equal(narracaoDe({ content: [{ type: "thinking", thinking: "x" }, { type: "toolCall" }] }), null);
@@ -13,7 +13,7 @@ test("narração é o texto escrito junto de uma tool; resposta final não é", 
   assert.equal(narracaoDe(undefined), null);
 });
 
-test("manda na hora, espaça 10 s, não repete e para em 5", async () => {
+test("sends at once, spaces 10 s, does not repeat and stops at 5", async () => {
   let t = 0;
   const enviados = [];
   const n = criarNarrador({ enviar: async (d, x) => enviados.push([d.chat, x]), agora: () => t });
@@ -30,7 +30,7 @@ test("manda na hora, espaça 10 s, não repete e para em 5", async () => {
   assert.deepEqual(enviados[0], ["+5551", "Vou puxar os projetos."]);
 });
 
-test("sem turno começado ou sem destino, nada sai; fim limpa", async () => {
+test("without started turn or destination, nothing goes out; end cleans", async () => {
   const enviados = [];
   const n = criarNarrador({ enviar: async (d, x) => enviados.push(x) });
   assert.equal(await n.narrar("k", "oi"), false);
@@ -42,13 +42,13 @@ test("sem turno começado ou sem destino, nada sai; fim limpa", async () => {
   assert.equal(enviados.length, 0);
 });
 
-test("falha no envio não derruba", async () => {
+test("send failure does not take down", async () => {
   const n = criarNarrador({ enviar: async () => { throw new Error("fora"); } });
   n.comecar("k", { chat: "+5551" });
   assert.equal(await n.narrar("k", "Vou começar."), false);
 });
 
-test("a nota de narrar as etapas pede o idioma da pessoa", () => {
+test("step narration note asks person language", () => {
   assert.equal(notaDaNarracao("pt"), NOTA_NARRACAO);
   assert.match(notaDaNarracao("pt"), /em português simples/);
   const en = notaDaNarracao("en");

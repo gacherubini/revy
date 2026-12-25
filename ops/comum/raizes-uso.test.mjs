@@ -45,18 +45,18 @@ export function achadosForaDe(fora, regex) {
 }
 const achados = (regex) => achadosForaDe([], regex);
 
-test("ninguém sobe pastas para achar a raiz", () => {
+test("nobody climbs folders to find the root", () => {
   assert.deepEqual(achados(/["']\.\.["']\s*,\s*["']\.\.["']|["']\.\.\/\.\.["']|process\.argv\[1\][^\n]{0,40}\.\./), []);
 });
 
-test("nenhum caminho de código montado a partir da raiz de dados", () => {
+test("no code path built from data root", () => {
   assert.deepEqual(achados(/\b(raiz|RAIZ)\b[^;\n]{0,40}["'`](ops|site)[\/"'`]/), []);
 });
 
-test("nenhum dado gravado dentro de ops/", () => {
+test("no data written inside ops/", () => {
   assert.deepEqual(achadosForaDe([], /["'`]ops\/evals\/(casos-aprendizado|resultados)/), []);
 });
 
-test("nenhum spawn com script relativo ao cwd", () => {
+test("no spawn with script relative to cwd", () => {
   assert.deepEqual(achadosForaDe(["ops/operacao/deploy.mjs"], /(spawn|spawnSync|execFile|fork)\([^)]*["'`](ops|site)\//), []);
 });

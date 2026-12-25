@@ -21,7 +21,7 @@ async function rodarCard(t, design, cam) {
   return { banco, m, card, doDesign: m.chamadas.filter((c) => c.etapa === "design") };
 }
 
-test("Design fechado: fotografa, retoma a mesma sessão uma vez com as fotos e refaz a foto da tela corrigida", { skip: semBanco }, async (t) => {
+test("Design closed: photographs, resumes same session once with photos and retakes corrected screen photo", { skip: semBanco }, async (t) => {
   const cam = camera();
   let n = 0;
   const { banco, m, card, doDesign } = await rodarCard(t, (o) => tela(`Relatórios ${++n}`)(o), cam);
@@ -39,14 +39,14 @@ test("Design fechado: fotografa, retoma a mesma sessão uma vez com as fotos e r
   assert.equal((await lerCard(banco, card.numero)).estado, "spec-para-aprovar");
 });
 
-test("Conferência que não muda a tela não fotografa de novo", { skip: semBanco }, async (t) => {
+test("check not changing screen does not photograph again", { skip: semBanco }, async (t) => {
   const cam = camera();
   const { doDesign } = await rodarCard(t, tela("Relatórios"), cam);
   assert.equal(doDesign.length, 2);
   assert.equal(cam.fotos.length, 1);
 });
 
-test("Foto que falha, ou que lança, não segura o card", { skip: semBanco }, async (t) => {
+test("failing or throwing photo does not hold card", { skip: semBanco }, async (t) => {
   for (const resposta of [() => ({ ok: false, motivo: "sem Chromium" }), () => { throw new Error("caiu"); }]) {
     const cam = camera(resposta);
     const { banco, card, doDesign } = await rodarCard(t, tela("Relatórios"), cam);
@@ -57,7 +57,7 @@ test("Foto que falha, ou que lança, não segura o card", { skip: semBanco }, as
   }
 });
 
-test("Painel que reinicia no meio da conferência não a repete", { skip: semBanco }, async (t) => {
+test("dashboard restarting mid check does not repeat it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const cam = camera();
   let n = 0;

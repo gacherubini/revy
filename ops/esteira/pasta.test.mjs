@@ -14,7 +14,7 @@ const raizTemp = () => { const r = mkdtempSync(join(tmpdir(), "pasta-")); mkdirS
 const falso = (status = "ok") => { const chamadas = []; const f = (o) => { chamadas.push(o); return { status }; }; f.chamadas = chamadas; return f; };
 const card = { numero: 7, projeto: "loja", titulo: "Botão de Pagar!" };
 
-test("pastaNoBrain usa o slug do título; pastaDeTrabalho cria a pasta", () => {
+test("pastaNoBrain uses title slug; pastaDeTrabalho creates folder", () => {
   assert.equal(pastaNoBrain(card), "Projects/loja/esteira/7-botao-de-pagar");
   const raiz = raizTemp();
   assert.ok(existsSync(pastaDeTrabalho(raiz, 7)));
@@ -22,7 +22,7 @@ test("pastaNoBrain usa o slug do título; pastaDeTrabalho cria a pasta", () => {
   assert.throws(() => pastaDeTrabalho(raiz, "../x"));
 });
 
-test("pastasDoNavegador: prints e perfil dentro da pasta do card; apagarPerfilQueSobrou leva só o perfil", () => {
+test("pastasDoNavegador: screenshots and profile in card folder; apagarPerfilQueSobrou takes only profile", () => {
   const raiz = raizTemp();
   const { saida, perfil } = pastasDoNavegador(raiz, 7);
   assert.equal(saida, join(raiz, "estado", "esteira", "7", "prints"));
@@ -37,7 +37,7 @@ test("pastasDoNavegador: prints e perfil dentro da pasta do card; apagarPerfilQu
   assert.equal(existsSync(join(saida, "c1-tela.png")), true);
 });
 
-test("publicar copia só o que existe e commita exatamente esses caminhos", async () => {
+test("publicar copies only existing and commits exactly those paths", async () => {
   const raiz = raizTemp();
   const pasta = pastaDeTrabalho(raiz, 7);
   writeFileSync(join(pasta, "spec.md"), "S");
@@ -63,7 +63,7 @@ test("publicar copia só o que existe e commita exatamente esses caminhos", asyn
   assert.equal(r.commit, "feito");
 });
 
-test("publicar pula o design.html fora do formato (maior que 1 MB ou não HTML) e diz por quê; o válido vai", async () => {
+test("publicar skips bad-format design.html (over 1 MB or not HTML) and says why; valid goes", async () => {
   const raiz = raizTemp();
   const pasta = pastaDeTrabalho(raiz, 7), rel = "Projects/loja/esteira/7-botao-de-pagar";
   writeFileSync(join(pasta, "spec.md"), "S");
@@ -82,7 +82,7 @@ test("publicar pula o design.html fora do formato (maior que 1 MB ou não HTML) 
   assert.deepEqual(sincronizar.chamadas.map((c) => c.apenas), [[`${rel}/spec.md`, `${rel}/design.html`, `${rel}/_indice.md`]]);
 });
 
-test("publicar tenta de novo 3 vezes quando o git está ocupado", async () => {
+test("publicar retries 3 times when git busy", async () => {
   const raiz = raizTemp();
   writeFileSync(join(pastaDeTrabalho(raiz, 7), "spec.md"), "S");
   const sincronizar = falso("ocupado");
@@ -91,7 +91,7 @@ test("publicar tenta de novo 3 vezes quando o git está ocupado", async () => {
   assert.equal(r.commit, "pendente");
 });
 
-test("lerComandos lê as duas linhas; sem arquivo ou sem linha, vazio", () => {
+test("lerComandos reads two lines; without file or line, empty", () => {
   const raiz = raizTemp();
   assert.deepEqual(lerComandos(raiz, "loja"), { checagem: "", preparo: "" });
   mkdirSync(join(raiz, "Projects/loja"));
@@ -112,7 +112,7 @@ function brainFalso() {
   return { raiz, put };
 }
 
-test("projetoDoRepo casa por projeto.json e pela linha Repo:/Repos:, sem maiúscula, e nunca pelo índice", () => {
+test("projetoDoRepo matches by projeto.json and Repo:/Repos: line, case-insensitive, never by index", () => {
   const { raiz } = brainFalso();
   assert.deepEqual(projetoDoRepo(raiz, "ACME/app"), { projeto: "app", outros: [] });
   assert.deepEqual(projetoDoRepo(raiz, "acme/crm"), { projeto: "crm", outros: [] });
@@ -125,7 +125,7 @@ test("projetoDoRepo casa por projeto.json e pela linha Repo:/Repos:, sem maiúsc
   assert.notEqual(projetoDoRepo(raiz, "acme/app").projeto, "repos");
 });
 
-test("projetoDoRepo: dois projetos no mesmo repo, o primeiro em ordem alfabética e o outro em outros; Archives não conta", () => {
+test("projetoDoRepo: two projects same repo, first alphabetically and other in outros; Archives not counted", () => {
   const { raiz, put } = brainFalso();
   put("zeta", "INSTRUCOES.md", "- Repo: `acme/app`\n");
   mkdirSync(join(raiz, "Archives", "antigo"), { recursive: true });
@@ -135,14 +135,14 @@ test("projetoDoRepo: dois projetos no mesmo repo, o primeiro em ordem alfabétic
   assert.deepEqual(projetoDoRepo(join(raiz, "nao-existe"), "acme/app"), { projeto: null, outros: [] });
 });
 
-test("instrucoesDoProjeto devolve o caminho só se o arquivo existe", () => {
+test("instrucoesDoProjeto returns path only if file exists", () => {
   const { raiz } = brainFalso();
   assert.equal(instrucoesDoProjeto(raiz, "app"), join(raiz, "Projects", "app", "INSTRUCOES.md"));
   assert.equal(instrucoesDoProjeto(raiz, "api"), null);
   assert.equal(instrucoesDoProjeto(raiz, null), null);
 });
 
-test("sem projeto: pastaNoBrain dá null, lerComandos vazio, publicar não grava nem sincroniza", async () => {
+test("without project: pastaNoBrain gives null, lerComandos empty, publicar neither writes nor syncs", async () => {
   const raiz = raizTemp();
   const semProjeto = { numero: 9, projeto: null, titulo: "Solto" };
   assert.equal(pastaNoBrain(semProjeto), null);
@@ -154,7 +154,7 @@ test("sem projeto: pastaNoBrain dá null, lerComandos vazio, publicar não grava
   assert.deepEqual(readdirSync(join(raiz, "Projects")), []);
 });
 
-test("limpar de um card feito sem projeto: apaga a pasta de trabalho, grava limpoEm e nenhum erro", { skip: semBanco }, async (t) => {
+test("limpar of done card without project: deletes work folder, writes limpoEm, no error", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizTemp();
   const agora = new Date();
@@ -170,7 +170,7 @@ test("limpar de um card feito sem projeto: apaga a pasta de trabalho, grava limp
   assert.equal(sincronizar.chamadas.length, 0);
 });
 
-test("limpar apaga só o card feito há 8 dias, mantém o INSTRUCOES.md e não repete na segunda rodada", { skip: semBanco }, async (t) => {
+test("limpar erases only card done 8 days ago, keeps INSTRUCOES.md and does not repeat next round", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizTemp();
   const novo = (titulo) => criarCard(banco, { agente: "dev", pessoa: "gustavo", repo: "gustavocardoso/loja", projeto: "loja", titulo, pedido: "P", conversa: randomUUID() });
@@ -204,7 +204,7 @@ test("limpar apaga só o card feito há 8 dias, mantém o INSTRUCOES.md e não r
   assert.equal(sincronizar.chamadas.length, 1);
 });
 
-test("limpar: card malformado no meio não para os outros nem é repetido; pasta de título mudado também sai", { skip: semBanco }, async (t) => {
+test("limpar: malformed card midway does not stop others or repeat; changed-title folder also leaves", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizTemp();
   const agora = new Date();

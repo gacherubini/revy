@@ -18,7 +18,7 @@ function workspace(t, idioma) {
   return raiz;
 }
 
-test("cada skill em português tem a sua em inglês, com os mesmos arquivos e dentro do contrato", () => {
+test("every Portuguese skill has its English one, with same files and within contract", () => {
   assert.deepEqual(readdirSync(pasta("Skills-en")).sort(), Object.keys(SKILLS_DO_MOTOR).sort());
   for (const nome of Object.keys(SKILLS_DO_MOTOR)) {
     const ler = (p, a) => readFileSync(join(pasta(p), nome, a), "utf8");
@@ -32,7 +32,7 @@ test("cada skill em português tem a sua em inglês, com os mesmos arquivos e de
   }
 });
 
-test("o workspace em inglês recebe as em inglês; o em português segue igual", (t) => {
+test("English workspace gets English ones; Portuguese stays same", (t) => {
   const en = workspace(t, "en"), pt = workspace(t, "pt");
   assert.match(readFileSync(arquivoDoMotor(en, "Skills/anotar/SKILL.md"), "utf8"), /^## When to use$/m);
   assert.match(readFileSync(arquivoDoMotor(pt, "Skills/anotar/SKILL.md"), "utf8"), /^## Quando usar$/m);
@@ -44,7 +44,7 @@ test("o workspace em inglês recebe as em inglês; o em português segue igual",
   assert.ok(exemplosDaPessoa(en, { dono: true }).some((e) => /dentist|assignment|report/.test(e.texto)));
 });
 
-test("a seção é achada pelo título em qualquer das línguas", () => {
+test("section found by title in any language", () => {
   assert.equal(corpoDaSecao("## Lessons learned\nx\n## Other\ny", "Aprendizados").trim(), "x");
   assert.equal(corpoDaSecao("## Aprendizados\nx", "Aprendizados").trim(), "x");
   assert.equal(corpoDaSecao("## Outra\nx", "Aprendizados"), null);

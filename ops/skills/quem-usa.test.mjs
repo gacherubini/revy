@@ -9,7 +9,7 @@ import { contextoExtra } from "../agente/contexto.mjs";
 const pasta = async (t) => { const r = await mkdtemp(join(tmpdir(), "quem-")); t.after(() => rm(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); return r; };
 const INDICE = "| Skill | Quando |\n|---|---|\n| `ata` | ata |\n| `post` | post |\n";
 
-test("skill sem entrada vale para todos; restrita só para a lista, e agente novo fica de fora", async (t) => {
+test("skill without entry is for all; restricted only for list, and new agent stays out", async (t) => {
   const raiz = await pasta(t);
   assert.deepEqual(skillsForaDoAgente(raiz, "qualquer"), []);
   definirQuemUsa(raiz, "post", ["posts"]);
@@ -21,7 +21,7 @@ test("skill sem entrada vale para todos; restrita só para a lista, e agente nov
   assert.throws(() => definirQuemUsa(raiz, "../x", []), /inválida/);
 });
 
-test("o índice do prompt perde só a linha da skill de fora", async (t) => {
+test("prompt index loses only outside skill line", async (t) => {
   const raiz = await pasta(t);
   await writeFile(join(raiz, "SKILLS.md"), INDICE);
   assert.match(semAsSkills(INDICE, ["post"]), /`ata`/);
@@ -31,7 +31,7 @@ test("o índice do prompt perde só a linha da skill de fora", async (t) => {
   assert.doesNotMatch(prompt, /`post`/);
 });
 
-test("o gancho barra ler e rodar a skill de fora, por qualquer caminho; o resto passa", async (t) => {
+test("hook bars reading and running outside skill, by any path; rest passes", async (t) => {
   const raiz = await pasta(t);
   definirQuemUsa(raiz, "post", ["posts"]);
   for (const [tool, params] of [["brain_ana__ler", { caminho: "Skills/post/SKILL.md" }], ["brain_ana__ler", { caminho: "Skills/ata/../post/SKILL.md" }], ["read", { path: "C:\\x\\Skills\\Post\\SKILL.md" }], ["read", { file_path: "../../Skills/post/casos.json" }], ["brain_ana__rodar", { skill: "post" }]]) {

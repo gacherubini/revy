@@ -72,7 +72,7 @@ async function montar(banco) {
   await inserirLead(banco, { agente: "outro", canal: "whatsapp", nicho: "marmoraria", nome: "X", etapa: "abordada", abordadaEm: iso(ab) });
 }
 
-test("lerDesde: tudo, Nd e data", () => {
+test("lerDesde: all, Nd and date", () => {
   assert.equal(lerDesde(undefined, AGORA), null);
   assert.equal(lerDesde("tudo", AGORA), null);
   assert.equal(lerDesde("7d", AGORA).getTime(), AGORA - 7 * DIA);
@@ -80,7 +80,7 @@ test("lerDesde: tudo, Nd e data", () => {
   assert.throws(() => lerDesde("ontem", AGORA), /desde/);
 });
 
-test("escreveuDepoisDaSegunda: rajada de 60 s é uma só; a nossa segunda é a 1ª nossa depois da 1ª dela", () => {
+test("escreveuDepoisDaSegunda: 60 s burst is one; our second is 1st of ours after her 1st", () => {
   const S = 1000;
   assert.equal(escreveuDepoisDaSegunda([], [10 * S]), false);
   assert.equal(escreveuDepoisDaSegunda([1 * S], []), false, "sem a nossa segunda");
@@ -90,7 +90,7 @@ test("escreveuDepoisDaSegunda: rajada de 60 s é uma só; a nossa segunda é a 1
   assert.equal(escreveuDepoisDaSegunda([1 * S, 200 * S], [300 * S]), false, "duas rajadas antes da nossa segunda");
 });
 
-test("numeros: dois nichos, taxa só com quem conversou, etapas alcançadas e envios", comBanco, async (t) => {
+test("numeros: two niches, rate only with who talked, stages reached and sends", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await montar(banco);
   const r = await numerosDoAgente(banco, { agente: "vendas", agora: AGORA });
@@ -129,7 +129,7 @@ test("numeros: dois nichos, taxa só com quem conversou, etapas alcançadas e en
   for (const proibido of ["Segredo", "5199999", "whatsapp.net"]) assert.ok(!texto.includes(proibido), proibido);
 });
 
-test("numeros: desde filtra pela abertura; nicho e por abrem só um nicho", comBanco, async (t) => {
+test("numeros: desde filters by opening; nicho and por abrem only one niche", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await montar(banco);
   const r = await numerosDoAgente(banco, { agente: "vendas", desde: "7d", agora: AGORA });
@@ -153,7 +153,7 @@ test("numeros: desde filtra pela abertura; nicho e por abrem só um nicho", comB
   await assert.rejects(numerosDoAgente(banco, { agente: "vendas", por: "bairro", agora: AGORA }), /por: cidade ou grupo/);
 });
 
-test("tool numeros: no perfil do dono, não na rodada", comBanco, async (t) => {
+test("numeros tool: in owner profile, not in round", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await montar(banco);
   const tools = criarTools({ banco, buscas: { iniciar: async () => assert.fail("sem busca") }, raiz: "/nao-usada", agora: () => AGORA });
@@ -162,7 +162,7 @@ test("tool numeros: no perfil do dono, não na rodada", comBanco, async (t) => {
   await assert.rejects(tools.executar({ agente: "vendas", perfil: "respostas", execucao: null }, "numeros", {}), /tool indisponível/);
 });
 
-test("numeros: conversou é escrever depois da nossa segunda; automática e uma rajada só ficam fora", comBanco, async (t) => {
+test("numeros: talked is writing after our second; automatic and single burst stay out", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: nicho("vidracaria"), estado: "ativo" });
   const ab = AGORA - 2 * DIA;

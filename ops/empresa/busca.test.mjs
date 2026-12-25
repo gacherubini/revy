@@ -41,7 +41,7 @@ async function conversa(banco, id, pessoa, titulo, texto, oculta = false) {
   await banco.consultar("insert into mensagens (conversa, ordem, papel, texto) values ($1, 0, 'user', $2)", [id, texto]);
 }
 
-test("arquivosIndexaveis: só pasta da empresa, sem índice, sem oculto, sem privado", () => {
+test("arquivosIndexaveis: company folder only, no index, no hidden, no private", () => {
   const r = raiz();
   mkdirSync(join(r, "Spaces", ".git"), { recursive: true });
   writeFileSync(join(r, "Spaces", ".git", "x.md"), "x");
@@ -50,7 +50,7 @@ test("arquivosIndexaveis: só pasta da empresa, sem índice, sem oculto, sem pri
   assert.ok(!achados.some((c) => /_indice|privado|\.env|\.git|projeto\.json/.test(c)), achados.join());
 });
 
-test("índice: extrai docx, pula o que não mudou e tira o que sumiu", { skip: semBanco }, async (t) => {
+test("index: extracts docx, skips unchanged and removes vanished", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   const a = await atualizarIndice({ raiz: r, banco, cabeca: "aaa" });
@@ -73,7 +73,7 @@ test("índice: extrai docx, pula o que não mudou e tira o que sumiu", { skip: s
   assert.equal((await banco.consultar("select 1 from busca_arquivos where caminho = 'Spaces/acme/MEMORY.md'")).rowCount, 0);
 });
 
-test("buscar: acha pela raiz da palavra, com caminho e linha", { skip: semBanco }, async (t) => {
+test("buscar: finds by word stem, with path and line", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   await atualizarIndice({ raiz: r, banco, cabeca: "a" });
@@ -86,7 +86,7 @@ test("buscar: acha pela raiz da palavra, com caminho e linha", { skip: semBanco 
   assert.match(csv, /medicao\.csv \(linha 2\)/);
 });
 
-test("buscar: projeto alheio, privado e .env ficam fora; o dono vê o projeto", { skip: semBanco }, async (t) => {
+test("buscar: another's project, private and .env stay out; owner sees project", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   await atualizarIndice({ raiz: r, banco, cabeca: "a" });
@@ -99,7 +99,7 @@ test("buscar: projeto alheio, privado e .env ficam fora; o dono vê o projeto", 
   assert.doesNotMatch(await buscar({ raiz: r, pessoa: "gustavo", abrirBanco, texto: "sapatas" }), /privado|\.env/);
 });
 
-test("buscar: conversas, cada um as suas e o dono todas; conversa oculta fica fora", { skip: semBanco }, async (t) => {
+test("buscar: conversations, each own and owner all; hidden conversation stays out", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   await atualizarIndice({ raiz: r, banco, cabeca: "a" });
@@ -116,7 +116,7 @@ test("buscar: conversas, cada um as suas e o dono todas; conversa oculta fica fo
   assert.doesNotMatch(dono, /Apagada/);
 });
 
-test("buscar: no máximo 10 trechos, sem resultado diz que não achou, texto vazio é erro", { skip: semBanco }, async (t) => {
+test("buscar: at most 10 snippets, without result says none found, empty text is error", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   for (let i = 0; i < 15; i++) {
@@ -132,18 +132,18 @@ test("buscar: no máximo 10 trechos, sem resultado diz que não achou, texto vaz
   await assert.rejects(() => buscar({ raiz: r, pessoa: "ana", abrirBanco, texto: "a", onde: "tudo" }), /onde/);
 });
 
-test("buscar: índice nunca feito é montado na primeira busca", { skip: semBanco }, async (t) => {
+test("buscar: never-built index is built on first search", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = raiz();
   assert.match(await buscar({ raiz: r, pessoa: "ana", abrirBanco: async () => banco, texto: "quarenta dias" }), /Spaces\/acme\/MEMORY\.md/);
 });
 
-test("buscar: banco fora do ar responde com frase, sem lançar", async () => {
+test("buscar: database down answers with sentence, without throwing", async () => {
   const fora = async () => { throw Object.assign(new Error("Banco fora do ar. Avise o Gustavo."), { status: 503 }); };
   assert.equal(await buscar({ raiz: raiz(), pessoa: "ana", abrirBanco: fora, texto: "qualquer" }), SEM_BANCO);
 });
 
-test("arquivosIndexaveis: config/ e estado/ nunca entram no índice, nem com arquivo de nome permitido", () => {
+test("arquivosIndexaveis: config/ and estado/ never enter index, not even with allowed-name file", () => {
   const r = raiz();
   for (const c of ["config/pessoas.json", "config/MEMORY.md", "config/Skills/x/SKILL.md", "estado/MEMORY.md", "estado/conexoes/senhas.json", "estado/leituras.json", "estado/Resources/nota.md"]) {
     mkdirSync(dirname(join(r, c)), { recursive: true });
@@ -161,7 +161,7 @@ function comRestrito(r) {
   writeFileSync(join(r, "config/projetos-agentes.json"), JSON.stringify({ zelador: ["alfa"] }));
 }
 
-test("buscar pelo agente restrito: centenas de resultados proibidos na frente não escondem o que ele vê, e nenhum sai", { skip: semBanco }, async (t) => {
+test("buscar by restricted agent: hundreds of forbidden results ahead do not hide what it sees, and none comes out", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), r = raiz();
   comRestrito(r);
   mkdirSync(join(r, "Projects/beta/arquivos"), { recursive: true });
@@ -177,7 +177,7 @@ test("buscar pelo agente restrito: centenas de resultados proibidos na frente n�
   assert.match(await achar("corredor"), /beta/);
 });
 
-test("buscar pelo agente restrito: só acha conversa dele, e sem a de projeto que ele não vê", { skip: semBanco }, async (t) => {
+test("buscar by restricted agent: finds only own conversation, and without one of unseen project", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), r = raiz();
   comRestrito(r);
   await atualizarIndice({ raiz: r, banco, cabeca: "a" });

@@ -28,7 +28,7 @@ const pronto = async () => ({ json: async () => ({ ready: true, failing: [] }) }
 const falhando = (...nomes) => async () => ({ json: async () => ({ ready: false, failing: nomes }) });
 const caido = async () => { throw new Error("ECONNREFUSED"); };
 
-test("gateway pronto e timer recente: nenhum problema", async () => {
+test("gateway ready and recent timer: no problem", async () => {
   assert.deepEqual(await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto }), []);
 });
 
@@ -44,7 +44,7 @@ test("BRAIN_GATEWAY_PORTA muda a porta do /readyz", async () => {
   assert.deepEqual(urls, ["http://127.0.0.1:18801/readyz"]);
 });
 
-test("gateway fora do ar, canal falhando e timer parado viram problemas com chave própria", async () => {
+test("gateway down, failing channel and stopped timer become problems with own key", async () => {
   assert.deepEqual((await verificar({ raiz: raiz(), agora: AGORA, buscar: caido })).map((p) => p.chave), ["gateway"]);
   assert.deepEqual((await verificar({ raiz: raiz(), agora: AGORA, buscar: falhando("whatsapp") })).map((p) => p.chave), ["gateway:whatsapp"]);
   assert.deepEqual((await verificar({ raiz: raiz(), agora: AGORA, buscar: falhando() })).map((p) => p.chave), ["gateway:nao-pronto"]);
@@ -52,12 +52,12 @@ test("gateway fora do ar, canal falhando e timer parado viram problemas com chav
   assert.deepEqual((await verificar({ raiz: raiz(null), agora: AGORA, buscar: pronto })).map((p) => p.chave), ["timer"]);
 });
 
-test("nome estranho na lista do gateway não vai para o alerta", async () => {
+test("odd name in gateway list does not go to alert", async () => {
   const p = await verificar({ raiz: raiz(), agora: AGORA, buscar: falhando("whatsapp\r\nBcc: x", { a: 1 }) });
   assert.deepEqual(p.map((x) => x.chave), ["gateway:nao-pronto"]);
 });
 
-test("só alerta na segunda rodada seguida, uma vez por dia, e avisa quando volta", async () => {
+test("alerts only on second round in row, once a day, and warns on return", async () => {
   const r = raiz();
   const enviados = [];
   const enviar = async (m) => enviados.push(m.assunto);
@@ -77,7 +77,7 @@ test("só alerta na segunda rodada seguida, uma vez por dia, e avisa quando volt
   assert.equal(enviados.length, 2);
 });
 
-test("tropeço de uma rodada só (gateway subindo) não vira email", async () => {
+test("one-round stumble (gateway starting) does not become email", async () => {
   const r = raiz();
   const enviados = [];
   const enviar = async (m) => enviados.push(m.assunto);
@@ -87,7 +87,7 @@ test("tropeço de uma rodada só (gateway subindo) não vira email", async () =>
   assert.deepEqual(enviados, []);
 });
 
-test("sem email configurado o problema aparece no resultado mesmo assim", async () => {
+test("without configured email problem shows in result anyway", async () => {
   const r = raiz();
   await rodadaDoVigia({ raiz: r, agora: AGORA, buscar: caido, ambiente: {} });
   const segunda = await rodadaDoVigia({ raiz: r, agora: AGORA + MIN, buscar: caido, ambiente: {} });
@@ -95,7 +95,7 @@ test("sem email configurado o problema aparece no resultado mesmo assim", async 
   assert.deepEqual(segunda.emails, [{ chave: "gateway", resultado: "sem-canal" }]);
 });
 
-test("resumo traz só contagens das últimas 24 horas", () => {
+test("digest brings only last 24 hours counts", () => {
   const r = raiz(3);
   const linha = (haHoras, resto) => JSON.stringify({ quando: new Date(AGORA - haHoras * 60 * MIN).toISOString(), ...resto });
   writeFileSync(arquivoCronsLog(r), [
@@ -130,7 +130,7 @@ function destinoComBackup(haHoras) {
   return d;
 }
 
-test("backup: recente não é problema; atrasado, ausente ou com a pasta fora do ar é", async () => {
+test("backup: recent is no problem; late, missing or folder offline is", async () => {
   const chaves = async (ambiente) => (await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto, ambiente })).map((p) => p.chave);
   assert.deepEqual(await chaves({ BACKUP_DESTINO: destinoComBackup(13) }), []);
   assert.deepEqual(await chaves({ BACKUP_DESTINO: destinoComBackup(35) }), []);
@@ -139,13 +139,13 @@ test("backup: recente não é problema; atrasado, ausente ou com a pasta fora do
   assert.deepEqual(await chaves({ BACKUP_DESTINO: join(tmpdir(), "vigia-backup-nao-existe") }), ["backup"]);
 });
 
-test("backup: sem BACKUP_DESTINO o vigia não confere, e backup de outro perfil não conta", async () => {
+test("backup: without BACKUP_DESTINO watchdog does not check, and another profile backup does not count", async () => {
   assert.deepEqual(await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto, ambiente: {} }), []);
   const p = await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto, ambiente: { BACKUP_DESTINO: destinoComBackup(1), BRAIN_PERFIL: "outro" } });
   assert.deepEqual(p, [{ chave: "backup", detalhe: "backup: nenhum arquivo na pasta de destino" }]);
 });
 
-test("backup atrasado vira email na segunda rodada, com a hora do último e sem o caminho", async () => {
+test("late backup becomes email on second round, with last time and without path", async () => {
   const r = raiz();
   const destino = destinoComBackup(40);
   const enviados = [];
@@ -158,7 +158,7 @@ test("backup atrasado vira email na segunda rodada, com a hora do último e sem 
   assert.ok(!enviados[0].texto.includes(destino));
 });
 
-test("banco configurado que não responde vira o problema \"banco fora do ar\"; sem banco configurado, nada", async () => {
+test("configured database not answering becomes \"banco fora do ar\" problem; without configured, nothing", async () => {
   const raiz = mkdtempSync(join(tmpdir(), "vigia-banco-"));
   const buscar = async () => ({ json: async () => ({ ready: true }) });
   const fora = await verificar({ raiz, buscar, ambiente: {}, saudeDoBanco: async () => false });
@@ -169,7 +169,7 @@ test("banco configurado que não responde vira o problema \"banco fora do ar\"; 
   assert.ok(caido.some((p) => p.chave === "banco"));
 });
 
-test("o texto do alerta não cita email nem WhatsApp", async () => {
+test("alert text cites neither email nor WhatsApp", async () => {
   const r = raiz();
   const textos = [];
   const enviar = async (m) => textos.push(m.texto);
@@ -188,7 +188,7 @@ function comLogDoGateway(r, ...subidas) {
   return r;
 }
 
-test("agente com o banco travado na subida atual vira problema; o de subidas antigas, não", async () => {
+test("agent with database stuck in current startup becomes problem; older startups' no", async () => {
   const chaves = async (r) => (await verificar({ raiz: r, agora: AGORA, buscar: pronto })).filter((p) => p.chave.startsWith("gateway"));
   assert.deepEqual(await chaves(comLogDoGateway(raiz(), ["ok"])), []);
   assert.deepEqual(await chaves(comLogDoGateway(raiz(), [TRAVADO], ["ok"])), []);
@@ -198,7 +198,7 @@ test("agente com o banco travado na subida atual vira problema; o de subidas ant
   assert.deepEqual(await chaves(raiz()), []);
 });
 
-test("agente travado: reinicia o gateway na hora, no máximo uma vez a cada 30 minutos, e avisa se continuar", async () => {
+test("stuck agent: restarts gateway at once, at most once every 30 minutes, and warns if it persists", async () => {
   const r = comLogDoGateway(raiz(), [TRAVADO]);
   const reinicios = [];
   const reiniciarGateway = async () => { reinicios.push(1); return [{ nome: "gateway", mortos: [], subiu: true }]; };
@@ -216,7 +216,7 @@ test("agente travado: reinicia o gateway na hora, no máximo uma vez a cada 30 m
   assert.equal(reinicios.length, 2);
 });
 
-test("vigia reinicia o gateway com banco de agente travado pelo systemctl, via reiniciar", async () => {
+test("watchdog restarts gateway with stuck agent database by systemctl, via reiniciar", async () => {
   const r = comLogDoGateway(raiz(), [TRAVADO]);
   const chamadas = [];
   const executar = (comando, args) => (chamadas.push([comando, args]), { status: 0 });
@@ -225,7 +225,7 @@ test("vigia reinicia o gateway com banco de agente travado pelo systemctl, via r
   assert.deepEqual(res.reinicio, { agentes: ["gustavo"], subiu: true });
 });
 
-test("reinício que falha não derruba a rodada", async () => {
+test("failing restart does not take down round", async () => {
   const r = comLogDoGateway(raiz(), [TRAVADO]);
   const res = await rodadaDoVigia({ raiz: r, agora: AGORA, buscar: pronto, ambiente: {}, reiniciarGateway: async () => { throw new Error("sem o serviço"); } });
   assert.deepEqual(res.reinicio, { agentes: ["gustavo"], subiu: false });
@@ -239,7 +239,7 @@ function comCliente(conteudo) {
   return r;
 }
 
-test("config do cliente: ilegível e repos inválido viram problema; config certa, nenhum", async () => {
+test("client config: unreadable and invalid repos become problem; right config, none", async () => {
   const ilegivel = await verificar({ raiz: comCliente("{ quebrado"), agora: AGORA, buscar: pronto, ambiente: {} });
   assert.deepEqual(ilegivel.map((p) => p.chave), ["cliente:arquivo"]);
   assert.match(ilegivel[0].detalhe, /config\/cliente\.json/);
@@ -249,7 +249,7 @@ test("config do cliente: ilegível e repos inválido viram problema; config cert
   assert.deepEqual(await verificar({ raiz: comCliente({ repos: { soLeitura: ["empresa/app"] } }), agora: AGORA, buscar: pronto, ambiente: {} }), []);
 });
 
-test("config do cliente com repos inválido vira alerta na segunda rodada, com o arquivo e o campo", async () => {
+test("client config with invalid repos becomes alert on second round, with file and field", async () => {
   const r = comCliente({ repos: { soLeitura: ["sem-barra"] } });
   const linhas = [];
   const enviar = async (m) => linhas.push(m.assunto, ...(m.linhas ?? []));
@@ -259,7 +259,7 @@ test("config do cliente com repos inválido vira alerta na segunda rodada, com o
   assert.ok(linhas.some((l) => l.includes("config/cliente.json") && l.includes("campo repos") && l.includes("trava dos repos só leitura está desligada")), linhas.join("\n"));
 });
 
-test("banco de pé sem as migrações novas vira problema próprio; em dia, nenhum", { skip: semBanco }, async (t) => {
+test("database up without new migrations becomes own problem; up to date, none", { skip: semBanco }, async (t) => {
   const olhar = (url) => verificar({ raiz: raiz(), agora: AGORA, buscar: pronto, ambiente: { BRAIN_DB_URL: url } });
   const banco = await bancoDeTeste(t);
   const url = `${URL_TESTE}?options=${encodeURIComponent(`-c search_path=${banco.esquema}`)}`;

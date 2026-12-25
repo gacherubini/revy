@@ -25,7 +25,7 @@ async function pasta(t, projetos = ["Obra", "Loja", "Horta"]) {
 const regra = (raiz, texto) => writeFile(join(raiz, ARQUIVO_PROJETOS_AGENTES), typeof texto === "string" ? texto : JSON.stringify(texto));
 const status = (s) => (e) => { assert.equal(e.status, s, e.message); return true; };
 
-test("agente fora do arquivo vê todos; no arquivo, só os da lista; lista vazia, nenhum", async (t) => {
+test("agent outside file sees all; in file, only list ones; empty list, none", async (t) => {
   const raiz = await pasta(t);
   assert.equal(projetosDoAgente(raiz, "zelador"), null);
   assert.equal(projetosDoAgente(raiz, "constructor"), null);
@@ -42,7 +42,7 @@ test("agente fora do arquivo vê todos; no arquivo, só os da lista; lista vazia
   assert.deepEqual(lerAcesso(raiz), {});
 });
 
-test("projeto novo não entra para o restrito, e projeto recriado com o mesmo slug também não", async (t) => {
+test("new project does not enter for restricted one, nor project recreated with same slug", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   criarProjeto(raiz, { ...DADOS, nome: "Novidade" });
@@ -55,7 +55,7 @@ test("projeto novo não entra para o restrito, e projeto recriado com o mesmo sl
   assert.equal(agenteVe(raiz, "zelador", "obra"), false);
 });
 
-test("arquivado segue a regra pelo slug, no caminho novo e no antigo", async (t) => {
+test("archived follows rule by slug, in new and old path", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   removerProjeto(raiz, "obra"); removerProjeto(raiz, "loja");
@@ -65,7 +65,7 @@ test("arquivado segue a regra pelo slug, no caminho novo e no antigo", async (t)
   }
 });
 
-test("arquivo de regra quebrado, agente desconhecido e sem identidade fecham; a Revy e a esteira seguem vendo", async (t) => {
+test("broken rule file, unknown agent and no identity close; Revy and pipeline keep seeing", async (t) => {
   const raiz = await pasta(t);
   for (const quebrado of ["{", "[]", '"x"', "null", '{"zelador":"todos"}', '{"Zelador":["obra"]}', '{"zelador":[1]}']) {
     await regra(raiz, quebrado);
@@ -83,7 +83,7 @@ test("arquivo de regra quebrado, agente desconhecido e sem identidade fecham; a 
   assert.equal(agenteVe(raiz, "revy", "obra"), true);
 });
 
-test("caixa, .., barra invertida, barra dupla e pasta solta não furam", async (t) => {
+test("case, .., backslash, double slash and loose folder do not get through", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   await writeFile(join(raiz, "Projects/solta.md"), "x");
@@ -93,7 +93,7 @@ test("caixa, .., barra invertida, barra dupla e pasta solta não furam", async (
   for (const c of ["Projects", "Projects/_indice.md", "Projects/OBRA/x.md", "projects\\obra", "obra", "RULES.md", "Spaces/loja/x.md", ""]) assert.equal(agenteVe(raiz, "zelador", c), true, c);
 });
 
-test("nome estranho do Windows e apelido 8.3 não abrem a pasta proibida", { skip: process.platform !== "win32" }, async (t) => {
+test("odd Windows name and 8.3 alias do not open forbidden folder", { skip: process.platform !== "win32" }, async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   for (const c of ["Projects./loja/x", "Projects /loja", "Projects::$INDEX_ALLOCATION/loja", "Projects/loja./x", "PROJEC~1/loja/MEMORY.md"]) {
@@ -102,7 +102,7 @@ test("nome estranho do Windows e apelido 8.3 não abrem a pasta proibida", { ski
   }
 });
 
-test("link simbólico para projeto proibido, link quebrado e link para fora fecham", async (t) => {
+test("symlink to forbidden project, broken link and outward link close", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   await mkdir(join(raiz, "Spaces"), { recursive: true });
@@ -117,7 +117,7 @@ test("link simbólico para projeto proibido, link quebrado e link para fora fech
   assert.equal(agenteVe(raiz, "corredor", "Spaces/atalho/MEMORY.md"), true);
 });
 
-test("a corrente vê só o que todos nela veem, e a Revy no meio não abre", async (t) => {
+test("chain sees only what all in it see, and Revy in middle does not open", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra", "loja"]);
   definirAcesso(raiz, "corredor", ["loja", "horta"]);
@@ -128,7 +128,7 @@ test("a corrente vê só o que todos nela veem, e a Revy no meio não abre", asy
   assert.equal(ehRestrito(raiz, ["revy", "zelador"]), true);
 });
 
-test("a regra da pessoa e a do agente valem juntas no podeVer", async (t) => {
+test("person and agent rules count together in podeVer", async (t) => {
   const raiz = await pasta(t, []);
   criarProjeto(raiz, { ...DADOS, nome: "Obra", colaboradores: ["bia"] });
   criarProjeto(raiz, { ...DADOS, nome: "Loja", colaboradores: ["bia"] });
@@ -146,7 +146,7 @@ test("a regra da pessoa e a do agente valem juntas no podeVer", async (t) => {
   assert.deepEqual(await Promise.all([esperar("zelador", 15), esperar("revy", 5), esperar("zelador", 1)]), [false, true, false]);
 });
 
-test("fixo não muda; agente ou projeto que não existe e mudança torta não gravam nada", async (t) => {
+test("fixed does not change; missing agent or project and crooked change write nothing", async (t) => {
   const raiz = await pasta(t);
   definirAcesso(raiz, "corredor", ["obra"]);
   const antes = readFileSync(join(raiz, ARQUIVO_PROJETOS_AGENTES), "utf8");
@@ -168,7 +168,7 @@ test("fixo não muda; agente ou projeto que não existe e mudança torta não gr
   assert.equal(readFileSync(join(raiz, ARQUIVO_PROJETOS_AGENTES), "utf8"), antes);
 });
 
-test("tirar quem estava em Todos deixa os outros projetos; as mudanças dos dois lados se somam", async (t) => {
+test("removing who was in Todos leaves other projects; changes from both sides add up", async (t) => {
   const raiz = await pasta(t);
   const r = definirNoProjeto(raiz, "loja", [{ agente: "zelador", ve: false }, { agente: "corredor", ve: true }]);
   assert.deepEqual(r, { arquivo: ARQUIVO_PROJETOS_AGENTES, virouEscolhidos: ["zelador"] });
@@ -180,7 +180,7 @@ test("tirar quem estava em Todos deixa os outros projetos; as mudanças dos dois
   assert.equal(definirNoProjeto(raiz, "obra", [{ agente: "zelador", ve: false }]).arquivo, null);
 });
 
-test("agente apagado sai do arquivo", async (t) => {
+test("deleted agent leaves file", async (t) => {
   const raiz = await pasta(t);
   assert.equal(esquecerAgente(raiz, "zelador"), null);
   definirAcesso(raiz, "zelador", ["obra"]);
@@ -189,7 +189,7 @@ test("agente apagado sai do arquivo", async (t) => {
 });
 
 // Two processes on same file, each removing and adding its own: nothing of the other is lost.
-test("duas escritas ao mesmo tempo, em processos diferentes, não se apagam", async (t) => {
+test("two writes at once, different processes, do not erase each other", async (t) => {
   const nomes = Array.from({ length: 12 }, (_, i) => `Projeto ${String.fromCharCode(97 + i)}`);
   const raiz = await pasta(t, nomes);
   definirAcesso(raiz, "zelador", []); definirAcesso(raiz, "corredor", []);

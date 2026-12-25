@@ -23,7 +23,7 @@ function raizCom(crons) {
 }
 const lerCron = (r) => JSON.parse(readFileSync(arquivoCrons(r), "utf8"))[0];
 
-test("nome comum e validação da lista", () => {
+test("common name and list validation", () => {
   assert.equal(nomeComum("composio_gustavo__GMAIL_FETCH_EMAILS"), "composio__GMAIL_FETCH_EMAILS");
   assert.equal(nomeComum("playwright__browser_click"), "playwright__browser_click");
   assert.deepEqual(validarAcoes(undefined), []);
@@ -31,7 +31,7 @@ test("nome comum e validação da lista", () => {
   assert.throws(() => validarAcoes(Array(21).fill("x")), /acoes/);
 });
 
-test("na lista passa, fora dela pula; arriscada pede sim nas cinco primeiras e depois de liberada passa", () => {
+test("in list passes, outside skips; risky asks yes first five times and after released passes", () => {
   assert.equal(decidirNaRotina(aprovado(), "composio_gustavo__GMAIL_FETCH_EMAILS", { horas: 2 }), "passa");
   assert.equal(decidirNaRotina(aprovado(), "composio__GOOGLECALENDAR_CREATE_EVENT", {}), "pular");
   assert.equal(decidirNaRotina(aprovado(), EMAIL, { to: "x@y" }), "pedir");
@@ -42,7 +42,7 @@ test("na lista passa, fora dela pula; arriscada pede sim nas cinco primeiras e d
   assert.equal(decidirNaRotina(aprovado({ acoes: ["playwright__browser_click"] }), "playwright__browser_click", { element: "Enviar" }), "pedir");
 });
 
-test("editar horário, pedido, enviaPara ou projeto zera a lista, a contagem e a liberação", () => {
+test("editing time, request, enviaPara or project zeroes list, count and release", () => {
   const c = aprovado({ arriscadas: { [EMAIL]: 9 }, liberadas: [EMAIL] });
   for (const mudanca of [{ horario: "0 9 * * 1-5" }, { pedido: "outro" }, { enviaPara: ["vanusa"] }, { projeto: "obra-x" }]) {
     assert.equal(decidirNaRotina({ ...c, ...mudanca }, "composio__GMAIL_FETCH_EMAILS", {}), "pular", JSON.stringify(mudanca));
@@ -50,7 +50,7 @@ test("editar horário, pedido, enviaPara ou projeto zera a lista, a contagem e a
   assert.equal(decidirNaRotina({ ...c, nome: "outro nome" }, EMAIL, {}), "passa");
 });
 
-test("liberar acrescenta a tool; contar soma; o dono libera a arriscada só depois da quinta", () => {
+test("release adds tool; count sums; owner releases risky only after fifth", () => {
   const r = raizCom([aprovado()]);
   liberarAcao(r, "c1", "composio_gustavo__GOOGLECALENDAR_CREATE_EVENT");
   assert.ok(lerCron(r).acoes.includes("composio__GOOGLECALENDAR_CREATE_EVENT"));
@@ -67,13 +67,13 @@ test("liberar acrescenta a tool; contar soma; o dono libera a arriscada só depo
   assert.deepEqual(prontasParaLiberar(lerCron(r)), []);
 });
 
-test("a ficha da rotina traz cada ação em palavras, também a ferramenta que o painel não conhece", () => {
+test("routine record brings each action in words, also tool dashboard does not know", () => {
   const r = raizCom([aprovado({ acoes: [EMAIL, "lojinha__empacotar_pedido"] })]);
   assert.deepEqual(detalheDaRotina(lerCron(r)).acoes.map((a) => [a.tool, a.frase]), [[nomeComum(EMAIL), "mandar um e-mail pelo Gmail"], ["lojinha__empacotar_pedido", "empacotar pedido no lojinha"]]);
   assert.throws(() => liberarArriscada(r, "c1", "lojinha__carimbar_nota", { por: "ana", ehDono: () => true }), /^Error: "carimbar nota no lojinha" não está nas ações aprovadas desta rotina$/);
 });
 
-test("vínculos em memória: pular junta sem repetir, aguardar segura o vínculo no encerrar", async () => {
+test("memory links: skip joins without repeating, wait holds link on close", async () => {
   const v = vinculosEmMemoria();
   await v.marcar("s1", base);
   await v.pular("s1", "composio_gustavo__X_CREATE");
@@ -86,7 +86,7 @@ test("vínculos em memória: pular junta sem repetir, aguardar segura o vínculo
   assert.equal((await v.esperando()).length, 1);
 });
 
-test("no banco: o timer marca, o que foi pulado vira pedido de liberar, e o sim aceito retoma a sessão", { skip: semBanco }, async (t) => {
+test("in database: timer marks, skipped becomes release request, and accepted yes resumes session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const abrirBanco = async () => banco;
   const vinculos = vinculosNoBanco(abrirBanco), registro = registroNoBanco(abrirBanco);
@@ -118,7 +118,7 @@ test("no banco: o timer marca, o que foi pulado vira pedido de liberar, e o sim 
   assert.deepEqual(await vinculos.esperando(), []);
 });
 
-test("risco: médio passa; alto pede nas cinco primeiras e depois só com destinatário novo", () => {
+test("risk: medium passes; high asks first five and later only with new recipient", () => {
   const AGENDA = "composio__GOOGLECALENDAR_CREATE_EVENT", RASCUNHO = "composio__GMAIL_CREATE_EMAIL_DRAFT";
   const c = aprovado({ acoes: [EMAIL, AGENDA, RASCUNHO], arriscadas: { [EMAIL]: EXECUCOES_COM_SIM }, destinatarios: { [EMAIL]: ["ana@x.com"] } });
   assert.equal(decidirNaRotina(c, AGENDA, { summary: "foco" }), "passa"); // medium: only in the asker's calendar
@@ -131,7 +131,7 @@ test("risco: médio passa; alto pede nas cinco primeiras e depois só com destin
   assert.equal(decidirNaRotina({ ...c, liberadas: [EMAIL] }, EMAIL, { to: "zé@y.com" }), "pedir");
 });
 
-test("contar guarda os destinatários aprovados; mudar a rotina esquece", () => {
+test("counting stores approved recipients; changing routine forgets", () => {
   const r = raizCom([aprovado()]);
   for (let i = 0; i < EXECUCOES_COM_SIM; i++) contarArriscada(r, "c1", EMAIL, { to: i % 2 ? "ana@x.com" : "bia@x.com" });
   assert.deepEqual(lerCron(r).destinatarios[EMAIL], ["ana@x.com", "bia@x.com"]);
@@ -144,7 +144,7 @@ test("contar guarda os destinatários aprovados; mudar a rotina esquece", () => 
   assert.equal(decidirNaRotina({ ...lerCron(r), pedido: "outro pedido" }, EMAIL, { to: "ana@x.com" }), "pular");
 });
 
-test("riscosDaRotina: e-mail vira risco com a regra de perguntar; sem ação de risco alto, vazio", async () => {
+test("riscosDaRotina: email becomes risk with ask rule; without high risk action, empty", async () => {
   const { riscosDaRotina } = await import("./rotinas.mjs");
   const r = riscosDaRotina({ acoes: ["composio__GMAIL_SEND_EMAIL"], enviaPara: ["ana"] });
   assert.match(r[0], /Manda e-mail/);
@@ -156,7 +156,7 @@ test("riscosDaRotina: e-mail vira risco com a regra de perguntar; sem ação de 
   assert.deepEqual(riscosDaRotina({}), []);
 });
 
-test("o nome da tool vem em minúsculas do gateway e casa com a lista aprovada", () => {
+test("tool name comes lowercase from gateway and matches approved list", () => {
   const r = raizCom([aprovado()]);
   assert.equal(decidirNaRotina(lerCron(r), "composio__gmail_send_email", { to: "a@x.com" }), "pedir");
   contarArriscada(r, "c1", "composio__gmail_send_email", { to: "a@x.com" });
@@ -169,7 +169,7 @@ test("o nome da tool vem em minúsculas do gateway e casa com a lista aprovada",
 const lembrete = { ...base, id: "l1", pedido: "Lembrete: pagar a conta", horario: "30 14 12 12 *" };
 const arquivo = (r) => readFileSync(arquivoCrons(r), "utf8");
 
-test("ligarRotina: desligar grava ligada false sem apagar nem mexer na versão; religar volta igual ao que era", () => {
+test("ligarRotina: turning off writes ligada false without erasing or touching version; back on returns equal", () => {
   const r = raizCom([aprovado(), { ...base, id: "c2" }]);
   ligarRotina(r, "c2", true); // normalizes the file to mudarCron format
   const antes = arquivo(r);
@@ -186,7 +186,7 @@ test("ligarRotina: desligar grava ligada false sem apagar nem mexer na versão; 
   assert.ok(!("ligada" in lerCron(r)));
 });
 
-test("ligarRotina: id que não existe, valor que não é booleano e lembrete de uma vez lançam sem mudar o arquivo", () => {
+test("ligarRotina: missing id, non-boolean value and one-time reminder throw without changing file", () => {
   const r = raizCom([aprovado(), lembrete]);
   const antes = arquivo(r);
   assert.throws(() => ligarRotina(r, "nao", false), /cron nao não existe/);
@@ -195,7 +195,7 @@ test("ligarRotina: id que não existe, valor que não é booleano e lembrete de 
   assert.equal(arquivo(r), antes);
 });
 
-test("mudarHorarioDaRotina: troca o horário; versão que valia acompanha e as ações seguem aprovadas", () => {
+test("mudarHorarioDaRotina: swaps time; valid version follows and actions stay approved", () => {
   const r = raizCom([aprovado({ arriscadas: { [EMAIL]: 3 }, ligada: false })]);
   const c = mudarHorarioDaRotina(r, "c1", " 30  7 * * 1-5 ");
   assert.equal(c.horario, "30 7 * * 1-5");
@@ -207,7 +207,7 @@ test("mudarHorarioDaRotina: troca o horário; versão que valia acompanha e as a
   assert.equal(decidirNaRotina(gravado, "composio__GMAIL_FETCH_EMAILS", {}), "passa");
 });
 
-test("mudarHorarioDaRotina: versão que não valia continua não valendo; sem versão fica sem", () => {
+test("mudarHorarioDaRotina: invalid version stays invalid; without version stays without", () => {
   const r = raizCom([{ ...aprovado(), versao: "velha" }, { ...base, id: "c2" }]);
   mudarHorarioDaRotina(r, "c1", "0 10 * * *");
   mudarHorarioDaRotina(r, "c2", "0 10 * * *");
@@ -217,7 +217,7 @@ test("mudarHorarioDaRotina: versão que não valia continua não valendo; sem ve
 });
 
 // Decision 15: read and write on the same tick, without await between. Whoever swaps for an async version breaks this test.
-test("ligarRotina e mudarHorarioDaRotina são síncronas: o arquivo já mudou quando a chamada volta", () => {
+test("ligarRotina and mudarHorarioDaRotina are synchronous: file already changed when call returns", () => {
   const r = raizCom([aprovado()]);
   const a = ligarRotina(r, "c1", false);
   assert.equal(typeof a?.then, "undefined");
@@ -229,7 +229,7 @@ test("ligarRotina e mudarHorarioDaRotina são síncronas: o arquivo já mudou qu
   assert.equal(mudarHorarioDaRotina.constructor.name, "Function");
 });
 
-test("mudarHorarioDaRotina: horário inválido, id que não existe e lembrete de uma vez lançam sem mudar o arquivo", () => {
+test("mudarHorarioDaRotina: invalid time, missing id and one-time reminder throw without changing file", () => {
   const r = raizCom([aprovado(), lembrete]);
   const antes = arquivo(r);
   assert.throws(() => mudarHorarioDaRotina(r, "c1", "0 25 * * *"), /horário inválido/);
@@ -238,7 +238,7 @@ test("mudarHorarioDaRotina: horário inválido, id que não existe e lembrete de
   assert.equal(arquivo(r), antes);
 });
 
-test("versão muda com gatilho e não muda as rotinas de horário", () => {
+test("version changes with trigger and does not change time routines", () => {
   const horario = { horario: "0 8 * * *", pedido: "p", enviaPara: [] };
   assert.equal(versaoDaRotina(horario), "3fe8d9ca082f0f87"); // value from before the event routine delivery
   const ev = { pedido: "p", enviaPara: [], gatilho: { tipo: "github", alvo: "prs", consulta: "a" } };
@@ -250,7 +250,7 @@ test("versão muda com gatilho e não muda as rotinas de horário", () => {
   assert.equal(versaoDaRotina(ev), versaoDaRotina({ ...ev, gatilho: { consulta: "a", alvo: "prs", tipo: "github" } }));
 });
 
-test("a contagem de sins não libera rotina de evento; a de horário libera; a liberação manual vale nas duas", () => {
+test("yes count does not release event routine; time one releases; manual release counts on both", () => {
   const cheia = { arriscadas: { [EMAIL]: EXECUCOES_COM_SIM } };
   assert.equal(decidirNaRotina(aprovado(cheia), EMAIL, {}), "passa");
   const evento = { ...base, gatilho: { tipo: "github", alvo: "prs", consulta: "is:open" } };
@@ -270,7 +270,7 @@ async function comBase(n = 5) {
   return { registro, fila, pedido };
 }
 
-test("pedidoDeAtrasados: campos do registro, validade de 24 h e pergunta em português", () => {
+test("pedidoDeAtrasados: log fields, 24 h validity and question in Portuguese", () => {
   const p = pedidoDeAtrasados(cronEv, 5, 1000);
   assert.equal(p.tipo, "atrasados");
   assert.equal(p.cron, "r1");
@@ -285,7 +285,7 @@ test("pedidoDeAtrasados: campos do registro, validade de 24 h e pergunta em port
   assert.match(perguntaDeAtrasados(cronEv, 5), /^A rotina "Revisar PRs" começou\. Já tem 5 esperando de antes dela\. Faço essas também\? Responda sim ou não\.$/);
 });
 
-test("aceito: os itens de antes vão para a fila uma vez; o pedido vira usado", async () => {
+test("accepted: earlier items go to queue once; request becomes used", async () => {
   const { registro, fila, pedido } = await comBase(5);
   assert.equal(await fila.proximo(["r1"], 2000), null);
   assert.equal((await decidir(registro, { id: pedido.id, agente: "ana", decisao: "aceitar" }, 2000)).aprovacao.estado, "aceito");
@@ -295,7 +295,7 @@ test("aceito: os itens de antes vão para a fila uma vez; o pedido vira usado", 
   assert.equal(await liberarAtrasados({ registro, fila, agora: 4000 }), 0);
 });
 
-test("dois processos ao mesmo tempo: só quem ganha a troca libera", async () => {
+test("two processes at once: only winner of swap releases", async () => {
   const { registro, fila, pedido } = await comBase(3);
   await decidir(registro, { id: pedido.id, agente: "ana", decisao: "aceitar" }, 2000);
   let chamadas = 0;
@@ -306,7 +306,7 @@ test("dois processos ao mesmo tempo: só quem ganha a troca libera", async () =>
   assert.equal(chamadas, 1);
 });
 
-test("recusado, pendente ou vencido: nada roda, nunca", async () => {
+test("refused, pending or expired: nothing runs, ever", async () => {
   for (const decisao of ["recusar", null, "vencer"]) {
     const { registro, fila, pedido } = await comBase(4);
     if (decisao === "recusar") await decidir(registro, { id: pedido.id, agente: "ana", decisao }, 2000);
@@ -319,14 +319,14 @@ test("recusado, pendente ou vencido: nada roda, nunca", async () => {
   }
 });
 
-test("aceito há mais de 24 h sem o timer ter rodado: não libera", async () => {
+test("accepted over 24 h without timer running: does not release", async () => {
   const { registro, fila, pedido } = await comBase(2);
   await decidir(registro, { id: pedido.id, agente: "ana", decisao: "aceitar" }, 2000);
   assert.equal(await liberarAtrasados({ registro, fila, agora: 1000 + VALIDADE_ATRASADOS_MS + 1 }), 0);
   assert.equal(await fila.proximo(["r1"], 1000 + VALIDADE_ATRASADOS_MS + 1), null);
 });
 
-test("pedido de liberar aceito não libera itens de antes", async () => {
+test("accepted release request does not release earlier items", async () => {
   const { registro, fila } = await comBase(2);
   const outro = { ...pedidoDeAtrasados(cronEv, 2, 1000), id: "c3c3c3c3c3c3c3c3", tipo: "liberar", tool: "x__y" };
   await registro.gravar({ ...outro, estado: "aceito", decidido: 2000 });
@@ -341,7 +341,7 @@ async function itensQueRodam(fila, agora) {
   return rodaram.sort();
 }
 for (const [caso, primeira] of [["não", "recusar"], ["24 h sem resposta", null]]) {
-  test(`${caso}, religar com itens novos e sim: só os novos rodam`, async () => {
+  test(`${caso}, turning on with new items and yes: only new ones run`, async () => {
     const { registro, fila, pedido } = await comBase(5);
     if (primeira) await decidir(registro, { id: pedido.id, agente: "ana", decisao: primeira }, 2000);
     else await registro.trocar({ ...pedido, estado: "expirado", decidido: 1000 + VALIDADE_ATRASADOS_MS }, "pendente");
@@ -355,14 +355,14 @@ for (const [caso, primeira] of [["não", "recusar"], ["24 h sem resposta", null]
   });
 }
 
-test("pedido aceito sem o momento da base não libera nada", async () => {
+test("accepted request without base moment releases nothing", async () => {
   const { registro, fila, pedido } = await comBase(2);
   const { base, ...semBase } = pedido;
   await registro.trocar({ ...semBase, estado: "aceito", decidido: 2000 }, "pendente");
   assert.equal(await liberarAtrasados({ registro, fila, agora: 3000 }), 0);
 });
 
-test("pedido de liberar: título e detalhes dizem a ação em frase; a tool crua fica só em `tool`, que é o que o Liberar grava", async () => {
+test("release request: title and details say action in sentence; raw tool stays only in `tool`, what Liberar writes", async () => {
   const { pedidoDeLiberar, perguntaDeLiberar } = await import("./rotinas.mjs");
   const cron = { id: "c1", pessoa: "gustavo", nome: "Resumo das horas", pedido: "somar as horas" };
   const p = pedidoDeLiberar(cron, "composio_gustavo__GMAIL_SEND_EMAIL", 1000);
@@ -375,7 +375,7 @@ test("pedido de liberar: título e detalhes dizem a ação em frase; a tool crua
 
 // The "yes" lasts 10 minutes, and the timer may be mid another routine when it arrives: the deadline counts from when the routine is
 // resumed, else the owner approves, the action does not pass and they get the same request again.
-test("no banco: o sim que esperou o timer ainda vale na retomada, uma vez; gateway que não responde não perde a aprovação", { skip: semBanco }, async (t) => {
+test("in database: yes that waited timer still counts on resume, once; gateway not answering does not lose approval", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), abrirBanco = async () => banco;
   const vinculos = vinculosNoBanco(abrirBanco), registro = registroNoBanco(abrirBanco), rotinas = rotinasDoTimer(raizCom([base]), { abrirBanco });
   const T = Date.now(), M = 60_000;

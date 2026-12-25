@@ -67,7 +67,7 @@ function porRuntime(motor, version) {
   writeFileSync(join(motor, "runtime", ".completo"), version);
 }
 
-test("falta pré-requisito: lista e para com 10, sem criar o workspace", async (t) => {
+test("missing prerequisite: lists and stops with 10, without creating workspace", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   const requisitos = () => ({ faltas: [{ item: "docker", como: "Docker rodando" }, { item: "git", como: "Git: git-scm.com" }], avisos: [] });
   assert.equal(await instalar({ workspace: ws }, dep({ requisitos })), SAIDA.faltaRequisito);
@@ -75,7 +75,7 @@ test("falta pré-requisito: lista e para com 10, sem criar o workspace", async (
   assert.equal(existsSync(ws), false);
 });
 
-test("sem senha: prepara tudo na ordem da spec e para com 11 e a frase própria; nenhum serviço", async (t) => {
+test("without password: prepares all in spec order and stops with 11 and own sentence; no service", async (t) => {
   const { motor, ws, ordem, linhas, dep } = bancada(t);
   assert.equal(await instalar({ workspace: ws, dono: "ana" }, dep()), SAIDA.faltaSenha);
   assert.deepEqual(ordem, ["requisitos", "runtime", "banco", "migrar", "validarConfig"]);
@@ -95,7 +95,7 @@ test("sem senha: prepara tudo na ordem da spec e para com 11 e a frase própria;
   assert.deepEqual(lerInstalacao({ motor }), { workspace: ws, dono: "ana", ...NOMES });
 });
 
-test("com senha: registra os serviços, espera a saúde e imprime a URL e o conecte um modelo", async (t) => {
+test("with password: registers services, waits health and prints URL and the connect a model", async (t) => {
   const { ws, ordem, linhas, dep } = bancada(t);
   const recebidos = [];
   const d = dep({
@@ -120,7 +120,7 @@ test("com senha: registra os serviços, espera a saúde e imprime a URL e o cone
   ]);
 });
 
-test("com um modelo conectado, a última linha é a URL", async (t) => {
+test("with connected model, last line is URL", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
@@ -129,13 +129,13 @@ test("com um modelo conectado, a última linha é a URL", async (t) => {
   assert.equal(linhas.at(-1), "pronto: painel em http://127.0.0.1:8787 (usuário ana)");
 });
 
-test("avisos dos requisitos saem logo depois do requisitos: ok", async (t) => {
+test("requirement notices come right after requisitos: ok", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws }, dep({ requisitos: () => ({ faltas: [], avisos: ["um", "dois"] }) }));
   assert.deepEqual(linhas.slice(0, 3), ["requisitos: ok", "aviso: um", "aviso: dois"]);
 });
 
-test("avisos do .env saem sem o valor", async (t) => {
+test(".env notices come without value", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   mkdirSync(ws);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_SENHA=uma-senha-do-banco\nBRAIN_DB_URL=postgres://brain:outra-senha-aqui@127.0.0.1:5434/brain\n");
@@ -144,13 +144,13 @@ test("avisos do .env saem sem o valor", async (t) => {
   assert.doesNotMatch(linhas.join("\n"), /uma-senha-do-banco|outra-senha-aqui/);
 });
 
-test("sem --workspace: <casa>/brain na primeira vez", async (t) => {
+test("without --workspace: <home>/brain first time", async (t) => {
   const { casa, motor, dep } = bancada(t);
   await instalar({}, dep());
   assert.equal(lerInstalacao({ motor }).workspace, join(casa, "brain"));
 });
 
-test("rodar de novo sem --workspace e sem --dono fica no mesmo workspace e no primeiro dono", async (t) => {
+test("running again without --workspace and --dono stays on same workspace and first owner", async (t) => {
   const { motor, casa, ws, linhas, dep } = bancada(t);
   assert.equal(await instalar({ workspace: ws, dono: "e2e" }, dep()), SAIDA.faltaSenha);
   linhas.length = 0;
@@ -161,13 +161,13 @@ test("rodar de novo sem --workspace e sem --dono fica no mesmo workspace e no pr
   assert.equal(existsSync(join(casa, "brain")), false);
 });
 
-test("sem --dono na primeira vez: o dono vem do nome do git", async (t) => {
+test("without --dono first time: owner comes from git name", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   assert.ok(linhas.includes("dono: ana-maria"));
 });
 
-test("motor que já instala outro workspace: para com 1 antes de qualquer passo e não cria nada na outra pasta", async (t) => {
+test("engine already installing another workspace: stops with 1 before any step and creates nothing in other folder", async (t) => {
   const { motor, casa, ws, ordem, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "e2e" }, dep());
   ordem.length = 0;
@@ -190,7 +190,7 @@ function vizinha(t) {
 }
 const OUTROS_NOMES = `Não mexi em nada. Use nomes próprios neste workspace: ${COMO_TER_NOMES_PROPRIOS}`;
 
-test("nomes que já são de outra instalação: recusa antes de criar qualquer coisa e diz de quem são", async (t) => {
+test("names already another install's: refuses before creating anything and says whose", async (t) => {
   const outra = vizinha(t);
   const apagar = `${OUTROS_NOMES}. Ou, se não precisa mais daquele brain, rode node ops/operacao/instalar.mjs --desinstalar --apagar-dados na pasta do motor dele: isso apaga os dados dele, o workspace ${outra.ws} e o banco`;
   const de = `de outra instalação deste computador (workspace ${outra.ws}, motor ${outra.motor})`;
@@ -217,7 +217,7 @@ test("nomes que já são de outra instalação: recusa antes de criar qualquer c
   }
 });
 
-test("o outro motor usa este mesmo workspace: manda só desinstalar por lá, e nunca apagar os dados", async (t) => {
+test("other engine uses this same workspace: says only uninstall there, and never delete data", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   const outra = vizinha(t);
   writeFileSync(join(outra.motor, "estado", "instalacao.json"), JSON.stringify({ workspace: ws, dono: "ana" }));
@@ -227,7 +227,7 @@ test("o outro motor usa este mesmo workspace: manda só desinstalar por lá, e n
   }
 });
 
-test("o workspace da outra instalação não é conhecido, ou não existe: só manda usar outros nomes", async (t) => {
+test("other install workspace unknown or missing: just says use other names", async (t) => {
   const { casa, ws, linhas, dep } = bancada(t);
   const outra = vizinha(t);
   const arquivo = join(outra.motor, "estado", "instalacao.json");
@@ -240,7 +240,7 @@ test("o workspace da outra instalação não é conhecido, ou não existe: só m
   }
 });
 
-test("outra instalação com os nomes do modelo não atrapalha um workspace de nomes próprios, e o registros pergunta pelos nomes dele", async (t) => {
+test("another install with template names does not bother own-names workspace, and registros asks by its names", async (t) => {
   const outra = vizinha(t);
   const { ws, dep } = bancada(t);
   mkdirSync(join(ws, "config"), { recursive: true });
@@ -256,7 +256,7 @@ test("outra instalação com os nomes do modelo não atrapalha um workspace de n
   assert.deepEqual(perguntas, ["bia-", "bia-banco"]);
 });
 
-test("serviços, perfil e banco deste mesmo motor e workspace, ou de pastas que não existem mais: instala", async (t) => {
+test("services, profile and database of this same engine and workspace, or gone folders: installs", async (t) => {
   const { motor, casa, ws, linhas, dep } = bancada(t);
   mkdirSync(join(casa, ".openclaw-revy"));
   writeFileSync(join(casa, ".openclaw-revy", "openclaw.json"), JSON.stringify({ plugins: { load: { paths: [`${motor.split("\\").join("/")}/ops/agente/plugin`] } } }));
@@ -276,7 +276,7 @@ function porPerfil(casa, config) {
 }
 const configDoPerfil = (motor) => JSON.stringify({ plugins: { load: { paths: [`${motor.split("\\").join("/")}/ops/agente/plugin`] } } });
 
-test("workspace ou motor dentro da pasta do perfil, ou com ela dentro: recusa antes de criar qualquer coisa", async (t) => {
+test("workspace or engine inside profile folder, or it inside: refuses before creating anything", async (t) => {
   const { casa, ordem, linhas, dep } = bancada(t);
   const perfil = join(casa, ".openclaw-revy");
   const motorDentro = join(perfil, "motor");
@@ -291,7 +291,7 @@ test("workspace ou motor dentro da pasta do perfil, ou com ela dentro: recusa an
   assert.equal(existsSync(perfil), false);
 });
 
-test("pasta do perfil que já tem a config de outro OpenClaw: recusa antes de criar qualquer coisa, e a config fica como estava", async (t) => {
+test("profile folder already with another OpenClaw config: refuses before creating anything, config stays", async (t) => {
   for (const config of ["{}", JSON.stringify({ plugins: { load: { paths: ["C:/meu/plugin"] } } }), '{"meia": ']) {
     const { motor, casa, ws, ordem, linhas, dep } = bancada(t);
     porPerfil(casa, config);
@@ -304,7 +304,7 @@ test("pasta do perfil que já tem a config de outro OpenClaw: recusa antes de cr
   }
 });
 
-test("pasta do perfil sem config mas com outros arquivos: recusa dizendo a pasta, e nada nela muda", async (t) => {
+test("profile folder without config but other files: refuses naming folder, nothing in it changes", async (t) => {
   for (const arquivo of [["credentials", "oauth.json"], ["agents", "main", "sessions.json"], ["solto.txt"]]) {
     const { motor, casa, ws, ordem, linhas, dep } = bancada(t);
     porPerfil(casa);
@@ -321,7 +321,7 @@ test("pasta do perfil sem config mas com outros arquivos: recusa dizendo a pasta
   }
 });
 
-test("pasta do perfil que esta instalação deixou pela metade: instala (R8)", async (t) => {
+test("profile folder this install left half done: installs (R8)", async (t) => {
   // A --desinstalar stopped deleting profile, with apagandoPerfil noted for this profile.
   const b = bancada(t);
   assert.equal(await instalar({ workspace: b.ws }, b.dep()), SAIDA.faltaSenha, b.linhas.at(-1));
@@ -340,7 +340,7 @@ test("pasta do perfil que esta instalação deixou pela metade: instala (R8)", a
   assert.equal(await instalar({ workspace: c.ws }, c.dep()), SAIDA.faltaSenha, c.linhas.at(-1));
 });
 
-test("o temporário que o R8 aceita tem a forma exata do mktemp do gateway.sh", () => {
+test("temp R8 accepts has exact form of gateway.sh mktemp", () => {
   const gateway = readFileSync(join(raizDoMotor(), "ops", "agente", "gateway.sh"), "utf8");
   const modelos = [...gateway.matchAll(/mktemp "\$ESTADO\/([^"]+)"/g)].map(([, nome]) => nome);
   assert.equal(modelos.length, 1, "um mktemp na pasta do perfil");
@@ -349,7 +349,7 @@ test("o temporário que o R8 aceita tem a forma exata do mktemp do gateway.sh", 
   for (const nome of ["openclaw.json.backup", "openclaw.json.Ab12Cd", "openclaw.json", modelos[0].replace(/X{6}$/, "Ab12C")]) assert.equal(ehTemporarioDaConfig(nome), false, nome);
 });
 
-test("pasta do perfil com outras sobras: continua recusada (R8)", async (t) => {
+test("profile folder with other leftovers: still refused (R8)", async (t) => {
   const OUTRO = "já existe, sem openclaw.json mas com outros arquivos";
   // Temporary with another file, copy of who uses OpenClaw (openclaw.json.backup has any mktemp shape),
   // or name not gateway.sh mktemp's.
@@ -371,7 +371,7 @@ test("pasta do perfil com outras sobras: continua recusada (R8)", async (t) => {
   assert.equal(readFileSync(join(b.casa, ".openclaw-revy", "solto.txt"), "utf8"), "x");
 });
 
-test("pasta do perfil vazia, ou com a config de um motor que não existe mais ou deste motor: instala; a config que estragou depois de instalar também passa", async (t) => {
+test("empty profile folder, or with config of gone engine or this engine: installs; config broken after install passes too", async (t) => {
   for (const config of [() => undefined, ({ casa }) => configDoPerfil(join(casa, "motor-que-sumiu")), ({ motor }) => configDoPerfil(motor)]) {
     const b = bancada(t);
     porPerfil(b.casa, config(b));
@@ -381,7 +381,7 @@ test("pasta do perfil vazia, ou com a config de um motor que não existe mais ou
   }
 });
 
-test("nome trocado no cliente.json depois de instalar: o instalar recusa, e aceita depois do --desinstalar, menos o do banco", async (t) => {
+test("name swapped in cliente.json after install: instalar refuses, and accepts after --desinstalar, except database's", async (t) => {
   const { motor, ws, ordem, linhas, dep } = bancada(t);
   assert.equal(await instalar({ workspace: ws, dono: "ana" }, dep()), SAIDA.faltaSenha);
   const arquivo = join(ws, "config", "cliente.json");
@@ -401,7 +401,7 @@ test("nome trocado no cliente.json depois de instalar: o instalar recusa, e acei
   assert.deepEqual(lerInstalacao({ motor }), { workspace: ws, dono: "ana", ...NOMES, prefixoUnits: "ana-" });
 });
 
-test("Docker que não responde, ou banco num disco que não responde: não instala por cima do que não dá para saber de quem é", async (t) => {
+test("unresponsive Docker, or database on unresponsive disk: does not install over what cannot be attributed", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   const executar = () => ({ status: null, stdout: null, stderr: null, error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }) });
   assert.equal(await instalar({ workspace: ws }, dep({ executar, donoDoBanco: undefined })), SAIDA.erro);
@@ -412,7 +412,7 @@ test("Docker que não responde, ou banco num disco que não responde: não insta
   assert.equal(existsSync(ws), false);
 });
 
-test("serviço desta instalação com o arquivo estragado: rodar o instalar de novo passa e o refaz", async (t) => {
+test("this install service with broken file: running instalar again passes and remakes it", async (t) => {
   const { ws, ordem, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
@@ -422,7 +422,7 @@ test("serviço desta instalação com o arquivo estragado: rodar o instalar de n
   assert.ok(ordem.includes("servicos"));
 });
 
-test("workspace com vírgula no caminho: o banco dele é reconhecido pelo rótulo inteiro", async (t) => {
+test("workspace with comma in path: its database recognized by whole label", async (t) => {
   const { motor, casa, linhas, dep } = bancada(t);
   const ws = join(casa, "Silva, Ana", "brain");
   mkdirSync(join(casa, "Silva"));
@@ -439,7 +439,7 @@ test("workspace com vírgula no caminho: o banco dele é reconhecido pelo rótul
   assert.ok(linhas.at(-1).includes(`(workspace ${outro}, motor ${motor})`), linhas.at(-1));
 });
 
-test("volume do banco que ficou de outra vez e workspace sem a senha dele: recusa antes de criar; com a senha no .env, segue", async (t) => {
+test("database volume left from before and workspace without its password: refuses before creating; with password in .env, goes on", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   // Real docker does not run: no container, volume yes.
   const executar = (comando, args) => {
@@ -454,7 +454,7 @@ test("volume do banco que ficou de outra vez e workspace sem a senha dele: recus
   assert.equal(await instalar({ workspace: ws }, dep({ executar, donoDoBanco: undefined })), SAIDA.faltaSenha, linhas.at(-1));
 });
 
-test("instalar depois de uma atualização cortada: termina ela antes, com npm ci e runtime à força, e tira a marca", async (t) => {
+test("installing after cut update: finishes it first, with forced npm ci and runtime, and removes mark", async (t) => {
   const { motor, ws, ordem, linhas, dep, git } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
@@ -489,7 +489,7 @@ test("instalar depois de uma atualização cortada: termina ela antes, com npm c
   assert.equal(lerInstalacao({ motor }).atualizando, true);
 });
 
-test("instalacao.json anota se a pasta já tinha outras coisas, mesmo se a primeira rodada parou depois de criar o workspace", async (t) => {
+test("instalacao.json notes whether folder had other things, even if first round stopped after creating workspace", async (t) => {
   const casos = [
     [false, () => {}],
     [false, (ws) => mkdirSync(join(ws, "config"), { recursive: true })],
@@ -509,7 +509,7 @@ test("instalacao.json anota se a pasta já tinha outras coisas, mesmo se a prime
   }
 });
 
-test("runtime velho ou pela metade com os serviços de pé: não troca ao vivo, manda rodar o --atualizar; sem serviço deste motor, instala", async (t) => {
+test("old or half runtime with services up: does not swap live, says run --atualizar; without this engine service, installs", async (t) => {
   const { motor, casa, ws, ordem, linhas, dep } = bancada(t);
   const registros = () => [{ rotulo: "revy-gateway", motor, workspace: ws }];
   for (const [version, qual] of [["2026.1.1", "2026.1.1"], ["2026.9.6", "2026.9.6 pela metade"], [null, "ausente"]]) {
@@ -527,7 +527,7 @@ test("runtime velho ou pela metade com os serviços de pé: não troca ao vivo, 
   assert.ok(ordem.includes("runtime"));
 });
 
-test("cliente.json sem local: true: o instalar recusa antes de criar nada, dizendo o campo; o que já foi instalado como local também", async (t) => {
+test("cliente.json without local: true: instalar refuses before creating anything, naming field; already local install too", async (t) => {
   const { motor, ws, ordem, linhas, dep } = bancada(t);
   const arquivo = join(ws, "config", "cliente.json");
   mkdirSync(dirname(arquivo), { recursive: true });
@@ -546,7 +546,7 @@ test("cliente.json sem local: true: o instalar recusa antes de criar nada, dizen
   }
 });
 
-test("config recusada: para com 12 e mostra o fim da saída sem segredo", async (t) => {
+test("refused config: stops with 12 and shows output end without secret", async (t) => {
   const { ws, ordem, linhas, dep } = bancada(t);
   const validarConfig = () => ({
     status: 1,
@@ -563,14 +563,14 @@ test("config recusada: para com 12 e mostra o fim da saída sem segredo", async 
   assert.ok(!ordem.includes("servicos"));
 });
 
-test("config recusada sem saída nenhuma: ainda diz o que houve", async (t) => {
+test("config refused with no output: still says what happened", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   const validarConfig = () => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }) });
   assert.equal(await instalar({ workspace: ws }, dep({ validarConfig })), SAIDA.configInvalida);
   assert.equal(linhas.at(-1), "gateway.sh config validate falhou sem dizer nada (ETIMEDOUT)");
 });
 
-test("saúde que não chega: 13 e o caminho do log do gateway", async (t) => {
+test("health not arriving: 13 and gateway log path", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
@@ -580,7 +580,7 @@ test("saúde que não chega: 13 e o caminho do log do gateway", async (t) => {
   assert.ok(!linhas.some((l) => l.startsWith("pronto:")));
 });
 
-test("rodar de novo não apaga nem regenera: .env, cliente.json e arquivo editado iguais", async (t) => {
+test("running again neither erases nor regenerates: .env, cliente.json and edited file equal", async (t) => {
   const { ws, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   writeFileSync(join(ws, "SOUL.md"), "meu tom\n");
@@ -591,7 +591,7 @@ test("rodar de novo não apaga nem regenera: .env, cliente.json e arquivo editad
   assert.deepEqual(ler(), antes);
 });
 
-test("nenhum valor do .env aparece na saída de uma instalação inteira", async (t) => {
+test("no .env value appears in whole install output", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
@@ -601,7 +601,7 @@ test("nenhum valor do .env aparece na saída de uma instalação inteira", async
   for (const v of [...valores, SENHA]) assert.ok(!linhas.join("\n").includes(v));
 });
 
-test("passo que falha: para com 1 e a mensagem sai sem segredo", async (t) => {
+test("failing step: stops with 1 and message comes without secret", async (t) => {
   const { ws, ordem, linhas, dep } = bancada(t);
   // Database is real; docker is fake and returns password on stderr.
   const executar = () => ({ status: 1, stdout: "", stderr: `puxando\nrecusou ${lerVariaveis(ws).BRAIN_DB_SENHA}\n\n` });
@@ -610,7 +610,7 @@ test("passo que falha: para com 1 e a mensagem sai sem segredo", async (t) => {
   assert.deepEqual(ordem, ["requisitos", "runtime"]);
 });
 
-test("modelo.json só com credencial: sem chave não grava; com OPENCODE_API_KEY no .env grava o DeepSeek", async (t) => {
+test("modelo.json only with credential: without key not written; with OPENCODE_API_KEY in .env writes DeepSeek", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   assert.equal(existsSync(MODELO_JSON(ws)), false);
@@ -621,7 +621,7 @@ test("modelo.json só com credencial: sem chave não grava; com OPENCODE_API_KEY
   assert.ok(!linhas.join("\n").includes("chave-de-teste-1234"));
 });
 
-test("modelo.json que já existe fica como está, mesmo com outra chave conectada", async (t) => {
+test("existing modelo.json stays, even with other key connected", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   salvarModelo(ws, { primary: "anthropic/claude-opus-5-5", fallbacks: [] });
@@ -633,7 +633,7 @@ test("modelo.json que já existe fica como está, mesmo com outra chave conectad
   assert.ok(linhas.includes("modelo: anthropic/claude-opus-5-5"));
 });
 
-test("identidade do git vazia e sem terminal: 14, com a frase, sem esperar", async (t) => {
+test("empty git identity and no terminal: 14, with sentence, without waiting", async (t) => {
   const { motor, ws, ordem, linhas, dep } = bancada(t, { identidade: false });
   assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.faltaIdentidade);
   assert.match(linhas.at(-1), /^falta nome e e-mail do git: rode git config --global user\.name/);
@@ -641,7 +641,7 @@ test("identidade do git vazia e sem terminal: 14, com a frase, sem esperar", asy
   assert.equal(lerInstalacao({ motor }), null);
 });
 
-test("identidade faltando com --workspace ou --dono: pede para repetir as mesmas opções", async (t) => {
+test("identity missing with --workspace or --dono: asks to repeat same options", async (t) => {
   const { casa, ws, linhas, dep } = bancada(t, { identidade: false });
   await instalar({ workspace: ws, dono: "Ana Maria" }, dep());
   assert.ok(linhas.at(-1).endsWith(` e rode o instalar de novo com as mesmas opções: --workspace "${ws}" --dono "Ana Maria"`), linhas.at(-1));
@@ -651,7 +651,7 @@ test("identidade faltando com --workspace ou --dono: pede para repetir as mesmas
   assert.ok(linhas.at(-1).endsWith(" e rode o instalar de novo"), linhas.at(-1));
 });
 
-test("config/modelo.json inválido: para com 1, diz o arquivo e não mexe nele", async (t) => {
+test("invalid config/modelo.json: stops with 1, names file and does not touch it", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   writeFileSync(MODELO_JSON(ws), "{ruim");
@@ -677,7 +677,7 @@ function workspaceDeBanco(t) {
   return ws;
 }
 
-test("banco: sobe pelo compose com o projeto do cliente.json; senha, porta e URL só do .env do workspace", async (t) => {
+test("database: up by compose with cliente.json project; password, port and URL only from workspace .env", async (t) => {
   const ws = workspaceDeBanco(t);
   const urlAntes = process.env.BRAIN_DB_URL;
   process.env.BRAIN_DB_URL = "postgres://outro";
@@ -710,7 +710,7 @@ test("banco: sobe pelo compose com o projeto do cliente.json; senha, porta e URL
   assert.equal(abertos, 0);
 });
 
-test("banco que não responde no prazo: diz onde olhar", async (t) => {
+test("database not answering in deadline: says where to look", async (t) => {
   const ws = workspaceDeBanco(t);
   const banco = bancoDoWorkspace(ws, {
     executar: () => ({ status: 0, stdout: "", stderr: "" }),
@@ -722,7 +722,7 @@ test("banco que não responde no prazo: diz onde olhar", async (t) => {
 
 // ---- config do gateway ----
 
-test("validarConfig: bash gateway.sh config validate, sem o perfil e a config de fora, com o Node na frente do PATH", (t) => {
+test("validarConfig: bash gateway.sh config validate, without outside profile and config, with Node first in PATH", (t) => {
   const ws = workspaceDeBanco(t);
   const chamadas = [];
   validarConfigDoGateway(ws, {
@@ -745,7 +745,7 @@ const BASH = acharBash();
 const [maior, menor] = process.versions.node.split(".").map(Number);
 const PULAR = !BASH ? "sem Git Bash" : maior < 24 || (maior === 24 && menor < 16) ? `o gateway.sh precisa de Node >= 24.16 (este é ${process.versions.node})` : false;
 
-test("validarConfig com o gateway.sh de verdade: config gerada no perfil do workspace, openclaw só o do runtime do motor", { skip: PULAR }, async (t) => {
+test("validarConfig with real gateway.sh: config generated in workspace profile, openclaw only engine runtime's", { skip: PULAR }, async (t) => {
   const { casa, ws, linhas, dep } = bancada(t);
   const motor = temporaria(t, "instalar-motor-ops-");
   cpSync(join(raizDoMotor(), "ops"), join(motor, "ops"), { recursive: true });
@@ -773,12 +773,12 @@ test("validarConfig com o gateway.sh de verdade: config gerada no perfil do work
 
 const resposta = (corpo, status = 200) => ({ ok: status === 200, status, json: async () => corpo });
 
-test("esperarSaude: ready do gateway, /saude do painel e banco; porta aberta sem ready não basta", async () => {
+test("esperarSaude: gateway ready, dashboard /saude and database; open port without ready is not enough", async () => {
   const buscar = async (url) => resposta({ ready: url.includes("/readyz") ? false : undefined });
   assert.deepEqual(await esperarSaude({ portaGateway: 1, portaPainel: 2, bancoOk: async () => true, buscar, dormir: async () => {}, limiteMs: 0 }), { ok: false, falta: ["gateway"] });
 });
 
-test("esperarSaude: tenta de novo até os três ficarem prontos, nas URLs certas", async () => {
+test("esperarSaude: retries until all three ready, on right URLs", async () => {
   const urls = new Set();
   let rodada = 0;
   const buscar = async (url) => {
@@ -793,13 +793,13 @@ test("esperarSaude: tenta de novo até os três ficarem prontos, nas URLs certas
   assert.deepEqual([...urls].sort(), ["http://127.0.0.1:1/readyz", "http://127.0.0.1:2/saude"]);
 });
 
-test("esperarSaude: painel com erro e banco que lança entram na falta", async () => {
+test("esperarSaude: erroring dashboard and throwing database enter the missing", async () => {
   const buscar = async (url) => (url.includes("/readyz") ? resposta({ ready: true }) : resposta({}, 500));
   const bancoOk = async () => { throw new Error("fora"); };
   assert.deepEqual(await esperarSaude({ portaGateway: 1, portaPainel: 2, bancoOk, buscar, dormir: async () => {}, limiteMs: 0 }), { ok: false, falta: ["painel", "banco"] });
 });
 
-test("esperarSaude: fetch, corpo ou bancoOk que nunca respondem não seguram a espera", { timeout: 10_000 }, async () => {
+test("esperarSaude: never-answering fetch, body or bancoOk do not hold wait", { timeout: 10_000 }, async () => {
   const nunca = () => new Promise(() => {});
   const ok = async (url) => resposta(url.includes("/readyz") ? { ready: true } : {});
   const base = { portaGateway: 1, portaPainel: 2, bancoOk: async () => true, dormir: async () => {}, limiteMs: 0, tetoMs: 20 };
@@ -810,7 +810,7 @@ test("esperarSaude: fetch, corpo ou bancoOk que nunca respondem não seguram a e
 
 // ---- password ----
 
-test("senha: acha workspace e dono por instalacao.json; sem instalação, diz o que rodar", async (t) => {
+test("senha: finds workspace and owner by instalacao.json; without install, says what to run", async (t) => {
   const { motor, ws, linhas, dep } = bancada(t);
   const ler = async () => SENHA;
   const log = (l) => linhas.push(l);
@@ -824,7 +824,7 @@ test("senha: acha workspace e dono por instalacao.json; sem instalação, diz o 
 
 // ---- command line ----
 
-test("CLI senha: 0 gravada, 1 sem instalação, 2 sem terminal, 130 no Ctrl-C, cada um com a sua mensagem", async (t) => {
+test("CLI senha: 0 written, 1 no install, 2 no terminal, 130 on Ctrl-C, each with own message", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   const falha = (codigo) => async () => { throw Object.assign(new Error("cancelado"), { codigo }); };
   assert.equal(await principal(["senha"], dep({ ler: async () => SENHA })), SAIDA.erro);
@@ -838,13 +838,13 @@ test("CLI senha: 0 gravada, 1 sem instalação, 2 sem terminal, 130 no Ctrl-C, c
   assert.equal(await principal(["senha"], dep({ ler: async () => SENHA })), SAIDA.ok);
 });
 
-test("CLI: --workspace e --dono chegam ao instalar", async (t) => {
+test("CLI: --workspace and --dono reach instalar", async (t) => {
   const { motor, ws, dep } = bancada(t);
   assert.equal(await principal(["--workspace", ws, "--dono", "José"], dep()), SAIDA.faltaSenha);
   assert.deepEqual(lerInstalacao({ motor }), { workspace: ws, dono: "jose", ...NOMES });
 });
 
-test("CLI: opção desconhecida, valor faltando ou mistura mostram o uso no stderr com 2 e não instalam", async (t) => {
+test("CLI: unknown option, missing value or mix show usage on stderr with 2 and do not install", async (t) => {
   const { ordem, dep } = bancada(t);
   for (const argv of [["--nope"], ["instalar"], ["desinstalar"], ["--workspace", ""], ["--workspace"], ["--dono", ""], ["senha", "--dono", "ana"], ["--apagar-dados"], ["--atualizar", "--desinstalar"]]) {
     const erros = [];
@@ -854,7 +854,7 @@ test("CLI: opção desconhecida, valor faltando ou mistura mostram o uso no stde
   assert.deepEqual(ordem, []);
 });
 
-test("CLI: --atualizar e --desinstalar sem instalação dizem o que rodar, com 1", async (t) => {
+test("CLI: --atualizar and --desinstalar without install say what to run, with 1", async (t) => {
   const { ordem, linhas, dep } = bancada(t);
   for (const argv of [["--atualizar"], ["--desinstalar"], ["--desinstalar", "--apagar-dados"]]) {
     assert.equal(await principal(argv, dep()), SAIDA.erro);
@@ -867,7 +867,7 @@ test("CLI: --atualizar e --desinstalar sem instalação dizem o que rodar, com 1
 
 const COMANDO_GIT = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } });
 
-test("pasta que já é um repositório com remoto: recusa com 2 e não mexe em nada", async (t) => {
+test("folder already a repository with remote: refuses with 2 and touches nothing", async (t) => {
   const { ws, linhas, ordem, motor, dep } = bancada(t);
   mkdirSync(ws, { recursive: true });
   COMANDO_GIT(ws, "init", "-q");
@@ -883,7 +883,7 @@ test("pasta que já é um repositório com remoto: recusa com 2 e não mexe em n
   assert.equal(readFileSync(join(ws, "nota.md"), "utf8"), "minhas notas");
 });
 
-test("pasta comum com arquivos: recusa com 2", async (t) => {
+test("common folder with files: refuses with 2", async (t) => {
   const { ws, linhas, ordem, dep } = bancada(t);
   mkdirSync(ws, { recursive: true });
   writeFileSync(join(ws, "tcc.docx"), "x");
@@ -893,13 +893,13 @@ test("pasta comum com arquivos: recusa com 2", async (t) => {
   assert.equal(existsSync(join(ws, "config")), false);
 });
 
-test("pasta vazia, ou só com o config/cliente.json, ou que não existe: segue", async (t) => {
+test("empty folder, or only config/cliente.json, or missing: goes on", async (t) => {
   const { ws, dep } = bancada(t);
   mkdirSync(ws, { recursive: true });
   assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.faltaSenha);
 });
 
-test("--workspace dentro do motor, o motor e a pasta pessoal: recusa com 2", async (t) => {
+test("--workspace inside engine, engine and home folder: refuses with 2", async (t) => {
   const { motor, casa, linhas, ordem, dep } = bancada(t);
   mkdirSync(join(motor, "dentro"));
   for (const alvo of [motor, join(motor, "dentro"), casa, dirname(casa)]) {
@@ -911,7 +911,7 @@ test("--workspace dentro do motor, o motor e a pasta pessoal: recusa com 2", asy
   assert.equal(existsSync(join(motor, "config")), false);
 });
 
-test("rodar de novo no próprio workspace, que já tem conteúdo, continua funcionando", async (t) => {
+test("running again on own workspace, with content already, keeps working", async (t) => {
   const { ws, dep } = bancada(t);
   assert.equal(await instalar({ workspace: ws, dono: "ana" }, dep()), SAIDA.faltaSenha);
   assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.faltaSenha);

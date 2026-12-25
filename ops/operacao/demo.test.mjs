@@ -37,7 +37,7 @@ const historia = lerConteudo();
 const contagens = Object.fromEntries(["pessoas", "agentes", "projetos", "skills", "rotinas", "propostas", "conversas"].map((k) => [k, Object.keys(historia[k]).length]));
 const slugs = (lista) => lista.map((x) => slugDe(x.nome)).sort();
 
-test("semeia a história inteira", { skip: semBanco }, async (t) => {
+test("seeds whole story", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   assert.deepEqual(await semearDemo(raiz, { banco, agora: AGORA, git: false }), contagens);
   const pessoas = lerPessoas(raiz);
@@ -55,7 +55,7 @@ test("semeia a história inteira", { skip: semBanco }, async (t) => {
   assert.equal(JSON.parse(readFileSync(join(raiz, "config", "demo.json"), "utf8")).semeadaEm, new Date(AGORA).toISOString());
 });
 
-test("instalação em inglês recebe a história em inglês", { skip: semBanco }, async (t) => {
+test("English install gets story in English", { skip: semBanco }, async (t) => {
   const raiz = workspace(t, "marina", "en"), banco = await bancoDeTeste(t, { migrado: true });
   assert.deepEqual(await semearDemo(raiz, { banco, agora: AGORA, git: false }), contagens);
   assert.match(readFileSync(join(raiz, "USER.md"), "utf8"), /Duarte Accounting/);
@@ -63,7 +63,7 @@ test("instalação em inglês recebe a história em inglês", { skip: semBanco }
   assert.match(readFileSync(join(raiz, "Projects", "saint-george-bakery", "MEMORY.md"), "utf8"), /same company, as a new location/);
 });
 
-test("a memória entra com a data de quando o fato foi contado", { skip: semBanco }, async (t) => {
+test("memory enters with date fact was told", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   const memoria = readFileSync(join(raiz, "MEMORY.md"), "utf8");
@@ -71,7 +71,7 @@ test("a memória entra com a data de quando o fato foi contado", { skip: semBanc
   assert.match(readFileSync(join(raiz, "Projects", "padaria-sao-jorge", "MEMORY.md"), "utf8"), /^- 2027-03-09 \[decisão.*filial/m);
 });
 
-test("conversas e gastos ficam na hora certa, a mais recente primeiro", { skip: semBanco }, async (t) => {
+test("conversations and spends at right time, most recent first", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   const esperado = historia.conversas.map((c) => [c.id, quandoFoi(c, AGORA)]).sort((a, b) => b[1] - a[1]);
@@ -80,12 +80,12 @@ test("conversas e gastos ficam na hora certa, a mais recente primeiro", { skip: 
   assert.deepEqual(rows.map((r) => [r.id, r.criado.getTime()]), esperado);
 });
 
-test("quandoFoi: a hora é de São Paulo", () => {
+test("quandoFoi: time is São Paulo's", () => {
   assert.equal(quandoFoi({ diasAtras: 2, hora: "09:12" }, AGORA), Date.UTC(2027, 2, 8, 12, 12));
   assert.equal(quandoFoi({ diasAtras: 0, hora: "09:00" }, Date.UTC(2027, 2, 11, 1)), Date.UTC(2027, 2, 10, 12), "22h em São Paulo ainda é o dia 10");
 });
 
-test("demo criada de madrugada: a história inteira termina ontem, sem trocar a ordem", () => {
+test("demo created at dawn: whole story ends yesterday, without swapping order", () => {
   const madrugada = Date.UTC(2027, 2, 10, 5), ordem = (agora) => historia.conversas.toSorted((a, b) => quandoFoi(a, agora) - quandoFoi(b, agora)).map((c) => c.id);
   assert.equal(fimDaHistoria(historia.conversas, AGORA), AGORA);
   const fim = fimDaHistoria(historia.conversas, madrugada);
@@ -94,7 +94,7 @@ test("demo criada de madrugada: a história inteira termina ontem, sem trocar a 
   assert.deepEqual(ordem(fim), ordem(AGORA));
 });
 
-test("todo fato do projeto entra, e o prazo é contado a partir do dia da demo", { skip: semBanco }, async (t) => {
+test("every project fact enters, and deadline counted from demo day", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   for (const p of historia.projetos) {
@@ -105,14 +105,14 @@ test("todo fato do projeto entra, e o prazo é contado a partir do dia da demo",
   assert.equal(prazo.ate, "2027-03-12");
 });
 
-test("as skills entram na pasta e na tabela que a Revy lê", { skip: semBanco }, async (t) => {
+test("skills enter folder and table Revy reads", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   const tabela = readFileSync(join(raiz, "SKILLS.md"), "utf8");
   for (const { nome } of historia.skills) { assert.ok(existsSync(join(raiz, "Skills", nome, "SKILL.md")), nome); assert.ok(tabela.includes(`\`${nome}\``), nome); }
 });
 
-test("o consumo de hoje aparece por pessoa, lido como o painel lê", { skip: semBanco }, async (t) => {
+test("today consumption shows per person, read as dashboard reads", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   // A minute later diary is old: count redone with what is in OpenClaw (nothing) and seeded must remain.
@@ -120,7 +120,7 @@ test("o consumo de hoje aparece por pessoa, lido como o painel lê", { skip: sem
   for (const [p, c] of Object.entries(historia.consumo)) assert.equal(uso.pessoas[p].custoUsd, c.usd, p);
 });
 
-test("as rotinas saem aprovadas pela dona, no formato que o timer lê", { skip: semBanco }, async (t) => {
+test("routines come approved by owner, in format timer reads", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   const crons = lerCrons(raiz);
@@ -128,13 +128,13 @@ test("as rotinas saem aprovadas pela dona, no formato que o timer lê", { skip: 
   for (const c of crons) { assert.ok(c.versao, c.nome); assert.equal(c.aprovadoPor, "marina"); assert.equal(c.pessoa, "marina"); }
 });
 
-test("workspace de outra pessoa: recusa e não muda nada", async (t) => {
+test("another person workspace: refuses and changes nothing", async (t) => {
   const raiz = workspace(t, "ana"), antes = arvore(raiz);
   await assert.rejects(semearDemo(raiz, { banco: { consultar: async () => ({ rows: [] }) }, git: false }), { message: "Este workspace não é de demonstração: o dono é ana, e a demo é da marina." });
   assert.deepEqual(arvore(raiz), antes);
 });
 
-test("workspace que não é instalação local (VPS): recusa e não muda nada", async (t) => {
+test("workspace not local install (VPS): refuses and changes nothing", async (t) => {
   const raiz = workspace(t), arquivo = join(raiz, "config", "cliente.json");
   writeFileSync(arquivo, JSON.stringify({ ...JSON.parse(readFileSync(arquivo, "utf8")), local: false }));
   const antes = arvore(raiz);
@@ -142,7 +142,7 @@ test("workspace que não é instalação local (VPS): recusa e não muda nada", 
   assert.deepEqual(arvore(raiz), antes);
 });
 
-test("marina de verdade, com conversa dela: recusa e não muda nada", { skip: semBanco }, async (t) => {
+test("real marina, with own conversation: refuses and changes nothing", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await salvar(banco, "marina", { id: "11111111-1111-4111-8111-111111111111", titulo: "Minha", mensagens: [{ role: "user", texto: "oi" }] });
   const antes = arvore(raiz);
@@ -151,14 +151,14 @@ test("marina de verdade, com conversa dela: recusa e não muda nada", { skip: se
   assert.equal(await contar(banco, "conversas"), 1);
 });
 
-test("banco fora do ar: recusa antes de escrever", async (t) => {
+test("database down: refuses before writing", async (t) => {
   const raiz = workspace(t), antes = arvore(raiz);
   const banco = { consultar: async () => { throw Object.assign(new Error("Banco fora do ar. Avise o dono."), { status: 503 }); } };
   await assert.rejects(semearDemo(raiz, { banco, git: false }), { status: 503 });
   assert.deepEqual(arvore(raiz), antes);
 });
 
-test("duas vezes: a segunda recusa e nada se duplica", { skip: semBanco }, async (t) => {
+test("twice: second refuses and nothing duplicates", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
   const antes = arvore(raiz);
@@ -167,7 +167,7 @@ test("duas vezes: a segunda recusa e nada se duplica", { skip: semBanco }, async
   assert.equal(await contar(banco, "conversas"), contagens.conversas);
 });
 
-test("parou no meio: rodar de novo termina sem duplicar", { skip: semBanco }, async (t) => {
+test("stopped midway: running again finishes without duplicating", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   let gastos = 0;
   const cai = { ...banco, consultar: (sql, v) => (/insert into gastos/.test(sql) && ++gastos === 3 ? Promise.reject(new Error("caiu")) : banco.consultar(sql, v)) };
@@ -183,7 +183,7 @@ test("parou no meio: rodar de novo termina sem duplicar", { skip: semBanco }, as
   assert.equal(readFileSync(join(raiz, "MEMORY.md"), "utf8").match(/primeiro lembrete com 5 dias/g).length, 1);
 });
 
-test("com git, a história vira um commit só", { skip: semBanco }, async (t) => {
+test("with git, story becomes single commit", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   const git = (...args) => spawnSync("git", args, { cwd: raiz, encoding: "utf8" });
   git("init", "-q"); git("config", "user.name", "Marina"); git("config", "user.email", "marina@exemplo.com.br");
@@ -201,7 +201,7 @@ async function rodarCli(argv, dep = {}) {
   return { codigo, saida: saida.join("\n"), erros: erros.join("\n") };
 }
 
-test("sem --workspace, vazio ou com opção desconhecida: diz o uso e sai com 2", async () => {
+test("without --workspace, empty or unknown option: says usage and exits 2", async () => {
   for (const argv of [[], ["--workspace", " "], ["--workspace"], ["--outra"]]) {
     const r = await rodarCli(argv);
     assert.equal(r.codigo, 2, JSON.stringify(argv));
@@ -209,7 +209,7 @@ test("sem --workspace, vazio ou com opção desconhecida: diz o uso e sai com 2"
   }
 });
 
-test("pasta que não é um workspace: manda instalar antes e não cria nada", async (t) => {
+test("folder not a workspace: says install first and creates nothing", async (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "demo-vazia-"));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const r = await rodarCli(["--workspace", pasta]);
@@ -218,7 +218,7 @@ test("pasta que não é um workspace: manda instalar antes e não cria nada", as
   assert.deepEqual(readdirSync(pasta), []);
 });
 
-test("usa o banco do .env do workspace, nunca o do ambiente", async (t) => {
+test("uses workspace .env database, never environment's", async (t) => {
   const raiz = workspace(t);
   writeFileSync(join(raiz, ".env"), "BRAIN_DB_URL=postgres://demo:x@127.0.0.1:1/demo\n");
   const antes = process.env.BRAIN_DB_URL;
@@ -231,7 +231,7 @@ test("usa o banco do .env do workspace, nunca o do ambiente", async (t) => {
   assert.equal(r.erros, "Banco fora do ar. Avise o dono.");
 });
 
-test("semeou: conta o que entrou, fecha o banco e diz o próximo passo", { skip: semBanco }, async (t) => {
+test("seeded: counts what entered, closes database and says next step", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   writeFileSync(join(raiz, ".env"), "BRAIN_DB_URL=postgres://demo:x@127.0.0.1:1/demo\n");
   spawnSync("git", ["init", "-q"], { cwd: raiz });
@@ -245,7 +245,7 @@ test("semeou: conta o que entrou, fecha o banco e diz o próximo passo", { skip:
   assert.equal(fechou, 1);
 });
 
-test("o guia cita só comandos que existem", () => {
+test("guide cites only existing commands", () => {
   const guia = readFileSync(join(raizDoMotor(), "docs", "demo.md"), "utf8");
   const citados = [...guia.matchAll(/node (ops\/[\w./-]+\.mjs)/g)].map(([, rel]) => rel);
   assert.ok(citados.includes("ops/operacao/demo.mjs"));

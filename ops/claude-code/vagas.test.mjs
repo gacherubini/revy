@@ -2,27 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { criarVagas, esperarVaga, maximoDeProcessos } from "./vagas.mjs";
 
-test("máximo 2: a terceira não entra; soltar duas vezes libera uma", () => {
+test("maximum 2: third does not enter; releasing twice frees one", () => {
   const v = criarVagas({ maximo: 2 }); const a = v.tentar(); v.tentar();
   assert.equal(v.tentar(), null); a(); a(); assert.equal(v.livres(), 1);
 });
-test("com uma prioritária esperando, a comum cede a última vaga", () => {
+test("with priority waiting, common yields last slot", () => {
   const v = criarVagas({ maximo: 1 }); v.esperar(1);
   assert.equal(v.livres(), 0);
   assert.equal(v.tentar(), null); assert.ok(v.tentar({ prioritaria: true }));
 });
-test("esperar(n) define a reserva, não soma; esperar(0) devolve a vaga às comuns", () => {
+test("esperar(n) sets reserve, does not add; esperar(0) returns slot to common", () => {
   const v = criarVagas({ maximo: 2 }); v.esperar(1); v.esperar(1);
   assert.equal(v.livres(), 1);
   v.esperar(0);
   assert.equal(v.livres(), 2);
 });
-test("sem máximo (Infinity) nunca recusa", () => {
+test("without maximum (Infinity) never refuses", () => {
   const v = criarVagas({ maximo: Infinity });
   for (let i = 0; i < 50; i++) assert.ok(v.tentar());
   assert.ok(v.livres() >= 1);
 });
-test("maximoDeProcessos: padrão 3 (5 num computador de 32 GB); inválido vale o padrão", () => {
+test("maximoDeProcessos: default 3 (5 on 32 GB computer); invalid takes default", () => {
   const oito = 8 * 1024 ** 3;
   assert.equal(maximoDeProcessos({}, 4 * oito), 5);
   assert.equal(maximoDeProcessos({}, oito), 3);
@@ -33,7 +33,7 @@ test("maximoDeProcessos: padrão 3 (5 num computador de 32 GB); inválido vale o
   assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "5" }), 5);
   assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "10" }), 10);
 });
-test("esperarVaga: pega na hora quando há vaga", async () => {
+test("esperarVaga: takes at once when slot free", async () => {
   const v = criarVagas({ maximo: 1 });
   const soltar = await esperarVaga(v, new AbortController().signal, { passo: 5 });
   assert.equal(v.livres(), 0); soltar(); assert.equal(v.livres(), 1);
@@ -45,7 +45,7 @@ test("esperarVaga: espera a vaga voltar", async () => {
   const soltar = await p;
   assert.equal(v.livres(), 0); soltar(); assert.equal(v.livres(), 1);
 });
-test("esperarVaga: sinal abortado rejeita com cancelado e não deixa vaga tomada", async () => {
+test("esperarVaga: aborted signal rejects with cancelled and leaves no slot taken", async () => {
   const v = criarVagas({ maximo: 1 }); const dona = v.tentar();
   const parar = new AbortController();
   const p = esperarVaga(v, parar.signal, { passo: 5 });

@@ -7,7 +7,7 @@ import { lerAvisos, marcarLidos, registrarAviso } from "./avisos.mjs";
 
 const raiz = () => mkdtempSync(join(tmpdir(), "avisos-"));
 
-test("registra, lista do mais novo ao mais antigo e conta os não lidos", () => {
+test("records, lists newest to oldest and counts unread", () => {
   const r = raiz();
   registrarAviso(r, { tipo: "rotina", titulo: "Resumo", texto: "ok", agora: 1000 });
   registrarAviso(r, { tipo: "alerta", titulo: "Timer parado", agora: 2000 });
@@ -19,7 +19,7 @@ test("registra, lista do mais novo ao mais antigo e conta os não lidos", () => 
   assert.equal(lerAvisos(r).novos, 1);
 });
 
-test("guarda só os 50 últimos, corta texto e recusa tipo desconhecido", () => {
+test("keeps only last 50, cuts text and refuses unknown type", () => {
   const r = raiz();
   for (let i = 0; i < 60; i++) registrarAviso(r, { tipo: "rotina", titulo: `r${i}`, agora: i + 1 });
   assert.equal(lerAvisos(r).avisos.length, 50);
@@ -28,7 +28,7 @@ test("guarda só os 50 últimos, corta texto e recusa tipo desconhecido", () => 
   assert.equal(registrarAviso(r, { tipo: "rotina", titulo: "x", texto: "a".repeat(5000) }).texto.length, 600);
 });
 
-test("arquivo corrompido vale como vazio e registrar nunca lança", () => {
+test("corrupted file counts empty and recording never throws", () => {
   const r = raiz();
   mkdirSync(join(r, "estado"));
   writeFileSync(join(r, "estado", "avisos.json"), "{truncado");
@@ -37,7 +37,7 @@ test("arquivo corrompido vale como vazio e registrar nunca lança", () => {
   assert.equal(registrarAviso("/caminho/que/nao/existe\0", { tipo: "rotina", titulo: "x" }), null);
 });
 
-test("link do aviso: só caminho deste painel fica", () => {
+test("notice link: only path of this dashboard stays", () => {
   const r = raiz();
   registrarAviso(r, { tipo: "rotina", titulo: "A", agora: 1, link: "/conversa?abrir=abc" });
   for (const link of ["https://fora.test/x", "//fora.test", "/a b", "javascript:alert(1)", 7]) registrarAviso(r, { tipo: "rotina", titulo: "B", agora: 2, link });

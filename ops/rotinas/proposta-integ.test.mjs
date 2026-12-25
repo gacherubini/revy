@@ -113,7 +113,7 @@ async function painel(t, criar, raiz, senhaDe) {
   return { get, post };
 }
 
-test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (t) => {
+test("delivery 5 end to end", { skip: semBanco, timeout: 300_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const envDoBanco = { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema };
   const raiz = workspace({ rotinasEvento: true, contasClaude: true });

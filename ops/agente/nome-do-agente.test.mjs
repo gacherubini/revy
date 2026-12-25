@@ -18,7 +18,7 @@ function workspace(t) {
   return ws;
 }
 
-test("a nota diz o nome do agente e proíbe se apresentar pelo modelo ou por identificador; sem nome no registro, nada quebra", (t) => {
+test("note says agent name and forbids introducing by model or identifier; without name in registry, nothing breaks", (t) => {
   const ws = workspace(t);
   assert.match(notaDoNome(ws, "zeca-inventado"), /Meu nome é Zeca Inventado\./);
   assert.match(notaDoNome(ws, "revy"), /Meu nome é Revy\./);
@@ -27,7 +27,7 @@ test("a nota diz o nome do agente e proíbe se apresentar pelo modelo ou por ide
   assert.equal(notaDoNome(ws, "sumiu"), "");
 });
 
-test("no gateway a nota vai em todo turno, com o nome do agente da entrada", (t) => {
+test("in gateway note goes on every turn, with entry agent name", (t) => {
   const ws = workspace(t);
   const script = `
     const handlers = {};

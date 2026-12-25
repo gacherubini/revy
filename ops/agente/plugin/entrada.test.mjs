@@ -42,7 +42,7 @@ function rodar(t, passos, agentes, extra = {}, cliente = null) {
   return JSON.parse(r.stdout.trim().split("\n").pop());
 }
 
-test("permissões: o agente de uma pessoa sem liberação é barrado como a pessoa, não passa por 'fora do registro'", (t) => {
+test("permissions: person agent without grant is barred as person, does not pass as 'fora do registro'", (t) => {
   const tool = { toolName: "composio__GMAIL_SEND_EMAIL", params: {} };
   const r = rodar(t, [
     ["before_tool_call", { agentId: "bia", runId: "r1" }, tool],
@@ -54,7 +54,7 @@ test("permissões: o agente de uma pessoa sem liberação é barrado como a pess
   assert.ok(!r[2]?.block);
 });
 
-test("Telegram: a entrada de um agente com esteira recebe a nota que aponta para o painel", (t) => {
+test("Telegram: entry of agent with pipeline gets note pointing to dashboard", (t) => {
   const antes = process.env.PAINEL_DOMINIO;
   process.env.PAINEL_DOMINIO = "painel.exemplo.com";
   t.after(() => { if (antes === undefined) delete process.env.PAINEL_DOMINIO; else process.env.PAINEL_DOMINIO = antes; });
@@ -67,7 +67,7 @@ test("Telegram: a entrada de um agente com esteira recebe a nota que aponta para
   for (const x of r.slice(1)) assert.doesNotMatch(x.appendSystemContext, /painel\.exemplo\.com/);
 });
 
-test("4.2: no Telegram do dono, 'manda' com um review avisado responde que está enviando e aceita o pedido; com o módulo desligado, não", { skip: semBanco }, async (t) => {
+test("4.2: on owner Telegram, 'manda' with announced review answers it is sending and accepts request; module off, no", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = Date.now();
   const novo = () => ({ ...pedidoDeReview({
@@ -148,7 +148,7 @@ async function rodarComPainel(t, passos, responder, preparo = "") {
   return { ...saida, recebidos, token };
 }
 
-test("Telegram para o painel: só a mensagem do dono ao agente de esteira ou de Prospecção vai ao painel; o resto segue no gateway", async (t) => {
+test("Telegram to dashboard: only owner message to pipeline or Prospecting agent goes to dashboard; rest stays in gateway", async (t) => {
   const tg = (agentId, extra = {}) => ({ agentId, channel: "telegram", sessionKey: `agent:${agentId}:telegram:direct:111`, ...extra });
   const { saidas, opcoes, recebidos, token } = await rodarComPainel(t, [
     ["before_agent_reply", tg("dona--oficina"), { cleanedBody: "arruma o login" }],
@@ -170,7 +170,7 @@ test("Telegram para o painel: só a mensagem do dono ao agente de esteira ou de 
   assert.deepEqual(opcoes, { priority: 100, eligibleTriggers: ["user"] });
 });
 
-test("Telegram do Dev: o bloco de card da resposta vira a pergunta fixa; o próximo 'sim' leva a proposta ao painel uma vez; a proposta vence em 30 min", async (t) => {
+test("Dev Telegram: answer card block becomes fixed question; next 'sim' takes proposal to dashboard once; proposal expires in 30 min", async (t) => {
   const sessao = (entrada, chat = 111) => `agent:${entrada}:telegram:direct:${chat}`;
   const tg = (entrada, chat) => ({ agentId: entrada, channel: "telegram", sessionKey: sessao(entrada, chat) });
   const resposta = (entrada, texto, chat) => ["reply_payload_sending", tg(entrada, chat), { kind: "final", sessionKey: sessao(entrada, chat), payload: { text: texto } }];
@@ -208,7 +208,7 @@ test("Telegram do Dev: o bloco de card da resposta vira a pergunta fixa; o próx
   ]);
 });
 
-test("Telegram do Dev: quando o painel acha o 'sim' ambíguo (manterProposta), a proposta vale para a próxima mensagem, com a mesma validade", async (t) => {
+test("Dev Telegram: when dashboard finds 'sim' ambiguous (manterProposta), proposal counts for next message, same validity", async (t) => {
   const sessao = "agent:dona--oficina:telegram:direct:111";
   const tg = { agentId: "dona--oficina", channel: "telegram", sessionKey: sessao };
   const fala = 'Dá para fazer.\n\n```card\n{"pedido": "Trocar o rodapé"}\n```';
@@ -227,7 +227,7 @@ test("Telegram do Dev: quando o painel acha o 'sim' ambíguo (manterProposta), a
   ], "depois de abrir, a proposta some");
 });
 
-test("Telegram do Dev: o prompt do dono leva a regra da proposta e os cards do painel; o do colaborador, a nota de sempre", async (t) => {
+test("Dev Telegram: owner prompt carries proposal rule and dashboard cards; collaborator's, usual note", async (t) => {
   const tg = (entrada) => ({ agentId: entrada, channel: "telegram", sessionKey: `agent:${entrada}:telegram:direct:111` });
   const { saidas, recebidos } = await rodarComPainel(t, [
     ["before_prompt_build", tg("dona--oficina")],
@@ -241,7 +241,7 @@ test("Telegram do Dev: o prompt do dono leva a regra da proposta e os cards do p
   assert.deepEqual(recebidos.map((r) => r.corpo), [{ entrada: "dona--oficina", contexto: true }]);
 });
 
-test("Telegram do Dev com o chat das tarefas ligado: a regra das ferramentas no lugar da proposta", async (t) => {
+test("Dev Telegram with task chat on: tools rule instead of proposal", async (t) => {
   const { saidas } = await rodarComPainel(t, [["before_prompt_build", { agentId: "dona--orquestra", channel: "telegram", sessionKey: "agent:dona--orquestra:telegram:direct:111" }]], () => [200, { nota: "Nenhum card andando agora com o dono." }]);
   assert.match(saidas[0].appendSystemContext, /crie a tarefa com tarefa_criar/);
   assert.doesNotMatch(saidas[0].appendSystemContext, /```card/);

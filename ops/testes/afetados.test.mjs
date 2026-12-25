@@ -26,26 +26,26 @@ const REPO = {
 };
 const quais = (raiz, ...m) => afetados(raiz, m, mapaDosTestes(raiz)).testes.sort();
 
-test("módulo de baixo atinge quem importa, quem liga o programa por nome e quem varre a pasta", (t) => {
+test("lower module reaches who imports, who launches program by name and who scans folder", (t) => {
   assert.deepEqual(quais(montar(t, REPO), "ops/a/fundo.mjs"), ["ops/a/cli.test.mjs", "ops/a/meio.test.mjs", "ops/a/varre.test.mjs"]);
 });
-test("módulo que ninguém usa só atinge quem varre", (t) => {
+test("unused module only reaches scanners", (t) => {
   assert.deepEqual(quais(montar(t, REPO), "ops/a/solto.mjs"), ["ops/a/varre.test.mjs"]);
 });
-test("arquivo da tela atinge o teste que abre a página, mesmo por import de import", (t) => {
+test("screen file reaches test opening page, even by import of import", (t) => {
   const raiz = montar(t, REPO);
   for (const f of ["voz.js", "ajustes.css"]) assert.ok(quais(raiz, `site/publico/${f}`).includes("site/servidor/ajustes-layout.test.mjs"), f);
 });
-test("teste mudado roda ele mesmo", (t) => {
+test("changed test runs itself", (t) => {
   assert.ok(quais(montar(t, REPO), "ops/a/meio.test.mjs").includes("ops/a/meio.test.mjs"));
 });
-test("dependência, migração e ajudante de teste rodam tudo", (t) => {
+test("dependency, migration and test helper run all", (t) => {
   const raiz = montar(t, REPO);
   for (const f of ["package-lock.json", "ops/comum/banco/migracoes/099.sql", "ops/testes/banco-teste.mjs"]) {
     const r = afetados(raiz, [f]); assert.equal(r.tudo, true, f); assert.equal(r.testes.length, 4, f);
   }
 });
-test("quantos juntos: respeita os núcleos e a memória livre, e nunca é zero", () => {
+test("how many together: respects cores and free memory, and is never zero", () => {
   const gb = 1024 ** 3;
   assert.equal(quantosJuntos(12, 20 * gb), 9); assert.equal(quantosJuntos(12, 3 * gb), 3); assert.equal(quantosJuntos(1, gb / 2), 1);
 });

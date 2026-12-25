@@ -23,7 +23,7 @@ function raizCom(t, { pessoas, agentes = {}, integracoes, contas } = {}) {
   return raiz;
 }
 
-test('Revy do dono no Claude Code: composio com BRAIN_AGENTE revy e linear direto', (t) => {
+test('owner Revy on Claude Code: composio with BRAIN_AGENTE revy and direct linear', (t) => {
   const raiz = raizCom(t);
   const m = mcpDaEntrada({ raiz, pessoa: 'gustavo', env: ENV });
   assert.equal(m.servidores.composio.env.BRAIN_AGENTE, 'revy');
@@ -39,7 +39,7 @@ test('Revy do dono no Claude Code: composio com BRAIN_AGENTE revy e linear diret
   assert.equal(m.navegador, true);
 });
 
-test('agente sem conta Composio: sem servidor composio; registro quebrado: nada e navegador false', (t) => {
+test('agent without Composio account: no composio server; broken registry: nothing and navegador false', (t) => {
   const raiz = raizCom(t, { agentes: { fin: { nome: 'Fin', contas: ['github'] } } });
   const m = mcpDaEntrada({ raiz, pessoa: 'gustavo', agente: 'fin', env: ENV });
   assert.equal(m.servidores.composio, undefined);
@@ -58,14 +58,14 @@ test('agente sem conta Composio: sem servidor composio; registro quebrado: nada 
   assert.ok(erros.every((e) => !e.includes('t') || !/COMPOSIO_MCP_TOKEN|Bearer/.test(e)));
 });
 
-test('pessoa fora do registro e Revy de colaborador: nada; agente fora da pessoa: nada', (t) => {
+test('person outside registry and collaborator Revy: nothing; agent outside person: nothing', (t) => {
   const raiz = raizCom(t, { agentes: { fin: { nome: 'Fin', contas: ['gmail_a'] } } });
   assert.deepEqual(mcpDaEntrada({ raiz, pessoa: 'intruso', env: ENV }), { servidores: {}, navegador: false });
   assert.deepEqual(mcpDaEntrada({ raiz, pessoa: 'ana', env: ENV }), { servidores: {}, navegador: false });
   assert.deepEqual(mcpDaEntrada({ raiz, pessoa: 'gustavo', agente: 'sumiu', env: ENV }), { servidores: {}, navegador: false });
 });
 
-test('colaborador com agente liberado e a conta do dono liberada: BRAIN_PESSOA é o dono, BRAIN_FALANTE é ele', (t) => {
+test('collaborator with released agent and owner released account: BRAIN_PESSOA is owner, BRAIN_FALANTE is them', (t) => {
   const raiz = raizCom(t, {
     pessoas: { gustavo: { dono: true }, ana: { agentes: ['fin'], contas: ['gmail_a'] } },
     agentes: { fin: { nome: 'Fin', contas: ['gmail_a'] } },
@@ -80,12 +80,12 @@ test('colaborador com agente liberado e a conta do dono liberada: BRAIN_PESSOA �
   assert.equal(m.navegador, false);
 });
 
-test('login direto com nome de servidor fixo não entra', (t) => {
+test('direct login with fixed server name does not enter', (t) => {
   const raiz = raizCom(t, { integracoes: { navegador: { url: 'https://x.example/mcp', login: 'oauth', tools: ['a'] } } });
   assert.deepEqual(mcpDaEntrada({ raiz, pessoa: 'gustavo', env: ENV }).servidores, {});
 });
 
-test('configuracaoDaSessao: cada conexão vira mcp__<nome>__* no allow, nos dois modos', () => {
+test('configuracaoDaSessao: each connection becomes mcp__<name>__* in allow, both modes', () => {
   const base = { node: '/usr/bin/node', script: '/x/hook.mjs', reposDir: '/home/g/repos', conexoes: ['composio', 'linear'], aprovacao: { script: '/x/aprovacao-hook.mjs', args: [] } };
   for (const escrita of [true, false]) {
     const { permissions } = configuracaoDaSessao({ ...base, escrita });
@@ -95,7 +95,7 @@ test('configuracaoDaSessao: cada conexão vira mcp__<nome>__* no allow, nos dois
   assert.ok(!configuracaoDaSessao({ ...base, conexoes: [], escrita: true }).permissions.allow.some((r) => r.startsWith('mcp__composio')));
 });
 
-test('busca: a Composio ganha BRAIN_COMPOSIO_BUSCA; sem ela, nada muda; login direto não leva a marca', (t) => {
+test('search: Composio gets BRAIN_COMPOSIO_BUSCA; without it, nothing changes; direct login does not carry mark', (t) => {
   const raiz = raizCom(t);
   const com = mcpDaEntrada({ raiz, pessoa: 'gustavo', env: ENV, busca: true });
   const sem = mcpDaEntrada({ raiz, pessoa: 'gustavo', env: ENV });

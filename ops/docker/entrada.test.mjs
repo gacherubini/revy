@@ -22,7 +22,7 @@ function pasta(t) {
   return base;
 }
 
-test("primeira subida: workspace pronto, dono sem senha nenhuma, banco pela rede e chave de backup", async (t) => {
+test("first start: workspace ready, owner without any password, database by network and backup key", async (t) => {
   const ws = join(pasta(t), "brain");
   assert.equal(await prepararWorkspace(ws, { env: { REVY_IDIOMA: "pt" }, senhaDoBanco: "abc123" }), "dono");
   assert.deepEqual(lerSenhas(ws), {});
@@ -41,7 +41,7 @@ test("primeira subida: workspace pronto, dono sem senha nenhuma, banco pela rede
   assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: ws, encoding: "utf8" }), "");
 });
 
-test("o idioma: inglês sem pedido, o da REVY_IDIOMA na primeira subida, e depois o gravado", async (t) => {
+test("language: English unasked, REVY_IDIOMA's on first start, then the saved one", async (t) => {
   const en = join(pasta(t), "brain"), pt = join(pasta(t), "brain");
   await prepararWorkspace(en, { env: {}, senhaDoBanco: "abc123" });
   await prepararWorkspace(pt, { env: { REVY_IDIOMA: "pt" }, senhaDoBanco: "abc123" });
@@ -52,7 +52,7 @@ test("o idioma: inglês sem pedido, o da REVY_IDIOMA na primeira subida, e depoi
   assert.equal(idiomaDaInstalacao(pt, { REVY_IDIOMA: "en" }), "pt");
 });
 
-test("subir de novo não regenera nada; só a senha do banco acompanha a do volume", async (t) => {
+test("starting again regenerates nothing; only database password follows volume's", async (t) => {
   const ws = join(pasta(t), "brain");
   assert.equal(await prepararWorkspace(ws, { env: { REVY_DONO: "Ana Lima", REVY_EMAIL: "ana@exemplo.com.br", REVY_SENHA: "uma-senha-boa" }, senhaDoBanco: "abc123" }), "ana-lima");
   const antes = lerVariaveis(ws);
@@ -65,7 +65,7 @@ test("subir de novo não regenera nada; só a senha do banco acompanha a do volu
   for (const nome of ["BACKUP_CHAVE", "OPENCLAW_GATEWAY_TOKEN"]) assert.equal(depois[nome], antes[nome], nome);
 });
 
-test("como se entra depois de subir: bilhete enquanto ninguém entrou, código com endereço na internet, e a senha de quem já tem", async (t) => {
+test("how to enter after start: ticket while nobody entered, code with internet address, and password of who has one", async (t) => {
   const ws = join(pasta(t), "brain"), agora = Date.parse("2026-12-24T12:00:00Z"), MIN = 60_000;
   const dono = await prepararWorkspace(ws, { env: {}, senhaDoBanco: "x" }), ver = (o) => primeiraEntrada(ws, { dono, agora, porta: "9000", ...o });
   const a = ver(), [, bilhete] = /^para entrar, abra: http:\/\/localhost:9000\/entrar\/bilhete#([\w-]{43})   \(vale uma vez, por 15 minutos; depois: docker compose exec -u root revy revy entrar\)$/.exec(a.linhas[0]);
@@ -81,7 +81,7 @@ test("como se entra depois de subir: bilhete enquanto ninguém entrou, código c
   writeFileSync(arquivoConexao(ws, "senhas"), "{quebrado"); assert.throws(() => ver({ dominio: "painel.exemplo.com" }), "arquivo ilegível não vira instalação sem dono");
 });
 
-test("conta criada com o Google: a linha não fala de senha, que não existe", async (t) => {
+test("account created with Google: line does not speak of password, which does not exist", async (t) => {
   const ws = join(pasta(t), "brain"), dono = await prepararWorkspace(ws, { env: {}, senhaDoBanco: "x" });
   criarContaComGoogle(ws, dono, { sub: "1234567890", email: "ana@exemplo.com" });
   assert.deepEqual(primeiraEntrada(ws, { dono, porta: "9000" }), { linhas: ["para entrar, use o Continuar com Google em http://localhost:9000   (sem ele: docker compose exec -u root revy revy entrar)"], provas: {} });
@@ -90,14 +90,14 @@ test("conta criada com o Google: a linha não fala de senha, que não existe", a
   assert.match(noIdioma("en", linha), /^to sign in, use Continue with Google at https:\/\/painel\.exemplo\.com   \(without it: /);
 });
 
-test("instalação de antes, com a senha gerada: atualizar não muda como se entra", async (t) => {
+test("earlier install, with generated password: updating does not change how one enters", async (t) => {
   const ws = join(pasta(t), "brain"), dono = await prepararWorkspace(ws, { env: {}, senhaDoBanco: "x" });
   definirSenha(ws, dono, "gerada-na-0.3.9");
   assert.equal(await prepararWorkspace(ws, { env: {}, senhaDoBanco: "x" }), dono);
   assert.ok(quemEntra(ws, dono, "gerada-na-0.3.9")); assert.deepEqual(primeiraEntrada(ws, { dono }).provas, {});
 });
 
-test("só o painel recebe a prova, e o .env do workspace não consegue pôr outra", (t) => {
+test("only dashboard receives proof, and workspace .env cannot put another", (t) => {
   const ws = pasta(t), provas = { REVY_BILHETE_INICIAL: "certo.1" }, env = (nome, p = provas) => ambienteDosServicos({ PATH: "/usr/bin" }, { ws, casa: "/casa", nome, provas: p });
   writeFileSync(join(ws, ".env"), "REVY_BILHETE_INICIAL=do-agente.9\nREVY_CODIGO_INICIAL=do-agente.9\nBRAIN_SUPERVISOR=desktop\n");
   for (const n of ["gateway", "timer", "backup", "navegador"]) assert.ok(!Object.keys(env(n)).some((k) => k.endsWith("_INICIAL")), n);
@@ -106,13 +106,13 @@ test("só o painel recebe a prova, e o .env do workspace não consegue pôr outr
   assert.equal(ambienteLocal(ws, { ambiente: env("painel", {}) }).REVY_BILHETE_INICIAL, "");
 });
 
-test("REVY_SENHA curta: diz o mínimo e não cria nada", async (t) => {
+test("short REVY_SENHA: says minimum and creates nothing", async (t) => {
   const ws = join(pasta(t), "brain");
   await assert.rejects(prepararWorkspace(ws, { env: { REVY_SENHA: "curta" }, senhaDoBanco: "x" }), /REVY_SENHA.*10/);
   assert.equal(existsSync(ws), false);
 });
 
-test("na demo a dona é a da história, diga o que disser REVY_DONO", async (t) => {
+test("in demo owner is story's, whatever REVY_DONO says", async (t) => {
   assert.equal(await prepararWorkspace(join(pasta(t), "brain"), { env: { REVY_DEMO: "1", REVY_DONO: "Ana" }, senhaDoBanco: "x" }), "marina");
 });
 
@@ -124,7 +124,7 @@ npm error command sh -c node -e "require('./install.cjs')"
 npm error [postinstall] Native package not found in full, because the disk is full or the download was cut off. Install again.
 npm error A complete log of this run can be found in: /home/revy/.npm/_logs/x-debug-0.log
 `;
-test("o Claude que não baixou inteiro é baixado de novo sozinho, com o motivo no registro", async (t) => {
+test("partly downloaded Claude is redownloaded alone, with reason in log", async (t) => {
   const casa = pasta(t), motor = pasta(t), linhas = [], esperas = [];
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { claudeCode: "1.2.3" } }));
   let vez = 0;
@@ -146,7 +146,7 @@ test("o Claude que não baixou inteiro é baixado de novo sozinho, com o motivo 
   assert.equal(vez, 6, "já instalado: não baixa outra vez");
 });
 
-test("segredos: cria uma vez, legível para o Postgres, e não troca", (t) => {
+test("secrets: creates once, readable by Postgres, and does not swap", (t) => {
   const p = pasta(t);
   criarSegredos(p);
   const senha = readFileSync(join(p, "banco"), "utf8");
@@ -156,7 +156,7 @@ test("segredos: cria uma vez, legível para o Postgres, e não troca", (t) => {
   assert.equal(readFileSync(join(p, "banco"), "utf8"), senha);
 });
 
-test("os serviços não recebem a senha do painel, e acham o Claude na casa", () => {
+test("services do not receive dashboard password, and find Claude in home", () => {
   const env = ambienteDosServicos({ PATH: "/usr/bin", REVY_SENHA: "segredo", REVY_PORTA: "8787" }, { ws: "/casa/brain", casa: "/casa" });
   assert.ok(!Object.values(env).includes("segredo"));
   assert.equal(env.PATH, "/casa/.local/bin:/usr/bin");
@@ -164,12 +164,12 @@ test("os serviços não recebem a senha do painel, e acham o Claude na casa", ()
   assert.equal(env.BRAIN_WORKSPACE, "/casa/brain");
 });
 
-test("o container roda os serviços do app e mais o backup, que confere se já tem o de hoje", () => {
+test("container runs app services plus backup, which checks whether today's exists", () => {
   const nomes = SERVICOS_DO_CONTAINER({ ws: "/x" }).map((s) => s.nome);
   for (const n of ["painel", "gateway", "timer", "timer-lento", "vigia", "whatsapp-pessoal", "backup"]) assert.ok(nomes.includes(n), n);
 });
 
-test("endereço público: o domínio, e quem o atende", () => {
+test("public address: domain, and who serves it", () => {
   assert.deepEqual(enderecoPublico({}), { dominio: null, servico: null });
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: " https://Painel.Exemplo.com.br/ ", TUNNEL_TOKEN: "t" }), { dominio: "painel.exemplo.com.br", servico: "tunel" });
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: "painel.exemplo.com.br", REVY_CADDY: "1" }), { dominio: "painel.exemplo.com.br", servico: "dominio" });
@@ -177,7 +177,7 @@ test("endereço público: o domínio, e quem o atende", () => {
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: "painel.exemplo.com.br", TUNNEL_TOKEN: " " }), { dominio: "painel.exemplo.com.br", servico: null });
 });
 
-test("endereço público: o que não funcionaria é recusado com o motivo", () => {
+test("public address: what would not work is refused with reason", () => {
   for (const REVY_DOMINIO of ["painel", "painel.exemplo.com:8443", "painel.exemplo.com/x", "10.0.0.1", "a b.com", "x.com {"]) assert.throws(() => enderecoPublico({ REVY_DOMINIO, REVY_CADDY: "1" }), /REVY_DOMINIO.*painel\.exemplo/, REVY_DOMINIO);
   assert.throws(() => enderecoPublico({ TUNNEL_TOKEN: "t" }), /falta o REVY_DOMINIO/);
   assert.throws(() => enderecoPublico({ REVY_CADDY: "1" }), /falta o REVY_DOMINIO/);
@@ -185,7 +185,7 @@ test("endereço público: o que não funcionaria é recusado com o motivo", () =
   assert.throws(() => enderecoPublico({ REVY_DOMINIO: "x.com", REVY_CADDY: "1", TUNNEL_TOKEN: "t" }), /um dos dois/);
 });
 
-test("o domínio vai para o painel a cada subida, e sai quando a pessoa o tira", async (t) => {
+test("domain goes to dashboard each start, and leaves when person removes it", async (t) => {
   const ws = join(pasta(t), "brain"), subir = (env) => prepararWorkspace(ws, { env, senhaDoBanco: "x" });
   await assert.rejects(subir({ REVY_DOMINIO: "x" }), /REVY_DOMINIO/);
   assert.ok(!existsSync(ws), "recusa antes de criar qualquer coisa");
@@ -196,7 +196,7 @@ test("o domínio vai para o painel a cada subida, e sai quando a pessoa o tira",
   assert.ok(!lerVariaveis(ws).PAINEL_DOMINIO);
 });
 
-test("o endereço dos apps: o que a pessoa escolheu, ou app.<domínio> quando ele já chega aqui", async (t) => {
+test("apps address: what person chose, or app.<domain> when it already arrives here", async (t) => {
   const dns = (tabela) => async (nome) => { if (!tabela[nome]) throw new Error("ENOTFOUND"); return tabela[nome].map((address) => ({ address })); };
   const caddy = { REVY_DOMINIO: "painel.exemplo.com", REVY_CADDY: "1" }, ver = (env, tabela = {}) => dominioDosApps(env, { resolver: dns(tabela), prazoMs: 200 });
   assert.equal(await ver({}), null); assert.equal(await ver({ REVY_DOMINIO: "painel.exemplo.com", TUNNEL_TOKEN: "t" }), null, "no túnel, quem aponta o nome é a pessoa");
@@ -214,7 +214,7 @@ test("o endereço dos apps: o que a pessoa escolheu, ou app.<domínio> quando el
   await subir(caddy); assert.doesNotMatch(cru(), /PAINEL_APPS_DOMINIO/);
 });
 
-test("só o serviço do endereço público sobe, e só o túnel recebe o token dele", () => {
+test("only public address service starts, and only tunnel receives its token", () => {
   const nomes = (servico) => SERVICOS_DO_CONTAINER({ ws: "/x", servico }).map((s) => s.nome);
   assert.ok(!nomes(null).some((n) => ["tunel", "dominio"].includes(n)));
   assert.ok(nomes("tunel").includes("tunel") && !nomes("tunel").includes("dominio"));
@@ -224,7 +224,7 @@ test("só o serviço do endereço público sobe, e só o túnel recebe o token d
   for (const n of ["painel", "gateway", "dominio"]) assert.ok(!("TUNNEL_TOKEN" in env(n)), n);
 });
 
-test("o git da casa usa o login do gh, uma vez só, e o que a pessoa pôs no .gitconfig fica", (t) => {
+test("home git uses gh login, once, and what person put in .gitconfig stays", (t) => {
   const casa = pasta(t), arquivo = join(casa, ".gitconfig");
   writeFileSync(arquivo, "[core]\n\teditor = nano\n");
   ligarGitAoGithub(casa);
@@ -235,7 +235,7 @@ test("o git da casa usa o login do gh, uma vez só, e o que a pessoa pôs no .gi
   assert.match(texto, /editor = nano/);
 });
 
-test("REVY_NAVEGADOR=0 tira a tela, o Chromium e o item do painel; voltar atrás os devolve", async (t) => {
+test("REVY_NAVEGADOR=0 removes screen, Chromium and dashboard item; reverting returns them", async (t) => {
   const ws = join(pasta(t), "brain"), DA_TELA = ["xvfb", "novnc", "navegador"];
   const nomes = (navegador) => SERVICOS_DO_CONTAINER({ ws: "/x", navegador }).map((s) => s.nome);
   assert.ok(DA_TELA.every((n) => nomes(true).includes(n)));
@@ -251,7 +251,7 @@ test("REVY_NAVEGADOR=0 tira a tela, o Chromium e o item do painel; voltar atrás
   assert.equal(lerVariaveis(ws).BRAIN_NAVEGADOR, "servico");
 });
 
-test("pedidos: o de reinício só sai da pasta depois de atendido; o de subida, antes", async (t) => {
+test("requests: restart one leaves folder only after served; start one, before", async (t) => {
   const ws = pasta(t), p = join(ws, PEDIDOS_DO_APP), feitos = [];
   mkdirSync(p, { recursive: true });
   for (const n of ["gateway.reiniciar", "whatsapp-pessoal"]) writeFileSync(join(p, n), "");
@@ -263,7 +263,7 @@ test("pedidos: o de reinício só sai da pasta depois de atendido; o de subida, 
   assert.deepEqual(readdirSync(p), []);
 });
 
-test("restaurar recusa antes de pedir a chave: Revy de pé, e instalação que já existe sem --substituir", async (t) => {
+test("restore refuses before asking key: Revy up, and existing install without --substituir", async (t) => {
   const casa = pasta(t), ws = join(casa, "brain"), arquivo = join(casa, "x.gbb");
   writeFileSync(arquivo, "x");
   const base = { ws, casa, arquivo, pedirChave: () => assert.fail("pediu a chave"), log: () => {} };
@@ -274,7 +274,7 @@ test("restaurar recusa antes de pedir a chave: Revy de pé, e instalação que j
   await assert.rejects(restaurar({ ...base, dePe: async () => false }), /--substituir/);
 });
 
-test("o segundo backup do dia não cobre o primeiro, e dos extras ficam os 5 últimos", (t) => {
+test("second backup of day does not cover first, and last 5 extras stay", (t) => {
   const base = pasta(t), agora = Date.parse("2026-12-22T15:30:00Z");
   assert.equal(destinoDoBackup("revy", { pasta: base, agora }), base);
   writeFileSync(join(base, "openclaw-revy-2026-12-22.tgz.gbb"), "x");
@@ -286,7 +286,7 @@ test("o segundo backup do dia não cobre o primeiro, e dos extras ficam os 5 úl
   assert.deepEqual(readdirSync(base).sort(), ["antes-de-restaurar-2026-12-01T000000", ...[12, 13, 14, 15, 16].map((h) => `extra-2026-12-21T${h}0000`), "openclaw-revy-2026-12-22.tgz.gbb"]);
 });
 
-test("registro: o fim do que o serviço escreveu; nome errado diz quais existem e não lê outro arquivo", (t) => {
+test("log: end of what service wrote; wrong name says which exist and reads no other file", (t) => {
   const ws = pasta(t);
   mkdirSync(join(ws, ".git"));
   writeFileSync(join(ws, ".git", "brain-servico-gateway.log"), Array.from({ length: 80 }, (_, i) => `linha ${i + 1}`).join("\n") + "\n");
@@ -297,7 +297,7 @@ test("registro: o fim do que o serviço escreveu; nome errado diz quais existem 
   for (const nome of [undefined, "../config", "nada"]) assert.throws(() => lerRegistro(ws, nome), /Com registro aqui: gateway/);
 });
 
-test("terminal: desligar tira o shell e a subida seguinte não o devolve", async (t) => {
+test("terminal: turning off removes shell and next start does not return it", async (t) => {
   const ws = join(pasta(t), "brain");
   await prepararWorkspace(ws, { env: {}, senhaDoBanco: "abc123" });
   const antes = lerCliente(ws);
@@ -309,12 +309,12 @@ test("terminal: desligar tira o shell e a subida seguinte não o devolve", async
   assert.throws(() => mudarTerminal(ws, "talvez"), /uso: revy terminal/);
 });
 
-test("revy sem comando mostra o uso e não sobe os serviços outra vez", (t) => {
+test("revy without command shows usage and does not start services again", (t) => {
   const rodar = () => execFileSync(process.execPath, [join(import.meta.dirname, "entrada.mjs")], { env: { ...process.env, BRAIN_WORKSPACE: join(pasta(t), "brain") }, encoding: "utf8", stdio: "pipe", timeout: 20_000 });
   assert.throws(rodar, (e) => e.status === 1 && /revy <?.*terminal/s.test(e.stderr));
 });
 
-test("instalação que já existe: subir a versão nova não liga módulo nenhum", async (t) => {
+test("existing install: starting new version turns on no module", async (t) => {
   const ws = join(pasta(t), "brain");
   await prepararWorkspace(ws, { env: {}, senhaDoBanco: "abc123" });
   const arquivo = join(ws, "config", "cliente.json"), antiga = { ...JSON.parse(readFileSync(arquivo, "utf8")), modulos: { pessoas: true } };

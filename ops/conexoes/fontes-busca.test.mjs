@@ -16,7 +16,7 @@ const REGISTRO = [
   srv('app.linear/linear', [{ type: 'sse', url: 'https://mcp.linear.app/old' }]),
 ];
 
-test('registro: só o servidor do dono do domínio, preferindo streamable-http e sem duplicar versões', () => {
+test('registry: only domain owner server, preferring streamable-http and without duplicating versions', () => {
   const r = filtrarRegistro(REGISTRO, 'Linear');
   assert.deepEqual(r, { id: 'linear', nome: 'Linear', url: 'https://mcp.linear.app/mcp', dominio: 'linear.app', icone: 'https://linear.app/icon.svg' });
   assert.equal(filtrarRegistro(REGISTRO.slice(0, 5), 'linear'), null);
@@ -25,7 +25,7 @@ test('registro: só o servidor do dono do domínio, preferindo streamable-http e
   assert.equal(dominioDoNome('app.linear/linear'), 'linear.app');
 });
 
-test('registro: app com o nome de um arquivo do painel ganha prefixo', () => {
+test('registry: app named like dashboard file gets prefix', () => {
   for (const nome of ['senhas', 'conta', 'vapid', 'aparelhos', 'navegador']) {
     const r = filtrarRegistro([srv(`com.${nome}/mcp`, [{ type: 'streamable-http', url: `https://${nome}.com/mcp` }])], nome);
     assert.equal(r.id, `app_${nome}`);
@@ -33,7 +33,7 @@ test('registro: app com o nome de um arquivo do painel ganha prefixo', () => {
   assert.equal(filtrarRegistro([srv('com.senhasegura/mcp', [{ type: 'streamable-http', url: 'https://senhasegura.com/mcp' }])], 'senhasegura').id, 'senhasegura');
 });
 
-test('registro: corpo vazio repete uma vez; timeout não repete', async () => {
+test('registry: empty body retries once; timeout does not', async () => {
   let n = 0;
   const vazio = async () => { n++; return { text: async () => '' }; };
   await assert.rejects(buscarNoRegistro({ nome: 'linear', buscar: vazio, pausa: async () => {} }), e => e.status === 502 && /catálogo/.test(e.message));
@@ -47,7 +47,7 @@ test('registro: corpo vazio repete uma vez; timeout não repete', async () => {
   assert.equal(n, 1);
 });
 
-test('registro: version=latest, cache em disco por 7 dias (inclusive resposta nula)', async () => {
+test('registry: version=latest, disk cache 7 days (null answer included)', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'reg-')), urls = [];
   let t = 1000;
   const ok = async url => { urls.push(url); return { text: async () => JSON.stringify({ servers: REGISTRO }) }; };
@@ -64,7 +64,7 @@ test('registro: version=latest, cache em disco por 7 dias (inclusive resposta nu
   assert.equal(urls.length, 3);
 });
 
-test('Composio: acha pelo apelido e extrai o endereço de login de qualquer formato', async () => {
+test('Composio: finds by nickname and extracts login address of any format', async () => {
   const chamar = async (nome, a) => ({ content: [{ type: 'text', text: JSON.stringify({ data: { results: a.toolkits[0].name === 'trello' ? { trello: { status: 'not_connected' } } : { [a.toolkits[0].name]: { status: 'unknown toolkit' } } } }) }] });
   assert.equal((await buscarNaComposio({ nome: 'Trello', chamar })).id, 'trello');
   assert.equal(await buscarNaComposio({ nome: 'Xpto Inexistente', chamar }), null);
@@ -76,7 +76,7 @@ test('Composio: acha pelo apelido e extrai o endereço de login de qualquer form
   assert.equal(await conectarNaComposio({ toolkit: 'trello', semLogin: true, chamar: add }), 'https://connect.composio.dev/x');
 });
 
-test('logo: usa o ícone do registro, cai no favicon do próprio domínio e respeita o limite', async () => {
+test('logo: uses registry icon, falls to own domain favicon and respects limit', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'marca-')), vistos = [];
   const buscar = async url => {
     vistos.push(url);
@@ -91,7 +91,7 @@ test('logo: usa o ícone do registro, cai no favicon do próprio domínio e resp
   assert.equal(await baixarMarcaFonte({ raiz, id: 'outro', dominio: 'outro.com', buscar: grande }), undefined);
 });
 
-test('conectarNaComposio manda alias só quando há apelido', async () => {
+test('conectarNaComposio sends alias only with nickname', async () => {
   const vistos = [];
   const chamar = async (nome, a) => (vistos.push(a.toolkits[0]), { structuredContent: { data: { results: { gmail: { redirectUrl: 'https://connect.composio.dev/x' } } } } });
   await conectarNaComposio({ toolkit: 'gmail', chamar });
@@ -100,7 +100,7 @@ test('conectarNaComposio manda alias só quando há apelido', async () => {
   assert.equal(vistos[1].alias, 'Gmail 2');
 });
 
-test('logo: ícone que aponta ou redireciona para dentro da rede não é buscado', async () => {
+test('logo: icon pointing or redirecting into network not fetched', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'marca-')), vistos = [];
   const buscar = async (url, { redirect } = {}) => {
     vistos.push(url);

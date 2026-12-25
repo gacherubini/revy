@@ -60,7 +60,7 @@ const painel = { agentId: "bia", sessionKey: `agent:bia:explicit:${CONVERSA}`, s
 const ajudante = { agentId: "bia", sessionKey: "agent:bia:subagent:9a1b-22", sessionId: "s-filho", runId: "r2", trigger: "user" };
 const abrir = { task: "ler a pasta A", collect: true };
 
-test("fora do painel, e com o módulo desligado, abrir e esperar ajudante é barrado", (t) => {
+test("outside dashboard, and with module off, opening and waiting helper is barred", (t) => {
   const ws = montar(t);
   const r = rodar(ws, [
     [{ ...painel, sessionKey: "agent:bia:telegram:direct:1", sessionId: "s-tg" }, "sessions_spawn", abrir],
@@ -74,20 +74,20 @@ test("fora do painel, e com o módulo desligado, abrir e esperar ajudante é bar
   for (const x of desligado) assert.deepEqual(motivos(x), [SO_PAINEL]);
 });
 
-test("ajudante não abre outro; sem collect o resultado viria depois do turno", (t) => {
+test("helper does not open another; without collect result would come after turn", (t) => {
   const ws = montar(t);
   const [neto, semCollect] = rodar(ws, [[ajudante, "sessions_spawn", abrir], [painel, "sessions_spawn", { task: "ler" }]]);
   assert.deepEqual(motivos(neto), ["Ajudante não abre outro ajudante."]);
   assert.deepEqual(motivos(semCollect), ["Abra o ajudante com collect: true e espere com agents_wait."]);
 });
 
-test("sem o banco para conferir se é rotina, o ajudante não abre", (t) => {
+test("without database to check if routine, helper does not open", (t) => {
   const [r] = rodar(montar(t), [[painel, "sessions_spawn", abrir]]);
   assert.equal(motivos(r).length, 1);
   assert.match(motivos(r)[0], /não abri o ajudante/);
 });
 
-test("no ajudante, a ação que pediria o sim é barrada sem pedido de aprovação; tool comum passa", (t) => {
+test("in helper, action asking yes is barred without approval request; common tool passes", (t) => {
   const ws = montar(t);
   const [email, leitura] = rodar(ws, [
     [ajudante, "composio_bia__GMAIL_SEND_EMAIL", { recipient_email: "fornecedor@exemplo.com", subject: "Pedido" }],
@@ -100,7 +100,7 @@ test("no ajudante, a ação que pediria o sim é barrada sem pedido de aprovaç�
   assert.deepEqual(motivos(leitura), []);
 });
 
-test("com o banco: no painel o ajudante abre; na rotina não; o sim do ajudante não grava pedido", { skip: semBanco }, async (t) => {
+test("with database: on dashboard helper opens; in routine no; helper yes writes no request", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await vinculosNoBanco(async () => banco).marcar("s-rotina", { id: "c1", pessoa: "bia" });
   const ws = montar(t);

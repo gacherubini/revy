@@ -69,11 +69,11 @@ const planoDe = (mexer, extra) => {
   return planejar({ estado, guarda, mapa: mapaExemplo(), pix: "chave-falsa-000", prints: ["p-4.png"], ...extra });
 };
 
-test("planejar conta o que a origem tem", () => {
+test("planejar counts what source has", () => {
   assert.deepEqual(planoDe().contagens, CONTAGENS);
 });
 
-test("seco conta sem gravar nada e sem tocar no banco", async (t) => {
+test("dry counts without writing anything or touching database", async (t) => {
   const { ctx, raiz, home } = cenario(t);
   const banco = new Proxy({}, { get: () => { throw new Error("o seco abriu o banco"); } });
   assert.deepEqual(await importar({ ...ctx, banco, seco: true }), CONTAGENS);
@@ -82,7 +82,7 @@ test("seco conta sem gravar nada e sem tocar no banco", async (t) => {
   assert.deepEqual(readdirSync(home), []);
 });
 
-test("sem a chave antiga, a importação de verdade recusa antes de gravar; o mapa errado também", async (t) => {
+test("without old key, real import refuses before writing; wrong map too", async (t) => {
   const { ctx, raiz } = cenario(t);
   const banco = new Proxy({}, { get: () => { throw new Error("abriu o banco"); } });
   await assert.rejects(importar({ ...ctx, banco, envAntigo: undefined }), { status: 400, message: /PIX_ANTIGO/ });
@@ -93,17 +93,17 @@ test("sem a chave antiga, a importação de verdade recusa antes de gravar; o ma
   await assert.rejects(importar({ ...ctx, mapa: ruim, seco: true }), (e) => /JSON/.test(e.message) && !CHAVE.test(e.message));
 });
 
-test("etapa ou tipo de envio que a máquina não conhece para a importação, sem citar o lead", () => {
+test("unknown stage or send type stops import, without citing lead", () => {
   assert.throws(() => planoDe((e) => { e.conversas["p-1"].etapa = "sumida"; }), (x) => x.status === 400 && /etapa/.test(x.message) && !/Loja|p-1/.test(x.message));
   assert.throws(() => planoDe((e) => { e.envios[0].tipo = "carta"; }), { status: 400, message: /envio/ });
 });
 
-test("a variável da chave PIX troca o hífen do id", () => {
+test("PIX key variable swaps id hyphen", () => {
   assert.equal(variavelDoPix("vendas"), "PROSPECCAO_PIX_VENDAS");
   assert.equal(variavelDoPix("vendas-do-sul"), "PROSPECCAO_PIX_VENDAS_DO_SUL");
 });
 
-test("jid: telefone gravado, dígitos ou nome em @lid; grupo e número de @lid nunca casam", () => {
+test("jid: written phone, digits or name in @lid; group and @lid number never match", () => {
   const c = (jid, extra) => ({ jid, telefone: null, nome: null, lidaAte: 0, mensagens: [{ id: "x", deMim: false, texto: "oi", ts: 1 }], ...extra });
   const casadas = (conversa, mexer) => planoDe((e, g) => { mexer?.(e); g.conversas = { [conversa.jid]: conversa }; }).conversas.map((x) => x.lead);
   assert.deepEqual(casadas(c("5551999990001@s.whatsapp.net")), ["p-1"]);
@@ -117,7 +117,7 @@ test("jid: telefone gravado, dígitos ou nome em @lid; grupo e número de @lid n
   assert.deepEqual(casadas(c("555199990001@s.whatsapp.net"), (e) => { e.conversas["p-5"].telefone = "+5551999990001"; }), ["p-5"]);
 });
 
-test("@lid por nome: só sem telefone e com um lead só; o resto é ignorado e contado", () => {
+test("@lid by name: only without phone and with single lead; rest ignored and counted", () => {
   const conta = (extra, mexer) => {
     const p = planoDe((e, g) => { mexer?.(e); g.conversas = { "222@lid": { jid: "222@lid", telefone: null, nome: "Loja Exemplo Cinco", lidaAte: 0, mensagens: [], ...extra } }; });
     return [p.conversas.map((x) => x.lead), p.contagens.conversasCasadas, p.contagens.conversasIgnoradas];
@@ -129,7 +129,7 @@ test("@lid por nome: só sem telefone e com um lead só; o resto é ignorado e c
   assert.deepEqual(conta({}, (e) => { e.conversas["p-5"].tituloWa = "Loja Exemplo Cinco"; }), [["p-5"], 1, 0], "nome e título do mesmo lead");
 });
 
-test("junta o sufixo :N@, sem repetir mensagem, e guarda só as 500 mais novas", () => {
+test("joins :N@ suffix, without repeating message, and keeps only 500 newest", () => {
   const m = (i) => ({ id: `n-${i}`, deMim: false, texto: `t${i}`, ts: i });
   const { conversas, contagens } = planoDe((e, g) => {
     g.conversas = {
@@ -143,7 +143,7 @@ test("junta o sufixo :N@, sem repetir mensagem, e guarda só as 500 mais novas",
   assert.deepEqual([conversas[0].mensagens.length, conversas[0].mensagens[0].msg_id, conversas[0].mensagens.at(-1).msg_id], [500, "n-100", "n-599"]);
 });
 
-test("aplicar é idempotente e não toca a origem", { skip: semBanco }, async (t) => {
+test("aplicar is idempotent and does not touch source", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, origem, destinoPrints } = cenario(t);
   const antes = hashDaPasta(origem);
@@ -160,7 +160,7 @@ test("aplicar é idempotente e não toca a origem", { skip: semBanco }, async (t
   assert.deepEqual(readFileSync(join(destinoPrints, "p-4.png")), readFileSync(join(origem, "prints", "p-4.png")));
 });
 
-test("a chave PIX vira {{pix}} em enviadasPelaIA e mensagens, e vai só para o .env", { skip: semBanco }, async (t) => {
+test("PIX key becomes {{pix}} in enviadasPelaIA and messages, and goes only to .env", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, raiz } = cenario(t, (e) => { e.conversas["p-5"].notas = "mandei a CHAVE-falsa-000"; });
   await importar({ ...ctx, banco: b });
@@ -188,7 +188,7 @@ function trocadoEmTudo(pix, texto) {
   return l.notas;
 }
 
-test("a chave PIX é achada com qualquer pontuação; fora da grafia guardada, não dentro de um número ou palavra maior", () => {
+test("PIX key found with any punctuation; outside kept spelling, not inside bigger number or word", () => {
   const UUID = "00000000-aaaa-4bbb-8ccc-dddddddddddd";
   const casos = [
     ...["111.222.333-00", "11122233300"].flatMap((pix) => ["111.222.333-00", "11122233300", "111 222 333 / 00"].map((dita) => [pix, dita])),
@@ -211,12 +211,12 @@ test("a chave PIX é achada com qualquer pontuação; fora da grafia guardada, n
   ]) assert.equal(trocadoEmTudo(pix, texto), esperado);
 });
 
-test("chave com menos de 8 letras e números só troca escrita igual", () => {
+test("key with under 8 letters and digits only swaps written equal", () => {
   assert.equal(trocadoEmTudo("abc-123", "a chave é ABC-123"), "a chave é {{pix}}");
   assert.equal(trocadoEmTudo("abc-123", "a chave é abc 123"), "a chave é abc 123");
 });
 
-test("chave já trocada no .env do workspace não volta para a antiga", { skip: semBanco }, async (t) => {
+test("key already swapped in workspace .env does not return to old", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, raiz } = cenario(t);
   definirVariavel(raiz, "PROSPECCAO_PIX_VENDAS", "chave-nova-111");
@@ -224,7 +224,7 @@ test("chave já trocada no .env do workspace não volta para a antiga", { skip: 
   assert.equal(lerVariaveis(raiz).PROSPECCAO_PIX_VENDAS, "chave-nova-111");
 });
 
-test("abordada com segunda ganha lembreteEm; aguardandoDono vem do campo do mapa; sem nicho vira o padrão", { skip: semBanco }, async (t) => {
+test("abordada with second gets lembreteEm; aguardandoDono comes from map field; without niche becomes default", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await importar({ ...cenario(t).ctx, banco: b });
   const l = await porLugar(b);
@@ -238,7 +238,7 @@ test("abordada com segunda ganha lembreteEm; aguardandoDono vem do campo do mapa
   assert.ok(Object.values(l).every((x) => x.importado && x.canal === "whatsapp"));
 });
 
-test("envios e conversas chegam com data, índice, marca do servidor e ao vivo", { skip: semBanco }, async (t) => {
+test("sends and conversations arrive with date, index, server and live mark", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await importar({ ...cenario(t).ctx, banco: b });
   const envios = (await b.consultar(`select e.chave_importacao c, e.estado, e.tipo, e.data::text d, e.nicho, l.place_id p from prospeccao_envios e
@@ -255,7 +255,7 @@ test("envios e conversas chegam com data, índice, marca do servidor e ao vivo",
   assert.doesNotMatch(JSON.stringify(await tudoDoBanco(b)), /particular/);
 });
 
-test("estado com lead sem nota, id cid, envio de lead sumido e jid com :N@ importa e conta", { skip: semBanco }, async (t) => {
+test("state with lead without rating, id cid, vanished lead send and jid with :N@ imports and counts", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx } = cenario(t, (e, g) => {
     e.conversas["12345678901234567890"] = { id: "12345678901234567890", nome: "Loja Exemplo Sete", telefone: null, etapa: "fila" };
@@ -271,7 +271,7 @@ test("estado com lead sem nota, id cid, envio de lead sumido e jid com :N@ impor
   assert.equal((await b.consultar("select jid from prospeccao_conversas order by jid desc limit 1")).rows[0].jid, "555199990003@s.whatsapp.net");
 });
 
-test("nicho, lista e texto que já existem ficam; o resto entra do mapa", { skip: semBanco }, async (t) => {
+test("existing niche, list and text stay; rest enters from map", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { estado: _, ...marmoraria } = mapaExemplo().nichos[1];
   await salvarNicho(b, { agente: "vendas", nicho: { ...marmoraria, nome: "Nome do painel" }, estado: "pausado" });
@@ -286,7 +286,7 @@ test("nicho, lista e texto que já existem ficam; o resto entra do mapa", { skip
   assert.deepEqual([(await lerTexto(b, "vendas", "roteiro")).texto, (await lerTexto(b, "vendas", "roteiro")).versao], ["Texto do painel", 1]);
 });
 
-test("lista salva na tela durante a importação fica: a importação espera a trava do agente e lê depois", { skip: semBanco }, async (t) => {
+test("list saved on screen during import stays: import waits agent lock and reads after", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   let soltar, dentro;
   const travou = new Promise((ok) => { dentro = ok; }), porta = new Promise((ok) => { soltar = ok; });
@@ -301,7 +301,7 @@ test("lista salva na tela durante a importação fica: a importação espera a t
   assert.deepEqual([listas.ignorar, listas.franquias, listas.regiao], [["isca da tela"], ["Franquia Exemplo"], ["Canoas", "Porto Alegre"]]);
 });
 
-test("o link do env antigo vira o link do nicho padrão; texto entra como versão 1 da importação", { skip: semBanco }, async (t) => {
+test("old env link becomes default niche link; text enters as import version 1", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await importar({ ...cenario(t).ctx, banco: b });
   assert.equal((await lerNicho(b, "vendas", "moveis")).link, "https://exemplo.pages.dev");
@@ -310,7 +310,7 @@ test("o link do env antigo vira o link do nicho padrão; texto entra como versã
   assert.deepEqual([r.versao, r.autor], [1, "importacao"]);
 });
 
-test("loja que a Busca já achou recebe o histórico; a já importada não volta ao estado antigo", { skip: semBanco }, async (t) => {
+test("store Search already found gets history; already imported does not return to old state", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await inserirLead(b, { agente: "vendas", canal: "whatsapp", placeId: "p-3", telefone: "+5551999990003", nicho: "moveis", nome: "Loja Exemplo Três", endereco: "Rua Exemplo, 1" });
   await inserirLead(b, { agente: "vendas", canal: "whatsapp", placeId: "outra", telefone: "+5551999990005", nicho: "moveis", nome: "Loja Exemplo Oito" });
@@ -325,7 +325,7 @@ test("loja que a Busca já achou recebe o histórico; a já importada não volta
   assert.equal(l["p-3"].etapa, "perdido");
 });
 
-test("lead que já é de outro agente para tudo e desfaz a transação", { skip: semBanco }, async (t) => {
+test("lead already another agent's stops all and undoes transaction", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await inserirLead(b, { agente: "outro", placeId: "p-6", nome: "Loja Exemplo Seis" });
   const { ctx, raiz } = cenario(t);
@@ -335,7 +335,7 @@ test("lead que já é de outro agente para tudo e desfaz a transação", { skip:
   assert.equal(existsSync(join(raiz, ".env")), false);
 });
 
-test("o que já andou no sistema novo fica: lead fora da fila, print trocado; conversa sem lead ganha o dela", { skip: semBanco }, async (t) => {
+test("what advanced in new system stays: lead out of queue, swapped screenshot; leadless conversation gets its", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await inserirLead(b, { agente: "vendas", canal: "whatsapp", placeId: "p-4", telefone: "+5551999990004", nicho: "vidracaria", nome: "Loja Exemplo Quatro", etapa: "perdido", motivoPerda: "nota baixa" });
   await b.consultar("insert into prospeccao_conversas (agente, jid) values ('vendas', '111@lid')");
@@ -355,7 +355,7 @@ const PRIVADO = /99999|9999-?0|Loja|Contato|chave-falsa|https?:/i;
 const argumentos = (ctx, ...mais) => ["--agente", ctx.agente, "--origem", ctx.origem, "--mapa", ctx.mapa, "--textos", ctx.textos, "--env-antigo", ctx.envAntigo, ...mais];
 const rodarCli = (args, env = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, BRAIN_RAIZ: "", BRAIN_DB_URL: "", BRAIN_DB_ESQUEMA: "", ...env } });
 
-test("o CLI no seco roda sem banco e só imprime contagens; erro sai sem dado", (t) => {
+test("dry CLI runs without database and only prints counts; error comes without data", (t) => {
   const { ctx, raiz, origem } = cenario(t);
   const seco = rodarCli(argumentos(ctx, "--seco"), { BRAIN_WORKSPACE: raiz });
   assert.equal(seco.status, 0, seco.stderr);
@@ -370,7 +370,7 @@ test("o CLI no seco roda sem banco e só imprime contagens; erro sai sem dado", 
   assert.doesNotMatch(torto.stdout + torto.stderr, PRIVADO);
 });
 
-test("a saída do CLI não tem telefone, nome de loja nem a chave", { skip: semBanco }, async (t) => {
+test("CLI output has no phone, store name or key", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, raiz, home, origem } = cenario(t);
   const env = { BRAIN_WORKSPACE: raiz, BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: b.esquema, HOME: home, USERPROFILE: home };
@@ -388,7 +388,7 @@ test("a saída do CLI não tem telefone, nome de loja nem a chave", { skip: semB
   for (const r of [real, recusado]) assert.doesNotMatch(r.stdout + r.stderr, PRIVADO);
 });
 
-test("sem --textos, com textos no mapa, e nicho fora do mapa avisam no stderr; o stdout segue só JSON", { skip: semBanco }, async (t) => {
+test("without --textos, with texts in map, and niche outside map warn on stderr; stdout stays JSON only", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, raiz, home } = cenario(t, (e) => { e.conversas["p-1"].nicho = "padaria"; });
   const env = { BRAIN_WORKSPACE: raiz, BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: b.esquema, HOME: home, USERPROFILE: home };
@@ -404,14 +404,14 @@ test("sem --textos, com textos no mapa, e nicho fora do mapa avisam no stderr; o
   assert.equal(rodarCli(argumentos(ctx, "--seco"), env).stderr, NICHO);
 });
 
-test("agente que não existe ou não é de prospecção é recusado antes do banco", (t) => {
+test("missing or non-prospecting agent refused before database", (t) => {
   const { ctx, raiz } = cenario(t);
   const r = rodarCli(argumentos({ ...ctx, agente: "vemdas" }), { BRAIN_WORKSPACE: raiz });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /vemdas não é um agente de prospecção/);
 });
 
-test("falha depois do commit diz que o banco já entrou, e rodar de novo completa", { skip: semBanco }, async (t) => {
+test("failure after commit says database already entered, and running again completes", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { ctx, raiz, home, destinoPrints } = cenario(t);
   const env = { BRAIN_WORKSPACE: raiz, BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: b.esquema, HOME: home, USERPROFILE: home };
@@ -428,7 +428,7 @@ test("falha depois do commit diz que o banco já entrou, e rodar de novo complet
   assert.equal(lerVariaveis(raiz).PROSPECCAO_PIX_VENDAS, "chave-falsa-000");
 });
 
-test("lead que já saiu da fila no painel é avisado só pela contagem; numa segunda vez os importados não entram nela", { skip: semBanco }, async (t) => {
+test("lead already out of queue on dashboard told only by count; second time imported do not enter it", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   for (const [placeId, n] of [["p-4", 4], ["p-5", 5]]) await inserirLead(b, { agente: "vendas", canal: "whatsapp", placeId, telefone: `+555199999000${n}`, nome: `Loja Exemplo ${n}`, etapa: "perdido", motivoPerda: "nota baixa" });
   const { ctx, raiz, home } = cenario(t);

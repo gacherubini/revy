@@ -10,7 +10,7 @@ import { configuracaoDaConferencia, configuracaoDoAgenteProspeccao, configuracao
 // Owner client fixture: caixa-de-ferramentas is the read-only repo (config/cliente.json, repos.soLeitura).
 const hook = { node: '/usr/bin/node', script: '/srv/brain/ops/claude-code/trava-hook.mjs', soLeitura: ['AcmeLabs/caixa-de-ferramentas'] };
 
-test('caixa-de-ferramentas: as regras de deny sozinhas (sem o hook) recusam escrita, push e todo gh', () => {
+test('caixa-de-ferramentas: deny rules alone (without hook) refuse write, push and all gh', () => {
   const { permissions } = configuracaoDaSessao({ repoTravado: true, ...hook, reposDir: '/home/g/repos' });
   for (const c of [
     'git push', 'git push origin main', 'git -C /home/g/repos/caixa-de-ferramentas push', 'git -c a=b push', 'cd /home/g/repos/caixa-de-ferramentas && git push',
@@ -21,7 +21,7 @@ test('caixa-de-ferramentas: as regras de deny sozinhas (sem o hook) recusam escr
   assert.ok(!permissions.allow.some(r => /^(Edit|Write|NotebookEdit)\b/.test(r)));
 });
 
-test('conferência do card (Review e Segurança): lê e chama ajudante, não escreve, não roda comando nem lê segredo', () => {
+test('card check (Review and Security): reads and calls helper, does not write, run command or read secret', () => {
   const s = configuracaoDaConferencia({ ajudantes: { script: '/s/ajudantes.mjs', pasta: '/e/ajudantes', limite: 6 }, node: '/usr/bin/node' });
   assert.deepEqual(s.permissions.allow, ['Read', 'Glob', 'Grep', 'Agent']);
   for (const t of ['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', 'mcp__*']) assert.ok(s.permissions.deny.includes(t), t);
@@ -31,7 +31,7 @@ test('conferência do card (Review e Segurança): lê e chama ajudante, não esc
   assert.deepEqual([sem.permissions.allow, sem.hooks], [['Read', 'Glob', 'Grep'], undefined]);
 });
 
-test('o hook PreToolUse entra em Bash com o node e o script absolutos', () => {
+test('PreToolUse hook enters Bash with absolute node and script', () => {
   const { hooks } = configuracaoDaSessao({ repoTravado: true, ...hook, reposDir: '/home/g/repos' });
   const h = hooks.PreToolUse[0];
   assert.equal(h.matcher, 'Bash');
@@ -39,7 +39,7 @@ test('o hook PreToolUse entra em Bash com o node e o script absolutos', () => {
   assert.equal(h.hooks[0].command, '"/usr/bin/node" "/srv/brain/ops/claude-code/trava-hook.mjs" --so-leitura "AcmeLabs/caixa-de-ferramentas" || exit 2');
 });
 
-test('a lista só leitura vai ao hook pelo comando e tira o Edit da pasta de cada repo; vazia, nem argumento nem regra', () => {
+test('read-only list goes to hook by command and removes Edit of each repo folder; empty, no argument or rule', () => {
   const com = configuracaoDaSessao({ ...hook, soLeitura: ['AcmeLabs/caixa-de-ferramentas', 'acme/lib', '../x', 'a/b/c'], reposDir: '/home/g/repos' });
   assert.match(com.hooks.PreToolUse[0].hooks[0].command, / --so-leitura "AcmeLabs\/caixa-de-ferramentas,acme\/lib" \|\| exit 2$/, 'slug inválido não entra');
   for (const r of ['Edit(//home/g/repos/caixa-de-ferramentas/**)', 'Edit(//home/g/repos/lib/**)']) assert.ok(com.permissions.deny.includes(r), r);
@@ -48,7 +48,7 @@ test('a lista só leitura vai ao hook pelo comando e tira o Edit da pasta de cad
   assert.ok(!sem.permissions.deny.some((r) => /caixa-de-ferramentas/.test(r)));
 });
 
-test('ajudantes: Agent no allow e o hook dos ajudantes antes e depois, na escrita e no só leitura; sem eles, nada muda', () => {
+test('helpers: Agent in allow and helper hooks before and after, on write and read-only; without them, nothing changes', () => {
   const ajudantes = { script: '/srv/brain/ops/claude-code/ajudantes-hook.mjs', pasta: '/est/ajudantes' };
   const cmd = '"/usr/bin/node" "/srv/brain/ops/claude-code/ajudantes-hook.mjs" "--pasta" "/est/ajudantes"';
   for (const escrita of [true, false]) {
@@ -66,7 +66,7 @@ test('ajudantes: Agent no allow e o hook dos ajudantes antes e depois, na escrit
   assert.ok(configuracaoDaSessao({ ...hook, ajudantes, reposDir: '/r' }).hooks.PreToolUse.some((h) => h.matcher === 'Bash'));
 });
 
-test('ajudantes com limite (etapa do card): o número vai ao hook em --limite, antes e depois; sem limite o comando é o do chat', () => {
+test('helpers with limit (card stage): number goes to hook in --limite, before and after; without limit command is chat\'s', () => {
   const ajudantes = { script: '/srv/brain/ops/claude-code/ajudantes-hook.mjs', pasta: '/est/ajudantes', limite: 6 };
   const cmd = '"/usr/bin/node" "/srv/brain/ops/claude-code/ajudantes-hook.mjs" "--pasta" "/est/ajudantes" "--limite" "6"';
   const s = configuracaoDaSessao({ escrita: true, ...hook, ajudantes, reposDir: '/home/g/repos' });
@@ -76,7 +76,7 @@ test('ajudantes com limite (etapa do card): o número vai ao hook em --limite, a
   assert.doesNotMatch(chat.hooks.PreToolUse.find((h) => h.matcher === 'Agent|Task').hooks[0].command, /--limite/);
 });
 
-test('o modelo do casamento entende prefixo, glob e comandos compostos', () => {
+test('match template understands prefix, glob and compound commands', () => {
   assert.equal(regraNega(['Bash(git push:*)'], 'git push origin x'), true);
   assert.equal(regraNega(['Bash(git push:*)'], 'git pushx'), false);
   assert.equal(regraNega(['Bash(git * push*)'], 'git -C a push'), true);
@@ -84,7 +84,7 @@ test('o modelo do casamento entende prefixo, glob e comandos compostos', () => {
   assert.equal(regraNega(['Read'], 'git push'), false);
 });
 
-test('git log/show/diff saíram da allowlist e --output/--ext-diff/--textconv/-o são negados pelas regras, cada camada sozinha', () => {
+test('git log/show/diff left allowlist and --output/--ext-diff/--textconv/-o are denied by rules, each layer alone', () => {
   for (const modo of [false, true]) {
     const { permissions } = configuracaoDaSessao({ repoTravado: modo, ...hook, reposDir: '/home/g/repos' });
     const exato = 'git log -1 --format=%B --output=/home/g/gustavo-brain/ops/operacao/timer.mjs';
@@ -96,7 +96,7 @@ test('git log/show/diff saíram da allowlist e --output/--ext-diff/--textconv/-o
   }
 });
 
-test('liberada fora do caixa-de-ferramentas: Bash livre, sem deny de git e sem hook', () => {
+test('released outside caixa-de-ferramentas: free Bash, no git deny and no hook', () => {
   const s = configuracaoDaSessao({ repoTravado: false, escrita: true, ...hook, reposDir: '/home/g/repos' });
   assert.deepEqual(s.permissions.allow, ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash']);
   assert.equal(s.hooks, undefined);
@@ -108,14 +108,14 @@ test('liberada fora do caixa-de-ferramentas: Bash livre, sem deny de git e sem h
   assert.deepEqual(deny, [], 'sem deny: o shell é livre');
 });
 
-test('liberada com navegador: soma mcp__navegador__* e nega só as tools perigosas do navegador', () => {
+test('released with browser: adds mcp__navegador__* and denies only dangerous browser tools', () => {
   const s = configuracaoDaSessao({ repoTravado: false, escrita: true, navegador: true, ...hook, reposDir: '/home/g/repos' });
   assert.ok(s.permissions.allow.includes('mcp__navegador__*'));
   assert.ok(s.permissions.allow.includes('Bash'));
   assert.deepEqual(s.permissions.deny.filter((r) => r.startsWith('mcp__')), NAVEGADOR_NEGADO);
 });
 
-test('P1: o navegador da conversa entra no hook de aprovação, com e sem conexões; o próprio da etapa (sem vigiaNavegador), não', () => {
+test('P1: conversation browser enters approval hook, with and without connections; stage own (no vigiaNavegador), no', () => {
   const s = (extra) => configuracaoDaSessao({ escrita: true, navegador: true, aprovacao: { script: '/a.mjs', args: ['--raiz', '/r'] }, ...hook, reposDir: '/r', ...extra }).hooks;
   assert.equal(s({ vigiaNavegador: true }).PreToolUse[0].matcher, 'mcp__(?:navegador)__.*');
   const com = s({ vigiaNavegador: true, conexoes: ['loja'] }).PreToolUse[0];
@@ -126,7 +126,7 @@ test('P1: o navegador da conversa entra no hook de aprovação, com e sem conex�
   assert.equal(s({ vigiaNavegador: true, navegador: false }), undefined);
 });
 
-test('caixa-de-ferramentas continua só lendo e com o hook', () => {
+test('caixa-de-ferramentas still only reads and with hook', () => {
   const c = configuracaoDaSessao({ repoTravado: true, ...hook, reposDir: '/home/g/repos' });
   assert.deepEqual(c.permissions.allow, ['Read', 'Glob', 'Grep']);
   assert.ok(c.permissions.deny.includes('Bash'));
@@ -134,7 +134,7 @@ test('caixa-de-ferramentas continua só lendo e com o hook', () => {
   assert.equal(c.hooks.PreToolUse[0].hooks[0].command, '"/usr/bin/node" "/srv/brain/ops/claude-code/trava-hook.mjs" --so-leitura "AcmeLabs/caixa-de-ferramentas" || exit 2');
 });
 
-test('modo leitura (sem liberação): só Read/Glob/Grep, sem Bash nem escrita; padrão é leitura', () => {
+test('read mode (no release): Read/Glob/Grep only, no Bash or write; default is read', () => {
   for (const extra of [{ escrita: false }, {}]) {
     const c = configuracaoDaSessao({ repoTravado: false, ...hook, reposDir: '/home/g/repos', ...extra });
     assert.deepEqual(c.permissions.allow, ['Read', 'Glob', 'Grep']);
@@ -143,7 +143,7 @@ test('modo leitura (sem liberação): só Read/Glob/Grep, sem Bash nem escrita; 
   }
 });
 
-test("caixa-de-ferramentas liberado: Bash livre, ambiente inteiro, sem hook", () => {
+test("caixa-de-ferramentas released: free Bash, whole environment, no hook", () => {
   const c = configuracaoDaSessao({ repoTravado: true, escrita: true, ...hook, reposDir: '/home/g/repos' });
   assert.deepEqual(c.permissions.allow, ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash']);
   assert.deepEqual(c.permissions.deny, []);
@@ -152,7 +152,7 @@ test("caixa-de-ferramentas liberado: Bash livre, ambiente inteiro, sem hook", ()
   assert.deepEqual(c, configuracaoDaSessao({ repoTravado: false, escrita: true, ...hook, reposDir: '/home/g/repos' }));
 });
 
-test('navegador: true libera mcp__navegador__* em leitura e escrita; leitura continua negando Edit, Write e Bash', () => {
+test('navegador: true releases mcp__navegador__* on read and write; read still denies Edit, Write and Bash', () => {
   for (const escrita of [false, true]) {
     const sem = configuracaoDaSessao({ repoTravado: false, escrita, ...hook, reposDir: '/home/g/repos' }).permissions;
     assert.ok(!sem.allow.includes('mcp__navegador__*'));
@@ -163,7 +163,7 @@ test('navegador: true libera mcp__navegador__* em leitura e escrita; leitura con
   for (const t of ['Edit', 'Write', 'Bash']) assert.ok(deny.includes(t), t);
 });
 
-test('navegador: run_code_unsafe, file_upload e drop ficam no deny com navegador e somem sem ele, em leitura e escrita', () => {
+test('browser: run_code_unsafe, file_upload and drop stay in deny with browser and vanish without it, on read and write', () => {
   const nega = ['mcp__navegador__browser_run_code_unsafe', 'mcp__navegador__browser_file_upload', 'mcp__navegador__browser_drop'];
   for (const escrita of [false, true]) {
     const com = configuracaoDaSessao({ repoTravado: false, escrita, navegador: true, ...hook, reposDir: '/home/g/repos' }).permissions.deny;
@@ -172,7 +172,7 @@ test('navegador: run_code_unsafe, file_upload e drop ficam no deny com navegador
   }
 });
 
-test('prospeccao: true libera mcp__prospeccao__* em leitura e escrita; sem a flag não libera', () => {
+test('prospeccao: true releases mcp__prospeccao__* on read and write; without flag does not', () => {
   for (const escrita of [false, true]) {
     const sem = configuracaoDaSessao({ repoTravado: false, escrita, ...hook, reposDir: '/home/g/repos' }).permissions;
     assert.ok(!sem.allow.includes('mcp__prospeccao__*'));
@@ -181,14 +181,14 @@ test('prospeccao: true libera mcp__prospeccao__* em leitura e escrita; sem a fla
   }
 });
 
-test('configuracaoRestrita nega todas as internas e só libera as tools da rodada', () => {
+test('configuracaoRestrita denies all internals and only releases round tools', () => {
   assert.deepEqual(INTERNAS, ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'Skill', 'Agent', 'Task', 'NotebookEdit', 'TodoWrite']);
   const tools = ['mcp__rodada__estado', 'mcp__rodada__buscar'];
   assert.deepEqual(configuracaoRestrita(tools), { permissions: { allow: tools, deny: INTERNAS } });
   assert.equal(regraNega(configuracaoRestrita(tools).permissions.deny, 'ls'), true, 'Bash inteiro negado');
 });
 
-test('conexões: sem aprovacao lança; com ela o hook entra nos dois modos, cobre composio e logins diretos, timeout 900', () => {
+test('connections: without aprovacao throws; with it hook enters both modes, covers composio and direct logins, timeout 900', () => {
   const base = { node: '/usr/bin/node', script: '/x/trava-hook.mjs', reposDir: '/home/g/repos', conexoes: ['composio', 'linear'] };
   for (const escrita of [true, false]) assert.throws(() => configuracaoDaSessao({ ...base, escrita }), /composio sem hook de aprovação/);
   assert.throws(() => configuracaoDaSessao({ ...base, conexoes: ['linear'], escrita: true }), /sem hook de aprovação/);
@@ -210,7 +210,7 @@ test('conexões: sem aprovacao lança; com ela o hook entra nos dois modos, cobr
 
 const ARGS = { raiz: '/srv/ws', entrada: 'gustavo', sessao: '7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', cron: 'rev-1', cwd: '/srv/base' };
 
-test('configuracaoDaRotina nunca libera Edit/Write nem push, nem o token, a web ou ajudante', () => {
+test('configuracaoDaRotina never releases Edit/Write or push, nor token, web or helper', () => {
   const s = configuracaoDaRotina({ node: 'node', hook: 'h.mjs', args: ARGS });
   assert.ok(regraNega(s.permissions.deny, 'git push origin x'));
   for (const t of ['Edit', 'Write', 'WebFetch', 'WebSearch', 'Agent', 'Task', 'NotebookEdit']) assert.ok(s.permissions.deny.includes(t), t);
@@ -221,7 +221,7 @@ test('configuracaoDaRotina nunca libera Edit/Write nem push, nem o token, a web 
   assert.equal(regraNega(s.permissions.deny, 'gh pr view 530 --repo a/b'), false);
 });
 
-test('configuracaoDaRotina: só Bash em allow, leitura de segredo negada, config do workspace negada', () => {
+test('configuracaoDaRotina: only Bash in allow, secret read denied, workspace config denied', () => {
   const s = configuracaoDaRotina({ node: '/usr/bin/node', hook: '/srv/ops/claude-code/rotina-hook.mjs', args: ARGS });
   assert.deepEqual(s.permissions.allow, ['Bash']); // Read/Glob/Grep only count in cwd and --add-dir
   for (const r of ['Read(//**/.env)', 'Read(//**/.claude/**)', 'Read(//**/.claude-contas/**)', 'Read(//**/.ssh/**)', 'Read(//srv/ws/config/**)']) assert.ok(s.permissions.deny.includes(r), r);
@@ -230,7 +230,7 @@ test('configuracaoDaRotina: só Bash em allow, leitura de segredo negada, config
   assert.equal(regraNega(s.permissions.deny, 'grep -rn environment src'), false);
 });
 
-test('configuracaoDaRotina: Read de segredo do servidor negado também na forma ~ (defesa em profundidade do --restricted)', () => {
+test('configuracaoDaRotina: server secret Read also denied in ~ form (defense in depth of --restricted)', () => {
   const { deny } = configuracaoDaRotina({ node: 'n', hook: 'h', args: ARGS }).permissions;
   // Read rules count for Glob and Grep (probe of 15 Dec, Claude Code 2.1.347): a single list.
   for (const r of ['Read(//proc/**)', 'Read(//dev/fd/**)', 'Read(~/.config/gh/**)', 'Read(//**/.config/gh/**)', 'Read(//**/GitHub CLI/**)', 'Read(~/.ssh/**)', 'Read(//**/.ssh/**)',
@@ -240,7 +240,7 @@ test('configuracaoDaRotina: Read de segredo do servidor negado também na forma 
   for (const r of deny) assert.match(r, /^[A-Za-z]+(\(.+\))?$/, r);
 });
 
-test('configuracaoDaRotina: o hook PreToolUse de Bash cita tudo com aspa simples, em ordem fixa, e falha fechado', () => {
+test('configuracaoDaRotina: Bash PreToolUse hook quotes all with single quote, fixed order, and fails closed', () => {
   const s = configuracaoDaRotina({ node: '/usr/bin/node', hook: '/srv/rotina-hook.mjs', args: { ...ARGS, pr: '530', repo: 'a/b', cabeca: '/srv/cab' } });
   const [h] = s.hooks.PreToolUse;
   assert.equal(h.matcher, 'Bash');
@@ -250,7 +250,7 @@ test('configuracaoDaRotina: o hook PreToolUse de Bash cita tudo com aspa simples
   assert.doesNotMatch(configuracaoDaRotina({ node: 'n', hook: 'h', args: ARGS }).hooks.PreToolUse[0].hooks[0].command, /--cabeca|--repo|--pr/);
 });
 
-test('configuracaoDaRotina: o hook roda sem GH_TOKEN nem GITHUB_TOKEN (sh de verdade), e o prefixo exportado é o do comando', (t) => {
+test('configuracaoDaRotina: hook runs without GH_TOKEN or GITHUB_TOKEN (real sh), and exported prefix is command\'s', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rot-hook-')); t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const hook = join(dir, 'h.mjs');
   writeFileSync(hook, 'process.stdout.write(JSON.stringify({ gh: process.env.GH_TOKEN ?? null, github: process.env.GITHUB_TOKEN ?? null, home: Boolean(process.env.HOME || process.env.USERPROFILE) }))');
@@ -262,7 +262,7 @@ test('configuracaoDaRotina: o hook roda sem GH_TOKEN nem GITHUB_TOKEN (sh de ver
   assert.deepEqual(JSON.parse(r.stdout), { gh: null, github: null, home: true });
 });
 
-test('configuracaoDaRotina: valor com $(...), crase, ; exit 0 # ou aspa simples não escapa da aspa', () => {
+test('configuracaoDaRotina: value with $(...), backtick, ; exit 0 # or single quote does not escape the quote', () => {
   for (const v of ['$(touch x)', '`id`', "'; exit 0 #", "a'b", '"; exit 0 #', '$HOME']) {
     const cmd = configuracaoDaRotina({ node: 'n', hook: 'h', args: { ...ARGS, cron: v } }).hooks.PreToolUse[0].hooks[0].command;
     // Read as sh reads: the value comes whole as ONE argument and nothing else runs.
@@ -273,7 +273,7 @@ test('configuracaoDaRotina: valor com $(...), crase, ; exit 0 # ou aspa simples 
   }
 });
 
-test('configuracaoDaRotina: recusa chave desconhecida, valor vazio ou com controle, e node/hook sujos', () => {
+test('configuracaoDaRotina: refuses unknown key, empty or control-char value, and dirty node/hook', () => {
   const faz = (args, node = 'n', hook = 'h') => () => configuracaoDaRotina({ node, hook, args });
   assert.throws(faz({ ...ARGS, extra: 'x' }), /desconhecido/);
   assert.throws(faz({ ...ARGS, cron: '' }), /vazio/);
@@ -284,7 +284,7 @@ test('configuracaoDaRotina: recusa chave desconhecida, valor vazio ou com contro
   assert.throws(faz('--raiz r'));
 });
 
-test('configuracaoDoAgenteProspeccao: sem Bash, Edit e Write só na pasta do agente, config/ e .env negados, nenhuma regra torta', () => {
+test('configuracaoDoAgenteProspeccao: no Bash, Edit and Write only in agent folder, config/ and .env denied, no crooked rule', () => {
   const pasta = '/srv/ws/privado/ana/agentes/vendas';
   const s = configuracaoDoAgenteProspeccao({ pastaDoAgente: pasta, raiz: '/srv/ws', mcp: true, node: 'node', script: 'h.mjs', reposDir: '/srv/repos' });
   const { allow, deny } = s.permissions;
@@ -299,7 +299,7 @@ test('configuracaoDoAgenteProspeccao: sem Bash, Edit e Write só na pasta do age
   assert.throws(() => configuracaoDoAgenteProspeccao({ raiz: '/srv/ws', node: 'n', script: 's', reposDir: '/r' }));
 });
 
-test('configuracaoDoAgenteProspeccao: caminho do Windows vira //c/..., e o AGENTE.md do agente é negado para Edit e Write', () => {
+test('configuracaoDoAgenteProspeccao: Windows path becomes //c/..., and agent AGENTE.md is denied for Edit and Write', () => {
   const pasta = 'C:\\Users\\ana\\ws\\privado\\ana\\agentes\\vendas';
   const { allow, deny } = configuracaoDoAgenteProspeccao({ pastaDoAgente: pasta, raiz: 'C:\\Users\\ana\\ws', node: 'node', script: 'h.mjs', reposDir: 'C:/r' }).permissions;
   const base = '//c/Users/ana/ws/privado/ana/agentes/vendas';
@@ -309,7 +309,7 @@ test('configuracaoDoAgenteProspeccao: caminho do Windows vira //c/..., e o AGENT
   assert.ok(![...allow, ...deny].some((r) => /\(\w:/.test(r)), 'nenhuma regra com letra de unidade solta');
 });
 
-test('rotina: as duas tools do MCP rotina entram no allow só com a opção', () => {
+test('routine: two rotina MCP tools enter allow only with option', () => {
   const base = { node: 'node', script: 'h.mjs', reposDir: '/srv/repos' };
   const duas = ['mcp__rotina__propor_cron', 'mcp__rotina__crons'];
   for (const escrita of [false, true]) {
@@ -322,7 +322,7 @@ test('rotina: as duas tools do MCP rotina entram no allow só com a opção', ()
   for (const t of duas) assert.ok(p.includes(t), t);
 });
 
-test('soLeituraEm: Edit e Write negados nas pastas do contexto, o resto das settings igual; sem pastas nada muda', () => {
+test('soLeituraEm: Edit and Write denied in context folders, rest of settings equal; without folders nothing changes', () => {
   const base = configuracaoDaSessao({ escrita: true, node: 'node', script: 's.mjs', reposDir: '/r' });
   assert.equal(soLeituraEm(base, []), base);
   const s = soLeituraEm(base, ['/srv/brain/Projects/casa', 'C:\\brain\\Skills\\anotar']);

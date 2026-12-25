@@ -39,9 +39,9 @@ async function conferir(fila) {
   assert.deepEqual(await fila.daConversa({ conversa: "nenhuma" }), []);
 }
 
-test("fila em memória: ordem, resolver que falha e histórico", () => conferir(filaEmMemoria()));
+test("memory queue: order, failing resolver and history", () => conferir(filaEmMemoria()));
 
-test("fila no Postgres: mesmas regras e dois \"sim\" ao mesmo tempo aplicam uma vez", { skip: semBanco }, async (t) => {
+test("Postgres queue: same rules and two \"sim\" at once apply once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const fila = criarFila(async () => banco);
   await conferir(fila);
@@ -71,14 +71,14 @@ async function conferirAvisoEExpiracao(fila) {
   assert.equal((await fila.resolvidas()).find((p) => p.id === "velha").estado, "expirada");
 }
 
-test("fila em memória: aviso e expiração", () => conferirAvisoEExpiracao(filaEmMemoria()));
+test("memory queue: notice and expiry", () => conferirAvisoEExpiracao(filaEmMemoria()));
 
-test("fila no Postgres: aviso e expiração", { skip: semBanco }, async (t) => {
+test("Postgres queue: notice and expiry", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await conferirAvisoEExpiracao(criarFila(async () => banco));
 });
 
-test("descartar passa resolvida como timestamptz (o $4 também vai para to_jsonb(text))", async () => {
+test("descartar passes resolvida as timestamptz ($4 also goes to to_jsonb(text))", async () => {
   const consultas = [];
   const fila = criarFila(async () => ({
     consultar: async (sql, params) => {

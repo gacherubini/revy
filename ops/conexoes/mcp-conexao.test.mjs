@@ -25,7 +25,7 @@ function mcpFalso({ exigir = 'A1' } = {}) {
   return { buscar, visto };
 }
 
-test('o adaptador só lista e executa leituras confirmadas', async () => {
+test('adapter only lists and runs confirmed reads', async () => {
   const { buscar } = mcpFalso({ exigir: 'T' });
   const rpc = clienteMcp({ url: 'https://mcp.test/mcp', cabecalho: async () => ({ authorization: 'Bearer T' }), buscar });
   assert.deepEqual(soLeitura(await listarTools(rpc)).map(t => t.name), ['ler_pagina', 'buscar']);
@@ -37,7 +37,7 @@ test('o adaptador só lista e executa leituras confirmadas', async () => {
   assert.throws(() => criarLeituras({ tools: [], rpc }));
 });
 
-test('401 renova o token com o refresh_token e repete o pedido', async () => {
+test('401 renews token with refresh_token and repeats request', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'adapt-'));
   gravarConexao(raiz, 'app', { url: 'https://mcp.test/mcp', clientId: 'c', token: 'https://auth.test/token', recurso: 'https://mcp.test/mcp', access: 'A0', refresh: 'R1', expira: Date.now() + 3_600_000 });
   const { buscar, visto } = mcpFalso({ exigir: 'A2' });
@@ -46,7 +46,7 @@ test('401 renova o token com o refresh_token e repete o pedido', async () => {
   assert.ok(visto.includes('refresh')); assert.equal(lerConexao(raiz, 'app').access, 'A2');
 });
 
-test('token vencido é renovado antes do pedido; token colado vai como Bearer', async () => {
+test('expired token renewed before request; pasted token goes as Bearer', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'adapt-'));
   gravarConexao(raiz, 'aa', { url: 'https://mcp.test/mcp', token: 'https://auth.test/token', clientId: 'c', recurso: 'r', access: 'A0', refresh: 'R1', expira: 1 });
   const { buscar, visto } = mcpFalso({ exigir: 'A2' });
@@ -55,7 +55,7 @@ test('token vencido é renovado antes do pedido; token colado vai como Bearer', 
   assert.deepEqual(await cabecalhoDaConexao({ raiz, nome: 'bb', buscar }).cabecalho(), { authorization: 'Bearer COLADO' });
 });
 
-test('login direto: tool sem readOnlyHint true sai como acao_<nome>; a de leitura mantém o nome', async () => {
+test('direct login: tool without readOnlyHint true goes as acao_<name>; read one keeps name', async () => {
   const { buscar } = mcpFalso({ exigir: 'T' });
   const rpc = clienteMcp({ url: 'https://mcp.test/mcp', cabecalho: async () => ({ authorization: 'Bearer T' }), buscar });
   const l = criarLeituras({ tools: ['ler_pagina', 'buscar', 'acao_apagar', 'acao_sem_nota'], rpc });
@@ -69,7 +69,7 @@ test('login direto: tool sem readOnlyHint true sai como acao_<nome>; a de leitur
   assert.deepEqual((await antigo.listar()).map(t => t.name), ['ler_pagina']);
 });
 
-test('login direto: chamar acao_x repassa x ao app; nome fora da lista é recusado', async () => {
+test('direct login: calling acao_x passes x to app; name outside list refused', async () => {
   const { buscar } = mcpFalso({ exigir: 'T' });
   const rpc = clienteMcp({ url: 'https://mcp.test/mcp', cabecalho: async () => ({ authorization: 'Bearer T' }), buscar });
   const l = criarLeituras({ tools: ['ler_pagina', 'acao_apagar', 'acao_sem_nota'], rpc });
@@ -79,14 +79,14 @@ test('login direto: chamar acao_x repassa x ao app; nome fora da lista é recusa
   for (const n of ['acao_ler_pagina', 'apagar', 'sem_nota', 'acao_inexistente', 'acao_acao_apagar', 'buscar']) await assert.rejects(l.executar(n, {}), /não permitida/, n);
 });
 
-test('nome exposto repetido (leitura acao_x e escrita x) é recusado', async () => {
+test('repeated exposed name (read acao_x and write x) refused', async () => {
   const tools = [{ name: 'acao_x', annotations: { readOnlyHint: true } }, { name: 'x', annotations: { readOnlyHint: false } }];
   const rpc = async () => ({ tools });
   const l = criarLeituras({ tools: ['acao_x'], rpc });
   await assert.rejects(l.listar());
 });
 
-test('app que redireciona para dentro da rede não é seguido, nem com o token', async () => {
+test('app redirecting into network not followed, not with token either', async () => {
   const raiz = mkdtempSync(join(tmpdir(), 'adapt-')), pedidos = [];
   gravarConexao(raiz, 'app', { url: 'https://mcp.test/mcp', bearer: 'COLADO' });
   const buscar = async (url, o) => {

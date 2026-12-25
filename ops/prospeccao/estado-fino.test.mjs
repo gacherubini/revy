@@ -6,7 +6,7 @@ const agora = new Date("2026-12-16T15:00:00Z");
 const lead = (mais = {}) => ({ canal: "whatsapp", etapa: "abordada", assumida: false, aguardandoDono: false, motivoPerda: null, abordadaEm: null, lembreteEm: null, followUpEm: null, exemploEm: null, ultimaDelaEm: null, ...mais });
 const dela = [{ deMim: false }];
 
-test("estadoFino: cada estado com um lead mínimo", () => {
+test("estadoFino: each state with minimal lead", () => {
   assert.equal(estadoFino(lead({ etapa: "perdido", motivoPerda: "pediu para parar" }), { agora }), "Pediu para parar");
   assert.equal(estadoFino(lead({ etapa: "perdido", motivoPerda: "sem interesse" }), { agora }), "Perdido");
   assert.equal(estadoFino(lead({ assumida: true }), { agora }), "Você assumiu");
@@ -22,7 +22,7 @@ test("estadoFino: cada estado com um lead mínimo", () => {
   assert.equal(estadoFino(lead({ etapa: "fila" }), { agora }), "na fila");
 });
 
-test("estadoFino: a ordem decide quando dois valem", () => {
+test("estadoFino: order decides when two apply", () => {
   const todos = { envios: [{ tipo: "abertura", estado: "ensaio" }], pendencias: [{ tipo: "call" }], mensagens: dela, agora };
   assert.equal(estadoFino(lead({ assumida: true, aguardandoDono: true }), todos), "Você assumiu");
   assert.equal(estadoFino(lead({ aguardandoDono: true }), todos), "Esperando você");

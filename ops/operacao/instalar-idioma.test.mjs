@@ -15,13 +15,13 @@ const PT = /[ãõçáéíóúâêô]|\b(não|você|rode|pasta|serviços?|senha d
 const frases = ARQUIVOS.flatMap((f) => [...readFileSync(join(aqui, f), "utf8").matchAll(/(?:new Error|log|erro|fiz|falhar|perguntar|ler)\((?:`((?:[^`$]|\$\{[^`{}]*\})*)`|"([^"]*)")\)/g)]
   .map((m) => ({ f, frase: (m[1] ?? m[2]).replace(/\$\{[^}]*\?[^}]*\}/g, "").replace(/\$\{[^}]*\}/g, "X1") })));
 
-test("toda frase do instalador tem inglês", () => {
+test("every installer sentence has English", () => {
   assert.ok(frases.length > 60, String(frases.length));
   const faltam = frases.filter(({ frase }) => !/^X1[:.]|X1\.?X1|brainX1$|se for, X1$/.test(frase) && PT.test(frase) && en(frase) === frase);
   assert.deepEqual(faltam, []);
 });
 
-test("frases montadas em pedaços saem inteiras em inglês, com os valores no lugar", () => {
+test("sentences built in pieces come whole in English, with values in place", () => {
   for (const [pt, esperado] of [
     ["falta docker: Docker rodando: Docker Desktop no Windows e no macOS, Docker Engine no Linux", "missing docker: Docker running: Docker Desktop on Windows and macOS, Docker Engine on Linux"],
     ["o banco brain_ana é de outra instalação deste computador (workspace C:/b, motor C:/m). Não mexi em nada. Desinstale por lá", "the database brain_ana belongs to another installation on this computer (workspace C:/b, motor C:/m). Nothing was changed. Uninstall it from there"],
@@ -37,7 +37,7 @@ test("frases montadas em pedaços saem inteiras em inglês, com os valores no lu
   assert.equal(noIdioma("pt", "requisitos: ok"), "requisitos: ok");
 });
 
-test("o idioma: o do workspace que existe; na primeira vez REVY_IDIOMA, senão inglês", (t) => {
+test("language: existing workspace's; first time REVY_IDIOMA, else English", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "inst-idioma-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(idiomaDoInstalador(raiz, {}), "en");
   assert.equal(idiomaDoInstalador(raiz, { REVY_IDIOMA: "pt" }), "pt");
@@ -45,7 +45,7 @@ test("o idioma: o do workspace que existe; na primeira vez REVY_IDIOMA, senão i
   assert.equal(idiomaDoInstalador(raiz, { REVY_IDIOMA: "en" }), "pt");
 });
 
-test("a chave do modelo pelo terminal: pedida e confirmada em inglês", () => {
+test("model key by terminal: asked and confirmed in English", () => {
   const en = (t) => noIdioma("en", t);
   assert.equal(en("Chave de DeepSeek (direto) (não aparece na tela): "), "DeepSeek (direct) key (it won't show on the screen): ");
   assert.equal(en("chave gravada no .env (OPENCODE_API_KEY); modelo padrão: x/y; gateway e painel reiniciados"), "key saved in .env (OPENCODE_API_KEY); default model: x/y; gateway and dashboard restarted");

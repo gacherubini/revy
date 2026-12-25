@@ -61,14 +61,14 @@ function rodarGateway(t, { cliente, modelo, env, pessoas, ambienteExtra = {}, ar
   return { ...r, casa, ws };
 }
 
-test("local sem perfil: recusa e não cria ~/.openclaw", { skip: PULAR }, (t) => {
+test("local without profile: refuses and does not create ~/.openclaw", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { local: true }, args: ["config", "validate"] });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /recuso o perfil padrão/);
   assert.equal(existsSync(join(r.casa, ".openclaw")), false);
 });
 
-test("motor com instalacao.json, sem variável nenhuma: recusa e não cria ~/.openclaw (R1)", { skip: PULAR }, (t) => {
+test("engine with instalacao.json, no variable at all: refuses and does not create ~/.openclaw (R1)", { skip: PULAR }, (t) => {
   // Disposable engine copy (only ops/): instalacao.json in the real engine would change its workspace.
   const motor = pastaTemp(t, "motor-");
   cpSync(join(raizDoMotor(), "ops"), join(motor, "ops"), { recursive: true });
@@ -83,14 +83,14 @@ test("motor com instalacao.json, sem variável nenhuma: recusa e não cria ~/.op
   assert.equal(existsSync(join(r.casa, ".openclaw")), false);
 });
 
-test("local com perfil e sem runtime no motor: para, sem cair no openclaw do PATH e sem criar o estado", { skip: PULAR || (existsSync(join(raizDoMotor(), "runtime", "node_modules", ".bin", "openclaw")) && "este motor tem runtime") }, (t) => {
+test("local with profile and no runtime in engine: stops, without falling to PATH openclaw and without creating state", { skip: PULAR || (existsSync(join(raizDoMotor(), "runtime", "node_modules", ".bin", "openclaw")) && "este motor tem runtime") }, (t) => {
   const r = rodarGateway(t, { cliente: { local: true, perfil: "teste-x" }, args: ["config", "validate"], openclawFalso: true });
   assert.match(r.stderr, /falta o OpenClaw da instalação/);
   assert.equal(r.stdout.includes("OPENCLAW-FALSO"), false);
   for (const d of [".openclaw", ".openclaw-teste-x"]) assert.equal(existsSync(join(r.casa, d)), false);
 });
 
-test("perfil do cliente.json chega ao openclaw; sem modelo conectado, avisa e segue", { skip: PULAR }, (t) => {
+test("cliente.json profile reaches openclaw; without connected model, warns and goes on", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, args: ["config", "validate"], openclawFalso: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /OPENCLAW-FALSO --profile teste-x config validate/);
@@ -99,20 +99,20 @@ test("perfil do cliente.json chega ao openclaw; sem modelo conectado, avisa e se
   assert.equal(existsSync(join(r.casa, ".openclaw-teste-x", "openclaw.json")), true);
 });
 
-test("--so-config: gera a config do perfil e sai sem chamar o openclaw (o turno do chat do painel vai pelo WebSocket)", { skip: PULAR }, (t) => {
+test("--so-config: generates profile config and exits without calling openclaw (dashboard chat turn goes over WebSocket)", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, args: ["--so-config"], openclawFalso: true });
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /OPENCLAW-FALSO/);
   assert.equal(existsSync(join(r.casa, ".openclaw-teste-x", "openclaw.json")), true);
 });
 
-test("--so-config sem a chave do modelo escolhido: para com a variável que falta, como o turno pelo CLI", { skip: PULAR }, (t) => {
+test("--so-config without chosen model key: stops with missing variable, as CLI turn", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, modelo: { primary: "anthropic/claude-sonnet-5-5", fallbacks: [] }, env: "OPENCODE_API_KEY=x", args: ["--so-config"], openclawFalso: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /falta ANTHROPIC_API_KEY para o modelo escolhido/);
 });
 
-test("modelo escolhido sem a chave dele: para com a variável que falta", { skip: PULAR }, (t) => {
+test("chosen model without its key: stops with missing variable", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, modelo: { primary: "anthropic/claude-sonnet-5-5", fallbacks: [] }, env: "OPENCODE_API_KEY=x", args: ["config", "validate"], openclawFalso: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /falta ANTHROPIC_API_KEY para o modelo escolhido/);
@@ -133,7 +133,7 @@ function motorComRuntimeFalso(t) {
   return motor;
 }
 
-test("portão de skills numa instalação local: o perfil descartável recebe a config, e o ~/.openclaw-<perfil> do brain fica como estava", { skip: PULAR }, (t) => {
+test("skills gate on local install: disposable profile gets config, and brain ~/.openclaw-<profile> stays as was", { skip: PULAR }, (t) => {
   const motor = motorComRuntimeFalso(t);
   const casa = pastaTemp(t, "casa-");
   const ws = montarWorkspace(t, { cliente: { local: true, perfil: "revy" } });
@@ -165,7 +165,7 @@ test("portão de skills numa instalação local: o perfil descartável recebe a 
 
 // The dashboard keeps the launch environment and children inherit it: the Telegram token it had cannot beat .env,
 // else swapping or removing the bot from the screen does not count until restarting the dashboard.
-test("token do Telegram velho no ambiente não vence o .env: sem a linha, a config sai sem o canal e sem a referência", { skip: PULAR }, (t) => {
+test("old Telegram token in environment does not beat .env: without line, config comes out without channel and reference", { skip: PULAR }, (t) => {
   const pessoas = { ana: { dono: true, telegram: { id: 1000000001 } } };
   const velho = "111111111:VELHOVELHOVELHOVELHOVELHOVELHOVELHO";
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, pessoas, ambienteExtra: { TELEGRAM_BOT_TOKEN: velho, TELEGRAM_BOT_TOKEN_FINANCAS: velho }, args: ["config", "validate"], openclawFalso: true });
@@ -180,7 +180,7 @@ test("token do Telegram velho no ambiente não vence o .env: sem a linha, a conf
 });
 
 // The desktop app (mode B) keeps OpenClaw in its data folder and passes the Windows path (C:/...) in BRAIN_RUNTIME.
-test("local com BRAIN_RUNTIME: usa o OpenClaw dessa pasta, mesmo com o motor sem runtime/", { skip: PULAR }, (t) => {
+test("local with BRAIN_RUNTIME: uses that folder OpenClaw, even with engine without runtime/", { skip: PULAR }, (t) => {
   const motor = motorComRuntimeFalso(t);
   const fora = join(pastaTemp(t, "dados-app-"), "openclaw");
   cpSync(join(motor, "runtime"), fora, { recursive: true });
@@ -214,7 +214,7 @@ export async function readConfigFileSnapshotWithPluginMetadata() {
   return runtime;
 }
 
-test("--validador: valida a config que o --so-config escreveu no perfil, pelo OpenClaw do runtime, sem gerar de novo", { skip: PULAR }, (t) => {
+test("--validador: validates config --so-config wrote in profile, by runtime OpenClaw, without regenerating", { skip: PULAR }, (t) => {
   const runtime = runtimeComOpenclawFalso(t), motor = raizDoMotor();
   const casa = pastaTemp(t, "casa-");
   const ws = montarWorkspace(t, { cliente: { local: true, perfil: "teste-x" } });

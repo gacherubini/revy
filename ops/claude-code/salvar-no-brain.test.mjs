@@ -60,7 +60,7 @@ const ler = (raiz, rel) => readFileSync(join(raiz, rel), "utf8").replaceAll("\r\
 const naMain = (raiz) => git(raiz, "ls-tree", "-r", "--name-only", "main").split("\n");
 const entendida = (frase) => { assert.doesNotMatch(frase, JARGAO); const en = traduzirMotivo("en", frase); assert.match(en, /^What I wrote is kept, but it isn't in your files yet/); assert.doesNotMatch(en, JARGAO); assert.doesNotMatch(en, /[ãçéáõ]|arquivo|pasta|conversa/i); return en; };
 
-for (const restrito of [true, false]) test(`o caso de 23 dez, agente ${restrito ? "de um projeto só" : "que vê tudo"}: erro antigo na main não barra, e a linha que falta no índice o servidor escreve`, async (t) => {
+for (const restrito of [true, false]) test(`the 23 Dec case, agent${restrito ? "de um projeto só" : "que vê tudo"}: old error on main does not bar, and server writes missing index line`, async (t) => {
   const { raiz, preparar, fechar, lints, etapas, logado } = brain(t, { restrito }), p = await preparar();
   const antes = ler(raiz, "Projects/obra/_indice.md"), velhos = lint(raiz).contagem.erros;
   assert.ok(velhos >= 2, "a main já tem erro");
@@ -78,14 +78,14 @@ for (const restrito of [true, false]) test(`o caso de 23 dez, agente ${restrito 
   assert.deepEqual(readdirSync(join(raiz, ".claude/worktrees")), ["7d4c1f0e"], "as cópias do servidor saem");
 });
 
-test("sem erro nenhum o lint roda uma vez, sem olhar a main", async (t) => {
+test("without any error lint runs once, without looking at main", async (t) => {
   const { raiz, preparar, fechar, lints } = brain(t, { velho: false }), p = await preparar();
   grava(p.cwd, "Projects/obra/MEMORY.md", "# Obra\n- telhado\n");
   assert.equal((await fechar()).juntou, true); assert.deepEqual(lints, ["portao"]);
   assert.match(ler(raiz, "Projects/obra/MEMORY.md"), /telhado/);
 });
 
-test("pasta nova dentro de pasta nova: cada uma ganha o índice com o que tem, e a de cima ganha a linha", async (t) => {
+test("new folder inside new folder: each gets index with what it has, and upper gets line", async (t) => {
   const { raiz, preparar, fechar } = brain(t), p = await preparar();
   grava(p.cwd, "Projects/obra/fotos/quarto/lista.md", "1\n"); grava(p.cwd, "Projects/obra/fotos/2026-12-24-nota.md", "nota\n"); grava(p.cwd, "Resources/guia.md", "g\n");
   assert.equal((await fechar()).juntou, true);
@@ -93,14 +93,14 @@ test("pasta nova dentro de pasta nova: cada uma ganha o índice com o que tem, e
   assert.match(ler(raiz, "Projects/obra/_indice.md"), /\n- `fotos\/`\n$/); assert.equal(ler(raiz, "Resources/_indice.md"), "# Resources\n- `guia.md`\n");
 });
 
-test("projeto novo feito à mão por quem vê tudo entra em Ativos com link, que é por onde o índice esconde o projeto de quem não o vê", async (t) => {
+test("new hand-made project by who sees all enters Ativos with link, which is how index hides project from who does not see", async (t) => {
   const { raiz, preparar, fechar } = brain(t, { restrito: false }), p = await preparar();
   grava(p.cwd, "Projects/horta/INSTRUCOES.md", "# Horta\n");
   assert.equal((await fechar()).juntou, true);
   assert.match(ler(raiz, "Projects/_indice.md"), /- \[Loja\]\(loja\/INSTRUCOES\.md\):\n- \[horta\]\(horta\/INSTRUCOES\.md\)\n\n## Encerrados/);
 });
 
-test("erro que a conversa trouxe barra: a frase é de gente, sai uma vez, e o agente recebe o que consertar", async (t) => {
+test("error conversation brought bars: sentence is human, shows once, and agent gets what to fix", async (t) => {
   const { raiz, preparar, fechar, logado } = brain(t); let p = await preparar();
   grava(p.cwd, "Projects/obra/plano.md", "Ver `Projects/obra/nao-ha.md`.\n");
   const f = await fechar();
@@ -124,7 +124,7 @@ test("erro que a conversa trouxe barra: a frase é de gente, sai uma vez, e o ag
   assert.equal(logado().includes("nao-ha.md"), false, "o log do que não entrou é de quem chama");
 });
 
-test("parado por outra causa: quando ela some, a mensagem seguinte leva tudo, mesmo sem mudar nada", async (t) => {
+test("stopped by another cause: when it vanishes, next message takes all, even without changing anything", async (t) => {
   const { raiz, preparar, fechar, falharCom } = brain(t), p = await preparar();
   grava(p.cwd, "Projects/obra/posts.md", "# Posts\n");
   falharCom((args) => (/lint\.mjs$/.test(args[0] ?? "") ? { status: null, stdout: "", stderr: "", timeout: true } : null));
@@ -139,21 +139,21 @@ test("parado por outra causa: quando ela some, a mensagem seguinte leva tudo, me
   assert.equal(g.juntou, true, JSON.stringify(g)); assert.ok(naMain(raiz).includes("Projects/obra/posts.md")); assert.equal(lint(raiz).contagem.erros, 0);
 });
 
-test("lint que quebra igual na main não prende ninguém", async (t) => {
+test("lint broken same on main holds nobody", async (t) => {
   const { raiz, preparar, fechar, falharCom } = brain(t), p = await preparar();
   falharCom((args) => (/lint\.mjs$/.test(args[0] ?? "") ? { status: 1, stdout: "", stderr: "TypeError: x" } : null));
   grava(p.cwd, "Projects/obra/MEMORY.md", "# Obra\n- telhado\n");
   assert.equal((await fechar()).juntou, true); assert.match(ler(raiz, "Projects/obra/MEMORY.md"), /telhado/);
 });
 
-test("índice que as pessoas escreveram não se perde: apagado pela conversa, ele não renasce sem as linhas", async (t) => {
+test("index people wrote is not lost: deleted by conversation, it does not reappear without lines", async (t) => {
   const { raiz, preparar, fechar } = brain(t), p = await preparar(), antes = ler(raiz, "Projects/obra/_indice.md");
   rmSync(join(p.cwd, "Projects/obra/_indice.md")); grava(p.cwd, "Projects/obra/novo.md", "x\n");
   const f = await fechar();
   assert.equal(f.juntou, false); entendida(f.erro); assert.equal(ler(raiz, "Projects/obra/_indice.md"), antes);
 });
 
-test("agente de um projeto só apaga um arquivo que o projeto dos outros cita: barra, e o nome do outro não chega a ele", async (t) => {
+test("single-project agent deletes file another's project cites: bars, and other name does not reach it", async (t) => {
   const { raiz, preparar, fechar } = brain(t);
   grava(raiz, "Projects/obra/medidas.md", "m\n"); writeFileSync(join(raiz, "Projects/obra/_indice.md"), `${ler(raiz, "Projects/obra/_indice.md")}- \`medidas.md\`\n`);
   grava(raiz, "Projects/loja/MEMORY.md", "# Loja\nVer `Projects/obra/medidas.md`.\n"); commita(raiz);
@@ -164,7 +164,7 @@ test("agente de um projeto só apaga um arquivo que o projeto dos outros cita: b
   const q = await preparar(); assert.doesNotMatch(q.aviso, /loja/i); assert.match(q.aviso, /fora do seu alcance/);
 });
 
-test("o conserto do servidor não segue link que o agente deixou no lugar do índice", async (t) => {
+test("server fix does not follow link agent left in place of index", async (t) => {
   const { tmp, raiz, preparar, fechar } = brain(t), p = await preparar(), fora = grava(tmp, "fora.md", "de fora\n");
   rmSync(join(p.cwd, "Projects/obra/_indice.md"));
   try { symlinkSync(fora, join(p.cwd, "Projects/obra/_indice.md"), "file"); } catch { return t.skip("sem permissão para criar link"); }
@@ -173,7 +173,7 @@ test("o conserto do servidor não segue link que o agente deixou no lugar do ín
   assert.equal(readFileSync(fora, "utf8"), "de fora\n"); assert.match(ler(raiz, "Projects/obra/_indice.md"), /# Obra/);
 });
 
-test("conflito, git ocupado e checkout sem branch: a frase não tem termo técnico", async (t) => {
+test("conflict, busy git and branchless checkout: sentence has no technical term", async (t) => {
   const { raiz, preparar, fechar } = brain(t); await preparar(); const p = await preparar();
   const trava = grava(raiz, ".git/brain-sync.lock", "1");
   grava(p.cwd, "Projects/obra/MEMORY.md", "# da conversa\n");

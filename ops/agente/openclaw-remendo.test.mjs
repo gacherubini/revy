@@ -57,7 +57,7 @@ function instalacao({ ai = "dentro" } = {}) {
   return { bin, dist, distAi };
 }
 
-test("remendo: aplica todos uma vez e não repete", () => {
+test("patch: applies all once and does not repeat", () => {
   const { bin, dist, distAi } = instalacao();
   assert.equal(pastaDist(bin), dist);
   const um = { aplicado: 1, jaEstava: 0 }, feito = { aplicado: 0, jaEstava: 1 };
@@ -70,7 +70,7 @@ test("remendo: aplica todos uma vez e não repete", () => {
   assert.equal(readFileSync(join(dist, "stream-abc.mjs"), "utf8"), texto);
 });
 
-test("remendo: acha o @openclaw/ai dentro do openclaw (npm -g) e ao lado dele (runtime do perfil)", () => {
+test("patch: finds @openclaw/ai inside openclaw (npm -g) and beside it (profile runtime)", () => {
   for (const ai of ["dentro", "ao lado"]) {
     const { dist, distAi } = instalacao({ ai });
     assert.deepEqual(pastasDosPacotes(dist), { openclaw: dist, "@openclaw/ai": distAi }, ai);
@@ -80,7 +80,7 @@ test("remendo: acha o @openclaw/ai dentro do openclaw (npm -g) e ao lado dele (r
   assert.deepEqual(pastasDosPacotes(join(raiz, "openclaw/dist")), { openclaw: join(raiz, "openclaw/dist"), "@openclaw/ai": null }, "sem o pacote: os remendos dele ficam de fora");
 });
 
-test("remendo: o stream remendado entrega cada pedaço cru com o runId e segue igual; sem runId ou sem ouvinte não muda nada", () => {
+test("patch: patched stream delivers each raw piece with runId and goes on equal; without runId or listener changes nothing", () => {
   const { dist, distAi } = instalacao();
   remendar(dist);
   const codigo = readFileSync(join(distAi, "completions-y.mjs"), "utf8");
@@ -100,7 +100,7 @@ test("remendo: o stream remendado entrega cada pedaço cru com o runId e segue i
   } finally { if (antes) globalThis[chave] = antes; else delete globalThis[chave]; }
 });
 
-test("remendo: versão sem os trechos não muda nada", () => {
+test("patch: version without the snippets changes nothing", () => {
   const { dist, distAi } = instalacao();
   writeFileSync(join(dist, "stream-abc.mjs"), "mudou tudo\n");
   writeFileSync(join(dist, "builtin-openclaw-x.mjs"), "mudou\n");
@@ -111,7 +111,7 @@ test("remendo: versão sem os trechos não muda nada", () => {
   assert.deepEqual(remendar(dist), zerado());
 });
 
-test("remendo: acha o dist pelo runtime do perfil", () => {
+test("patch: finds dist by profile runtime", () => {
   const raiz = mkdtempSync(join(tmpdir(), "remendo-"));
   mkdirSync(join(raiz, "node_modules/openclaw/dist"), { recursive: true });
   mkdirSync(join(raiz, "node_modules/.bin"), { recursive: true });
@@ -119,7 +119,7 @@ test("remendo: acha o dist pelo runtime do perfil", () => {
   assert.equal(pastaDist(join(raiz, "vazio")), null);
 });
 
-test("remendo: o 410 do provedor vira modelo fora do ar (não repete), uma vez só, e o 408 segue como estava", () => {
+test("patch: provider 410 becomes model offline (no retry), once only, and 408 goes on as was", () => {
   const { dist } = instalacao();
   writeFileSync(join(dist, "classify-core-abc.mjs"), `${trecho410}\n`);
   assert.deepEqual(remendar(dist)["410 definitivo"], { aplicado: 1, jaEstava: 0 });
@@ -130,7 +130,7 @@ test("remendo: o 410 do provedor vira modelo fora do ar (não repete), uma vez s
   assert.equal(readFileSync(join(dist, "classify-core-abc.mjs"), "utf8"), texto);
 });
 
-test("remendo: o tool_search aceita o limit do lote e divide a soma acima de 50; o que já passava segue igual", () => {
+test("patch: tool_search accepts batch limit and divides sum above 50; what already passed goes on equal", () => {
   const { dist } = instalacao();
   const original = readFileSync(join(dist, "local-model-lean-abc.mjs"), "utf8");
   const q = (query, limit) => (limit === undefined ? { query } : { query, limit });
@@ -154,7 +154,7 @@ test("remendo: o tool_search aceita o limit do lote e divide a soma acima de 50;
   assert.equal(readFileSync(join(dist, "local-model-lean-abc.mjs"), "utf8"), codigo);
 });
 
-test("remendo: acha o dist do npm global (nvm), pelo alvo do link do binário", (t) => {
+test("patch: finds npm global dist (nvm), by binary link target", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "remendo-"));
   const pacote = join(raiz, "lib/node_modules/openclaw");
   mkdirSync(join(pacote, "dist"), { recursive: true });

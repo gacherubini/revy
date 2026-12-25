@@ -22,7 +22,7 @@ function moldeEm(raiz, nome, html = HERO) {
   return pasta;
 }
 
-test("troca nome e foto; a nota fica na vitrine, não no site", () => {
+test("swaps name and photo; rating stays on vitrine, not site", () => {
   const out = montarHtmlSite(HERO, { nome: "Pedra & Cia", nota: 4.8, avaliacoes: 47, foto: "https://x/f.jpg" }, MOLDE);
   assert.ok(!out.includes("Frontão"));
   assert.ok(out.includes("Pedra &amp; Cia"));
@@ -31,23 +31,23 @@ test("troca nome e foto; a nota fica na vitrine, não no site", () => {
   assert.ok(!out.includes("print-nota"));
 });
 
-test("nome com tag e aspas não injeta HTML", () => {
+test("name with tag and quotes injects no HTML", () => {
   const out = montarHtmlSite(HERO, { nome: '<b>"A"</b>', nota: 4.1, avaliacoes: 9, foto: null }, MOLDE);
   assert.ok(!out.includes('<b>"A"</b>'));
   assert.ok(out.includes("&lt;b&gt;&quot;A&quot;&lt;/b&gt;"));
 });
 
-test("foto com aspas não escapa do atributo", () => {
+test("photo with quotes does not escape attribute", () => {
   const out = montarHtmlSite(HERO, { nome: "X", nota: 4.6, avaliacoes: 20, foto: 'https://x/"onerror="y' }, MOLDE);
   assert.ok(!out.includes('onerror="y'));
 });
 
-test("sem foto, a hero do molde fica", () => {
+test("without photo, mold hero stays", () => {
   const out = montarHtmlSite(HERO, { nome: "X", nota: 4.6, avaliacoes: 20, foto: null }, MOLDE);
   assert.match(out, /data-hero-media[\s\S]*?<img src="a\.webp"/);
 });
 
-test("nome longo deixa o nome da marca menor no site", () => {
+test("long name makes brand name smaller on site", () => {
   const html = "<html><head></head><body><div class=\"hero__actions\"></div></body></html>";
   const molde = { nomes: [], cidadeMolde: "Porto Alegre" };
   const longo = montarHtmlSite(html, { nome: "Marmoraria Com Nome Bem Comprido", nota: 4.8, avaliacoes: 9 }, molde);
@@ -55,7 +55,7 @@ test("nome longo deixa o nome da marca menor no site", () => {
   assert.doesNotMatch(montarHtmlSite(html, { nome: "Pedra Nobre", nota: 4.8, avaliacoes: 9 }, molde), /brand__name/);
 });
 
-test("a cidade da loja troca a cidade do molde só no lead da hero", () => {
+test("store city swaps mold city only in hero lead", () => {
   const html = '<html><head></head><body><p class="hero__lead">Pedra em <span data-slot="cidade">Porto Alegre</span>. Foto.</p><p>Porto Alegre</p><div class="hero__actions"></div></body></html>';
   const molde = { nomes: [], cidadeMolde: "Porto Alegre" };
   const out = montarHtmlSite(html, { nome: "X", nota: 4.8, avaliacoes: 9, cidade: "Canoas" }, molde);
@@ -64,7 +64,7 @@ test("a cidade da loja troca a cidade do molde só no lead da hero", () => {
   assert.match(montarHtmlSite(html, { nome: "X", nota: 4.8, avaliacoes: 9, cidade: "" }, molde), /Porto Alegre<\/span>\. Foto/);
 });
 
-test("a cidade do molde vem do molde.json, não de um texto fixo", () => {
+test("mold city comes from molde.json, not fixed text", () => {
   const html = '<p class="hero__lead">em Caxias do Sul. Uma</p><div class="hero__actions"></div>';
   const out = montarHtmlSite(html, { nome: "X", nota: 4.8, avaliacoes: 9, cidade: "Gravataí" }, { nomes: [], cidadeMolde: "Caxias do Sul" });
   assert.match(out, /em Gravataí\. Uma/);
@@ -72,7 +72,7 @@ test("a cidade do molde vem do molde.json, não de um texto fixo", () => {
   assert.match(semTroca, /Caxias do Sul/);
 });
 
-test("moldeDe devolve a pasta e recusa nome fora do padrão, .. e symlink", (t) => {
+test("moldeDe returns folder and refuses out-of-pattern name, .. and symlink", (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "moveis");
   assert.equal(moldeDe(raiz, "moveis"), realpathSync(pasta));
@@ -89,7 +89,7 @@ test("moldeDe devolve a pasta e recusa nome fora do padrão, .. e symlink", (t) 
   assert.throws(() => moldeDe(raiz, "ligado"), /molde/i);
 });
 
-test("validarMolde confere o contrato e avisa de referência externa", (t) => {
+test("validarMolde checks contract and warns of external reference", (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "moveis");
   assert.deepEqual(validarMolde(pasta, MOLDE), { ok: true, avisos: [] });
@@ -112,7 +112,7 @@ test("validarMolde confere o contrato e avisa de referência externa", (t) => {
   assert.equal(validarMolde(vazia, MOLDE).ok, false);
 });
 
-test("lerMolde traz os tokens da vitrine, com os padrões sem o bloco, e recusa token fora do formato", (t) => {
+test("lerMolde brings vitrine tokens, with defaults without block, and refuses bad-format token", (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "moveis");
   assert.deepEqual(lerMolde(pasta).vitrine, { ...TOKENS_PADRAO });
@@ -125,7 +125,7 @@ test("lerMolde traz os tokens da vitrine, com os padrões sem o bloco, e recusa 
   assert.throws(() => lerMolde(pasta), /vitrine\.dark/);
 });
 
-test("gerarPrint recusa molde com token da vitrine fora do formato sem chamar o filho", async (t) => {
+test("gerarPrint refuses mold with bad-format vitrine token without calling child", async (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "moveis");
   writeFileSync(join(pasta, "molde.json"), JSON.stringify({ ...MOLDE, vitrine: { fontes: "https://evil.example/x" } }));
@@ -135,7 +135,7 @@ test("gerarPrint recusa molde com token da vitrine fora do formato sem chamar o 
   assert.equal(chamou, false);
 });
 
-test("validarMolde recusa symlink dentro, passar de 200 arquivos e de 3 MB", (t) => {
+test("validarMolde refuses inner symlink, over 200 files and 3 MB", (t) => {
   const raiz = raizTemporaria(t);
   const muitos = moldeEm(raiz, "muitos");
   for (let i = 0; i < 200; i++) writeFileSync(join(muitos, `f${i}.txt`), "x");
@@ -152,7 +152,7 @@ test("validarMolde recusa symlink dentro, passar de 200 arquivos e de 3 MB", (t)
   assert.equal(validarMolde(ligado, MOLDE).ok, false);
 });
 
-test("gerarPrint monta o comando do filho sem texto de lead na linha de comando e devolve o motivo", async (t) => {
+test("gerarPrint builds child command without lead text on command line and returns reason", async (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "moveis");
   const chamadas = [];
@@ -180,7 +180,7 @@ test("gerarPrint monta o comando do filho sem texto de lead na linha de comando 
   assert.equal(chamadas.length, 1);
 });
 
-test("conteudo no molde.json: lerMolde valida, montarHtmlSite aplica antes do nome do lead e validarMolde recusa o que não casa com o HTML", (t) => {
+test("conteudo in molde.json: lerMolde validates, montarHtmlSite applies before lead name and validarMolde refuses HTML mismatch", (t) => {
   const raiz = raizTemporaria(t);
   const pasta = moldeEm(raiz, "com-conteudo");
   const conteudo = { textos: [{ de: "Frontão Mármores e Granitos", para: "Frontão Mármores e Granitos, estética" }] };
@@ -198,7 +198,7 @@ test("conteudo no molde.json: lerMolde valida, montarHtmlSite aplica antes do no
   assert.throws(() => lerMolde(pasta), /molde: conteúdo: campo html desconhecido/);
 });
 
-test("validarMolde aceita a foto do Unsplash por endereço (sem arquivo) na hero; montarHtmlSite põe o hotlink e o crédito", (t) => {
+test("validarMolde accepts Unsplash photo by address (no file) in hero; montarHtmlSite puts hotlink and credit", (t) => {
   const raiz = raizTemporaria(t);
   const html = HERO.replace('src="a.webp"', 'src="assets/hero.webp"');
   const pasta = moldeEm(raiz, "remota", html);

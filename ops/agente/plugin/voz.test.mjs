@@ -48,7 +48,7 @@ function rodar(t, contextos) {
   return JSON.parse(r.stdout.trim().split("\n").pop());
 }
 
-test("um sim na consulta de voz não chega ao ramo de aprovação; o mesmo sim no Telegram chega", (t) => {
+test("a yes in voice query does not reach approval branch; same yes on Telegram does", (t) => {
   const chave = `agent:ana:explicit:${CONVERSA}`;
   const [a, b, c, d, controle] = rodar(t, [
     { agentId: "ana", sessionKey: chave },

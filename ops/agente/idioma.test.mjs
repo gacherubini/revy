@@ -17,22 +17,22 @@ function raizCom(t, { instalacao, perfil } = {}) {
   return raiz;
 }
 
-test("sem escolha, em português e sem regra nova no prompt", (t) => {
+test("without choice, in Portuguese and no new rule in prompt", (t) => {
   assert.equal(regraDeIdioma(raizCom(t), "ana"), "");
 });
 
-test("o idioma da instalação vale para quem não escolheu, e a escolha da pessoa vence", (t) => {
+test("install language counts for who did not choose, and person choice wins", (t) => {
   assert.match(regraDeIdioma(raizCom(t, { instalacao: "en" }), "ana"), /I use English/);
   assert.equal(regraDeIdioma(raizCom(t, { instalacao: "en", perfil: "pt" }), "ana"), "");
   assert.equal(idiomaDaPessoa(raizCom(t, { perfil: "en" }), "ana"), "en");
 });
 
-test("perfil com idioma desconhecido ou nome que foge da pasta: vale o da instalação", (t) => {
+test("profile with unknown language or name escaping folder: install one counts", (t) => {
   assert.equal(idiomaDaPessoa(raizCom(t, { instalacao: "en", perfil: "xx" }), "ana"), "en");
   assert.equal(idiomaDaPessoa(raizCom(t, { perfil: "en" }), "../perfis/ana"), "pt");
 });
 
-test("a voz troca só o idioma da fala; as regras de segurança ficam", () => {
+test("voice swaps only speech language; safety rules stay", () => {
   assert.equal(instrucoesDaVoz("pt"), INSTRUCOES_VOZ);
   const en = instrucoesDaVoz("en");
   assert.match(en, /Speak English/);

@@ -7,7 +7,7 @@ const AUDIO = Buffer.alloc(2048, 7);
 const groq = (corpo, ok = true) => async () => ({ ok, json: async () => corpo });
 const recusa = (status) => (e) => e.status === status && !/chave-secreta|segredo-do-groq/.test(e.message);
 
-test("manda ao Groq com o modelo e o idioma do gateway, a chave do ambiente e a extensão do formato", async () => {
+test("sends to Groq with gateway model and language, environment key and format extension", async () => {
   const pedidos = [];
   const buscar = async (url, opcoes) => { pedidos.push({ url, opcoes }); return { ok: true, json: async () => ({ text: "  oi, chego\n às oito " }) }; };
   assert.equal(await transcreverAudio(AUDIO, "audio/ogg; codecs=opus", { ambiente: AMBIENTE, buscar }), "oi, chego às oito");
@@ -25,7 +25,7 @@ test("manda ao Groq com o modelo e o idioma do gateway, a chave do ambiente e a 
   }
 });
 
-test("sem chave ou formato fora da lista: erro claro sem chamar o Groq", async () => {
+test("without key or format outside list: clear error without calling Groq", async () => {
   let chamou = 0;
   const buscar = async () => { chamou++; };
   await assert.rejects(transcreverAudio(AUDIO, "audio/ogg", { ambiente: {}, buscar }), recusa(503));
@@ -35,7 +35,7 @@ test("sem chave ou formato fora da lista: erro claro sem chamar o Groq", async (
   assert.equal(chamou, 0);
 });
 
-test("erro, resposta vazia ou corpo estranho do Groq viram 502 sem repetir o corpo; prazo estourado vira 504", async () => {
+test("Groq error, empty answer or odd body become 502 without repeating body; blown deadline becomes 504", async () => {
   const opcoes = (buscar) => ({ ambiente: AMBIENTE, buscar });
   await assert.rejects(transcreverAudio(AUDIO, "audio/ogg", opcoes(groq({ error: { message: "segredo-do-groq chave-secreta-123" } }, false))), recusa(502));
   await assert.rejects(transcreverAudio(AUDIO, "audio/ogg", opcoes(groq({ text: "" }))), recusa(502));
@@ -45,7 +45,7 @@ test("erro, resposta vazia ou corpo estranho do Groq viram 502 sem repetir o cor
   await assert.rejects(transcreverAudio(AUDIO, "audio/ogg", { ...opcoes(() => new Promise(() => {})), prazoMs: 20 }), recusa(504));
 });
 
-test("comPrazo devolve o resultado, repassa o erro e, no prazo, rejeita com o erro dado e aborta o sinal", async () => {
+test("comPrazo returns result, passes error and, at deadline, rejects with given error and aborts signal", async () => {
   assert.equal(await comPrazo(100, new Error("prazo"), async () => 7), 7);
   const falha = new Error("falha");
   await assert.rejects(comPrazo(100, new Error("prazo"), async () => { throw falha; }), (e) => e === falha);

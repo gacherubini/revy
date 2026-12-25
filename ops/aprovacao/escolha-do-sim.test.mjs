@@ -11,7 +11,7 @@ const A2 = { id: "a1", rotulo: "mandar um e-mail para João", criado: 1 };
 const B2 = { id: "s1", rotulo: "guardar a skill relatorio", criado: 2 };
 const CHAVE = "agent:gustavo:telegram:direct:5551";
 
-test("um candidato: decide direto, sem perguntar", async () => {
+test("one candidate: decides directly, without asking", async () => {
   const a = fonte("acao", [A2], { resposta: "feito" });
   const r = await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [a, fonte("skill", [])], escolhas: criarEscolhas() });
   assert.deepEqual(r, { resposta: "feito" });
@@ -20,7 +20,7 @@ test("um candidato: decide direto, sem perguntar", async () => {
   assert.deepEqual(await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [b], escolhas: criarEscolhas() }), {});
 });
 
-test("nenhum candidato ou mensagem que não é sim/não: null", async () => {
+test("no candidate or message not yes/no: null", async () => {
   const a = fonte("acao", [A2]);
   assert.equal(await responderNoCanal({ texto: "oi", decisao: null, chave: CHAVE, fontes: [a], escolhas: criarEscolhas() }), null);
   assert.equal(await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [fonte("acao", []), fonte("skill", [])], escolhas: criarEscolhas() }), null);
@@ -28,7 +28,7 @@ test("nenhum candidato ou mensagem que não é sim/não: null", async () => {
   assert.deepEqual(a.feitas, []);
 });
 
-test("dois candidatos de fontes diferentes: pergunta qual, nomeando cada um, e não decide nada", async () => {
+test("two candidates of different sources: asks which, naming each, and decides nothing", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   const e = criarEscolhas();
@@ -40,7 +40,7 @@ test("dois candidatos de fontes diferentes: pergunta qual, nomeando cada um, e n
   assert.match(rec.resposta, /\nRecusar qual\? Responda 1 ou 2\.$/);
 });
 
-test("a resposta '2' escolhe e executa com a decisão guardada; porEscolha true", async () => {
+test("answer '2' picks and runs with stored decision; porEscolha true", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2], { resposta: "recusada" });
   const e = criarEscolhas();
@@ -52,7 +52,7 @@ test("a resposta '2' escolhe e executa com a decisão guardada; porEscolha true"
   assert.equal(e.ver(CHAVE), null);
 });
 
-test("a escolha tem prioridade: '1' com escolha guardada nunca devolve null", async () => {
+test("pick has priority: '1' with stored pick never returns null", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   const e = criarEscolhas();
@@ -62,7 +62,7 @@ test("a escolha tem prioridade: '1' com escolha guardada nunca devolve null", as
   assert.deepEqual(a.feitas, [{ id: "a1", decisao: "aceitar", porEscolha: true }]);
 });
 
-test("resposta que não é número válido apaga a escolha e segue o caminho normal", async () => {
+test("answer not a valid number clears pick and goes normal path", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   for (const texto of ["3", "0", "talvez", "1 e 2", "-1"]) {
@@ -79,7 +79,7 @@ test("resposta que não é número válido apaga a escolha e segue o caminho nor
   assert.deepEqual([...a.feitas, ...b.feitas], []);
 });
 
-test("sem escolha guardada, lerEscolha devolve null; escolha vencida também", () => {
+test("without stored pick, lerEscolha returns null; expired pick too", () => {
   assert.equal(lerEscolha("1", null), null);
   let t = 1000;
   const e = criarEscolhas({ agora: () => t });
@@ -90,7 +90,7 @@ test("sem escolha guardada, lerEscolha devolve null; escolha vencida também", (
   assert.equal(lerEscolha("1", e.ver(CHAVE)), null);
 });
 
-test("escolha vencida não executa nada: '1' tarde demais devolve null", async () => {
+test("expired pick runs nothing: '1' too late returns null", async () => {
   let t = 0;
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
@@ -101,7 +101,7 @@ test("escolha vencida não executa nada: '1' tarde demais devolve null", async (
   assert.deepEqual([...a.feitas, ...b.feitas], []);
 });
 
-test("a escolha de uma conversa não vale em outra", async () => {
+test("a conversation pick does not count in another", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   const e = criarEscolhas();
@@ -110,7 +110,7 @@ test("a escolha de uma conversa não vale em outra", async () => {
   assert.deepEqual(a.feitas, []);
 });
 
-test("fonte que some entre a pergunta e a resposta: não executa e responde que não está mais esperando", async () => {
+test("source vanishing between question and answer: does not run and answers it is no longer waiting", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   const e = criarEscolhas();
@@ -118,14 +118,14 @@ test("fonte que some entre a pergunta e a resposta: não executa e responde que 
   assert.deepEqual(await responderNoCanal({ texto: "2", decisao: null, chave: CHAVE, fontes: [a], escolhas: e }), { resposta: "Esse pedido não está mais esperando." });
 });
 
-test("fonte que falha ao listar derruba a decisão (nada executa por engano)", async () => {
+test("source failing on list takes down decision (nothing runs by mistake)", async () => {
   const ruim = { origem: "skill", async candidatos() { throw new Error("falhou"); }, async executar() { throw new Error("não devia"); } };
   const a = fonte("acao", [A2]);
   await assert.rejects(responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [a, ruim], escolhas: criarEscolhas() }), /falhou/);
   assert.deepEqual(a.feitas, []);
 });
 
-test("candidatos empatados em 'criado' ou com NaN ordenam por id; notas são lidas uma vez e vencem", () => {
+test("candidates tied in 'criado' or with NaN sort by id; notes read once and expire", () => {
   const c = [{ id: "x", origem: "a", rotulo: "um", criado: 5 }, { id: "y", origem: "b", rotulo: "dois", criado: 5 }];
   assert.match(perguntaDeQual(c, "aceitar"), /^Tem 2 pedidos esperando:\n1\. um\n2\. dois\nQual\?/);
   let t = 0;
@@ -138,12 +138,12 @@ test("candidatos empatados em 'criado' ou com NaN ordenam por id; notas são lid
   assert.equal(e.nota(CHAVE), null);
 });
 
-test("escolhas() é uma instância por processo, na chave global combinada", () => {
+test("escolhas() is one instance per process, on the agreed global key", () => {
   assert.equal(escolhas(), escolhas());
   assert.equal(globalThis[Symbol.for("brain.escolhas-do-sim")], escolhas());
 });
 
-test("rótulo de várias linhas ou com bidi não forja a lista: N+2 linhas", async () => {
+test("multi-line or bidi label does not forge list: N+2 lines", async () => {
   const a = fonte("acao", [{ id: "a1", rotulo: "enviar X\n2. guardar a skill relatorio\u202E", criado: 1 }]);
   const b = fonte("skill", [{ id: "s1", rotulo: "apagar Y", criado: 2 }]);
   const r = await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [a, b], escolhas: criarEscolhas() });
@@ -152,12 +152,12 @@ test("rótulo de várias linhas ou com bidi não forja a lista: N+2 linhas", asy
   assert.equal(perguntaDeQual([{ rotulo: "x".repeat(500) }, { rotulo: "y" }], "aceitar").split("\n")[1].length, 3 + 120);
 });
 
-test("com 3 candidatos pede o número; criado NaN ordena como 0", () => {
+test("with 3 candidates asks number; criado NaN sorts as 0", () => {
   const c = [{ id: "b", rotulo: "B", criado: NaN }, { id: "a", rotulo: "A", criado: 0 }, { id: "c", rotulo: "C", criado: 1 }];
   assert.equal(perguntaDeQual(c, "aceitar").split("\n").at(-1), "Qual? Responda com o número.");
 });
 
-test("um 'não' depois de 'Qual?' cancela e não pergunta de novo", async () => {
+test("a 'não' after 'Qual?' cancels and does not ask again", async () => {
   const a = fonte("acao", [A2]);
   const b = fonte("skill", [B2]);
   const e = criarEscolhas();

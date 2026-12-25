@@ -20,7 +20,7 @@ function raiz(arquivos = { "MEMORY.md": MEM }) {
   return r;
 }
 
-test("propor em MEMORY.md (empresa, Spaces, Projects) leva (conf. hoje); em outro arquivo não", async () => {
+test("propose in MEMORY.md (company, Spaces, Projects) carries (conf. today); in other file no", async () => {
   const r = raiz({ "MEMORY.md": "# M\n", "Spaces/acme/MEMORY.md": "", "Projects/x/MEMORY.md": "", "Spaces/acme/notas.md": "- nota\n" });
   for (const caminho of ["MEMORY.md", "Spaces/acme/MEMORY.md", "Projects/x/MEMORY.md"]) {
     const p = await propor(r, { pessoa: "ana", caminho, texto: "paga em 15 dias", agora: T0 });
@@ -30,13 +30,13 @@ test("propor em MEMORY.md (empresa, Spaces, Projects) leva (conf. hoje); em outr
   assert.equal(n.linha, "- 2026-10-09: outra nota (via @bia)");
 });
 
-test("fato parecido é achado mesmo com (conf. ...) na linha existente", async () => {
+test("similar fact found even with (conf. ...) on existing line", async () => {
   const r = raiz({ "MEMORY.md": "# M\n\n- 2026-10-01: o escritório fecha às 18h (conf. 2026-10-01)\n" });
   const p = await propor(r, { pessoa: "ana", caminho: "MEMORY.md", texto: "o escritório fecha às 17h", agora: T0 });
   assert.equal(p.existentes.length, 1);
 });
 
-test("proporConfirmacoes abre 'ainda vale?' só para fato vencido e não repete", async () => {
+test("proporConfirmacoes opens 'ainda vale?' only for expired fact and does not repeat", async () => {
   const r = raiz();
   const novas = await proporConfirmacoes(r, { agora: T1, blame: semBlame });
   assert.equal(novas.length, 1);
@@ -46,14 +46,14 @@ test("proporConfirmacoes abre 'ainda vale?' só para fato vencido e não repete"
   assert.match(rascunho(novas[0], r), /ainda vale/);
 });
 
-test("a colheita lista o 'ainda vale?' numerado entre as propostas", async () => {
+test("harvest lists 'ainda vale?' numbered among proposals", async () => {
   const r = raiz();
   await proporConfirmacoes(r, { agora: T1, blame: semBlame });
   const c = await colherTudo(r, { agora: T1, pendentes: () => pendentes(r), lint: () => ({ categorias: [] }) });
   assert.match(formatar(c), /1\. Ainda vale\? \(MEMORY\.md\) 2026-01-01: velho/);
 });
 
-test("aprovar a confirmação renova o (conf. ...) e deixa o resto do arquivo", async () => {
+test("approving confirmation renews (conf. ...) and leaves rest of file", async () => {
   const r = raiz();
   const [c] = await proporConfirmacoes(r, { agora: T1, blame: semBlame });
   const res = await aprovar(r, c.id, { por: "dono", agora: T1 });
@@ -62,7 +62,7 @@ test("aprovar a confirmação renova o (conf. ...) e deixa o resto do arquivo", 
   assert.deepEqual(await proporConfirmacoes(r, { agora: T1, blame: semBlame }), []);
 });
 
-test("aprovar a confirmação de linha que mudou falha e continua pendente", async () => {
+test("approving confirmation of changed line fails and stays pending", async () => {
   const r = raiz();
   const [c] = await proporConfirmacoes(r, { agora: T1, blame: semBlame });
   writeFileSync(join(r, "MEMORY.md"), MEM.replace("velho", "trocado"));
@@ -70,7 +70,7 @@ test("aprovar a confirmação de linha que mudou falha e continua pendente", asy
   assert.equal((await pendentes(r)).length, 1);
 });
 
-test("recusar a confirmação abre proposta de remoção da linha, sem apagar nada", async () => {
+test("refusing confirmation opens line removal proposal, deleting nothing", async () => {
   const r = raiz();
   const [c] = await proporConfirmacoes(r, { agora: T1, blame: semBlame });
   await recusar(r, c.id, { por: "dono", agora: T1 });

@@ -16,7 +16,7 @@ const montar = () => {
   return { raiz, pasta };
 };
 
-test("grava só dentro da pasta do card", () => {
+test("writes only inside card folder", () => {
   const { raiz, pasta } = montar();
   for (const p of ["spec.md", "novo/a/b.md"]) assert.equal(podeGravar(pasta, join(pasta, p)), true, p);
   for (const p of [pasta, join(raiz, "x.md"), join(raiz, "70", "x.md"), `${pasta}/../repo/x.js`, "spec.md", "", null, join(pasta, "skills-do-motor", "x", "SKILL.md"), join(pasta, "SKILLS-DO-MOTOR", "x"),
@@ -25,7 +25,7 @@ test("grava só dentro da pasta do card", () => {
 });
 
 // The Dev request calls what is in anexos/ "Owner attachments": only the engine writes there.
-test("a pasta dos anexos do dono não é da etapa, nem com outro jeito de escrever o nome", () => {
+test("owner attachments folder is not stage's, not even with another way of writing name", () => {
   const { pasta } = montar();
   const negados = ["anexos/x.md", "ANEXOS/x.md", "anexos", "anexo\u017f/x.md", "anexos./x.md", "anexos /x.md", "a/../anexos/x.md"];
   for (const p of negados) assert.equal(podeGravar(pasta, `${pasta}/${p}`), false, `sem a pasta: ${p}`);
@@ -34,14 +34,14 @@ test("a pasta dos anexos do dono não é da etapa, nem com outro jeito de escrev
   for (const p of ["anexos.md", "notas/anexos.md"]) assert.equal(podeGravar(pasta, join(pasta, p)), true, p);
 });
 
-test("atalho dentro da pasta não leva para fora", () => {
+test("shortcut inside folder does not lead outside", () => {
   const { raiz, pasta } = montar();
   symlinkSync(join(raiz, "repo"), join(pasta, "fora"), "junction");
   assert.equal(podeGravar(pasta, join(pasta, "fora", "x.js")), false);
   assert.equal(podeGravar(pasta, join(pasta, "fora", "novo", "x.js")), false);
 });
 
-test("o hook nega terminal, rede, MCP e gravação fora; deixa ler e gravar na pasta", () => {
+test("hook denies terminal, network, MCP and outside write; lets read and write in folder", () => {
   const { raiz, pasta } = montar();
   writeFileSync(join(pasta, "spec.md"), "x");
   const rodar = (entrada, args = ["--pasta", pasta]) => spawnSync(process.execPath, [HOOK, ...args], { input: typeof entrada === "string" ? entrada : JSON.stringify(entrada), encoding: "utf8" }).status;

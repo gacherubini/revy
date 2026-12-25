@@ -9,7 +9,7 @@ import { argsDaTrava } from "../claude-code/navegadores.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 
-test("navegador-pc: comandos usam a porta do env, o host loopback e o destino do SSH", () => {
+test("navegador-pc: commands use env port, loopback host and SSH target", () => {
   const motor = join("x", "motor");
   const padrao = comandos({ env: {}, node: "node", motor, cliente: { usuarioSsh: "dono@vps" } });
   assert.deepEqual(padrao.mcp, ["node", [join(motor, "node_modules", "@playwright", "mcp", "cli.js"), "--extension", "--port", "8931", "--host", "127.0.0.1", ...argsDaTrava({}, motor)]]);
@@ -21,7 +21,7 @@ test("navegador-pc: comandos usam a porta do env, o host loopback e o destino do
   assert.equal(c.tunel[1].at(-1), "eu@vps");
 });
 
-test("navegador-pc: sem token no ambiente o script para e explica como pegar o token", () => {
+test("navegador-pc: without token in environment script stops and explains how to get token", () => {
   const env = { ...process.env };
   delete env.PLAYWRIGHT_MCP_EXTENSION_TOKEN;
   const r = spawnSync(process.execPath, [join(AQUI, "navegador-pc.mjs")], { env, encoding: "utf8", timeout: 10_000 });
@@ -61,7 +61,7 @@ function montar(extra = {}) {
 }
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test("navegador-pc: o aviso só sai depois que o ssh segue vivo após o spawn", async () => {
+test("navegador-pc: notice only goes after ssh stays alive after spawn", async () => {
   const { filhos, erros } = montar();
   filhos[1].emit("spawn");
   assert.deepEqual(erros, [], "no spawn o -R ainda não está aberto");
@@ -69,7 +69,7 @@ test("navegador-pc: o aviso só sai depois que o ssh segue vivo após o spawn", 
   assert.deepEqual(erros, ["AVISO"]);
 });
 
-test("navegador-pc: sem aviso se o ssh morre antes do túnel subir", async () => {
+test("navegador-pc: no notice if ssh dies before tunnel is up", async () => {
   const { filhos, erros } = montar();
   filhos[1].emit("spawn");
   filhos[1].exitCode = 255;
@@ -78,7 +78,7 @@ test("navegador-pc: sem aviso se o ssh morre antes do túnel subir", async () =>
   assert.ok(!erros.includes("AVISO"));
 });
 
-test("navegador-pc: Ctrl+C sai com 0 mesmo com os filhos saindo com código != 0", async () => {
+test("navegador-pc: Ctrl+C exits 0 even with children exiting code != 0", async () => {
   const { filhos, proc, saidas } = montar();
   filhos[1].emit("spawn");
   proc.emit("SIGINT");
@@ -86,7 +86,7 @@ test("navegador-pc: Ctrl+C sai com 0 mesmo com os filhos saindo com código != 0
   assert.deepEqual(saidas, [0]);
 });
 
-test("navegador-pc: filho que morre sozinho com erro mantém o código do erro", async () => {
+test("navegador-pc: child dying alone with error keeps error code", async () => {
   const { filhos, saidas } = montar();
   filhos[0].exitCode = 3;
   filhos[0].emit("exit", 3, null);

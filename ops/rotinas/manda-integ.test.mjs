@@ -75,7 +75,7 @@ const manda = (ws, env, ...textos) => plugin(ws, textos.map((t) => ["before_agen
 // Timer steps not of review: out (same base as timer.test.mjs).
 const BASE_TIMER = { historico: async () => {}, sessoes: undefined, busca: async () => {}, limpeza: undefined, rotinas: undefined, permissoes: undefined, delegacoes: async () => {}, vencidos: undefined, rotinasEvento: async () => {}, tarefas: async () => ({ falhas: [] }), coletaFontes: async () => {}, esteiraLimpeza: undefined, whatsappPessoal: undefined };
 
-test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (t) => {
+test("delivery 4 end to end", { skip: semBanco, timeout: 300_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const registro = registroNoBanco(async () => banco);
   const envDoBanco = { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema };

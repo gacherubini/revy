@@ -29,7 +29,7 @@ const codigo = (fn) => {
   return null;
 };
 
-test("constantes da máquina de estados", () => {
+test("state machine constants", () => {
   assert.deepEqual(ETAPAS, ["fila", "abordada", "respondeu", "viu-exemplo", "viu-print", "negociando", "call", "entrada-paga", "entregue", "perdido"]);
   assert.deepEqual(ETAPAS_LIVRES, ["respondeu", "viu-exemplo", "viu-print", "negociando", "call", "perdido"]);
   assert.deepEqual(ANTES_DO_PIX, ["respondeu", "viu-exemplo", "viu-print", "negociando", "call"]);
@@ -39,7 +39,7 @@ test("constantes da máquina de estados", () => {
   assert.equal(ROTULO_DA_ETAPA["viu-exemplo"], "viu o exemplo");
 });
 
-test("devolver e assumir mexem só em assumida", () => {
+test("devolver and assumir only touch assumida", () => {
   const l = lead({ assumida: true });
   devolver(l);
   assert.equal(l.assumida, false);
@@ -47,7 +47,7 @@ test("devolver e assumir mexem só em assumida", () => {
   assert.equal(l.assumida, true);
 });
 
-test("devolver com a leitura atual aprende as mensagens do dono e conferir não reassume", () => {
+test("devolver with current read learns owner messages and conferir does not retake", () => {
   const l = lead({ etapa: "respondeu", assumida: true, enviadasPelaIA: [ia("oi, tudo bem?")] });
   const lidas = [
     { de: "eu", texto: "Oi, tudo bem?" },
@@ -66,7 +66,7 @@ test("devolver com a leitura atual aprende as mensagens do dono e conferir não 
   assert.equal(codigo(() => devolver(l, "x")), "entrada-invalida");
 });
 
-test("registrar abertura: conta no teto, fila -> abordada, guarda o texto", () => {
+test("record opening: counts in cap, fila -> abordada, keeps text", () => {
   const l = lead();
   const envio = registrar(l, "abertura", "Oi,  tudo bem?", AGORA);
   assert.equal(l.etapa, "abordada");
@@ -76,13 +76,13 @@ test("registrar abertura: conta no teto, fila -> abordada, guarda o texto", () =
   assert.equal(enviosQueContamHoje([envio], AGORA), 1);
 });
 
-test("registrar abertura fora da fila é recusado (nada de abrir duas vezes)", () => {
+test("record opening outside queue refused (never open twice)", () => {
   const l = lead({ etapa: "abordada" });
   assert.equal(codigo(() => registrar(l, "abertura", "Oi", AGORA)), "etapa");
   assert.deepEqual(l.enviadasPelaIA, []);
 });
 
-test("registrar lembrete só uma vez e só em abordada", () => {
+test("record reminder once only and only in abordada", () => {
   const l = lead({ etapa: "abordada", abordadaEm: "2026-10-17T15:00:00Z" });
   registrar(l, "lembrete", "Oi! Vocês desistiram da ideia de ter um site?", AGORA);
   assert.equal(l.lembreteEm, AGORA.toISOString());
@@ -91,7 +91,7 @@ test("registrar lembrete só uma vez e só em abordada", () => {
   assert.equal(codigo(() => registrar(r, "lembrete", "x", AGORA)), "etapa");
 });
 
-test("registrar resposta não conta no teto e não muda a etapa", () => {
+test("record reply does not count in cap or change stage", () => {
   const l = lead({ etapa: "respondeu" });
   const envio = registrar(l, "resposta", "Tá aqui o link", AGORA);
   assert.equal(l.etapa, "respondeu");
@@ -100,7 +100,7 @@ test("registrar resposta não conta no teto e não muda a etapa", () => {
   assert.equal(enviosQueContamHoje([envio], AGORA), 0);
 });
 
-test("registrar recusa texto vazio, tipo inválido e conversa perdida", () => {
+test("registrar refuses empty text, invalid type and lost conversation", () => {
   const l = lead({ etapa: "respondeu" });
   const p = lead({ id: "p", etapa: "perdido" });
   assert.equal(codigo(() => registrar(l, "resposta", "   ", AGORA)), "entrada-invalida");
@@ -120,7 +120,7 @@ test("marcar: etapas livres passam; perdido exige motivo", () => {
   assert.equal(l.motivoPerda, "pediu para parar");
 });
 
-test("marcar recusa entrada-paga, entregue, fila, abordada e etapa inventada", () => {
+test("marcar refuses entrada-paga, entregue, fila, abordada and invented stage", () => {
   const l = lead({ etapa: "negociando" });
   for (const etapa of ["entrada-paga", "entregue", "fila", "abordada", "fechado"]) {
     assert.equal(codigo(() => marcar(l, etapa)), "entrada-invalida", etapa);
@@ -128,12 +128,12 @@ test("marcar recusa entrada-paga, entregue, fila, abordada e etapa inventada", (
   assert.equal(l.etapa, "negociando");
 });
 
-test("perdido é final: marcar não tira de perdido", () => {
+test("lost is final: marcar does not take out of lost", () => {
   const l = lead({ etapa: "perdido", motivoPerda: "pediu para parar" });
   assert.equal(codigo(() => marcar(l, "respondeu")), "etapa");
 });
 
-test("confirmarPix entrada: só com preço combinado; vira entrada-paga e limpa a espera", () => {
+test("confirmarPix entrada: only with agreed price; becomes entrada-paga and clears wait", () => {
   const sem = lead({ etapa: "negociando" });
   assert.equal(codigo(() => confirmarPix(sem, "entrada", AGORA)), "preco");
   const l = lead({
@@ -146,7 +146,7 @@ test("confirmarPix entrada: só com preço combinado; vira entrada-paga e limpa 
   assert.match(l.notas, /entrada de R\$ 423,50 confirmada pelo dono/);
 });
 
-test("confirmarPix final só depois da entrada; vira entregue", () => {
+test("confirmarPix final only after entrada; becomes entregue", () => {
   const l = lead({ etapa: "negociando", precoAtual: 997 });
   assert.equal(codigo(() => confirmarPix(l, "final", AGORA)), "etapa");
   confirmarPix(l, "entrada", AGORA);
@@ -155,14 +155,14 @@ test("confirmarPix final só depois da entrada; vira entregue", () => {
   assert.equal(codigo(() => confirmarPix(l, "meio", AGORA)), "entrada-invalida");
 });
 
-test("confirmarPix recusa perdido e fila", () => {
+test("confirmarPix refuses lost and fila", () => {
   for (const etapa of ["perdido", "fila", "abordada"]) {
     const l = lead({ etapa, precoAtual: 997 });
     assert.equal(codigo(() => confirmarPix(l, "entrada", AGORA)), "etapa", etapa);
   }
 });
 
-test("confirmarCall: etapa call, nota com o horário, limpa a espera", () => {
+test("confirmarCall: stage call, note with time, clears wait", () => {
   const l = lead({ etapa: "negociando", aguardandoDono: { tipo: "call", desde: "x" } });
   confirmarCall(l, "quinta 14h", AGORA);
   assert.equal(l.etapa, "call");
@@ -172,7 +172,7 @@ test("confirmarCall: etapa call, nota com o horário, limpa a espera", () => {
   assert.equal(codigo(() => confirmarCall(lead({ etapa: "perdido" }), "quinta", AGORA)), "etapa");
 });
 
-test("anotar acrescenta linha datada", () => {
+test("anotar appends dated line", () => {
   const l = lead();
   anotar(l, "viu o exemplo", AGORA);
   anotar(l, "dono é o Paulo", AGORA);
@@ -180,7 +180,7 @@ test("anotar acrescenta linha datada", () => {
   assert.equal(codigo(() => anotar(l, " ", AGORA)), "entrada-invalida");
 });
 
-test("conferir marca assumida quando há mensagem minha que a IA não mandou", () => {
+test("conferir marks taken over when there is my message AI did not send", () => {
   const l = lead({ etapa: "respondeu", enviadasPelaIA: [ia("oi, tudo bem?")] });
   const r = conferir(l, [
     { de: "eu", texto: "Oi, tudo bem?" },
@@ -192,7 +192,7 @@ test("conferir marca assumida quando há mensagem minha que a IA não mandou", (
   assert.deepEqual(r.novasDela, []);
 });
 
-test("conferir: envio do servidor sem registro é registrado, não vira assumida", () => {
+test("conferir: server send without record is recorded, does not become taken over", () => {
   const l = lead({ etapa: "respondeu", enviadasPelaIA: [] });
   const r = conferir(l, [
     { de: "eu", texto: "Oi, tudo bem? Aqui é a Lia.", peloServidor: true },
@@ -204,14 +204,14 @@ test("conferir: envio do servidor sem registro é registrado, não vira assumida
   assert.deepEqual(l.enviadasPelaIA, [ia("oi, tudo bem? aqui é a lia.")]);
 });
 
-test("conferir: mensagem minha que não passou pelo servidor continua sendo assumida", () => {
+test("conferir: my message not through server still taken over", () => {
   const l = lead({ etapa: "respondeu", enviadasPelaIA: [] });
   const r = conferir(l, [{ de: "eu", texto: "Opa! Trabalho com site" }]);
   assert.equal(r.assumida, true);
   assert.deepEqual(r.semRegistro, []);
 });
 
-test("conferir devolve as mensagens dela depois da última minha e pega pedido para parar", () => {
+test("conferir returns her messages after my last and catches stop request", () => {
   const l = lead({ etapa: "abordada", enviadasPelaIA: [ia("oi, tudo bem?")] });
   const r = conferir(l, [
     { de: "eu", texto: "Oi, tudo bem?" },
@@ -235,7 +235,7 @@ test("conferir recusa formato errado", () => {
 const LINK_TERCA = "2026-10-20T13:00:00Z";
 const FOLLOW = "Oi! Conseguiu dar uma olhada no site de exemplo?\n\nAtrapalharia se eu montasse uma prévia com as fotos da Loja Exemplo pra você ver como ficaria?";
 
-test("marcar viu-exemplo guarda quando o link saiu, só na primeira vez", () => {
+test("marcar viu-exemplo keeps when link went, first time only", () => {
   const l = lead({ etapa: "respondeu" });
   marcar(l, "viu-exemplo", "", AGORA);
   assert.equal(l.exemploEm, AGORA.toISOString());
@@ -243,7 +243,7 @@ test("marcar viu-exemplo guarda quando o link saiu, só na primeira vez", () => 
   assert.equal(l.exemploEm, AGORA.toISOString());
 });
 
-test("conferir guarda quando ela escreveu por último", () => {
+test("conferir keeps when she last wrote", () => {
   const l = lead({ etapa: "viu-exemplo", enviadasPelaIA: [ia("tá aqui o link")] });
   conferir(l, [{ de: "eu", texto: "Tá aqui o link" }], AGORA);
   assert.equal(l.ultimaDelaEm ?? null, null);
@@ -252,7 +252,7 @@ test("conferir guarda quando ela escreveu por último", () => {
 });
 
 // Only `registrar` lines of old test "follow-up: no dia útil seguinte ao link..." (liberarEnvio ones go to 2a).
-test("follow-up pelo registrar: cedo no dia do link, uma vez só, conta no teto", () => {
+test("follow-up by registrar: early on link day, once only, counts in cap", () => {
   const l = lead({ etapa: "viu-exemplo", exemploEm: LINK_TERCA, ultimaDelaEm: "2026-10-20T12:59:00Z" });
   assert.equal(motivoSemFollowUp(l, AGORA), null);
   assert.equal(codigo(() => registrar(l, "follow-up", FOLLOW, new Date("2026-10-20T19:00:00Z"))), "cedo");
@@ -263,7 +263,7 @@ test("follow-up pelo registrar: cedo no dia do link, uma vez só, conta no teto"
   assert.equal(codigo(() => registrar(l, "follow-up", FOLLOW, AGORA)), "etapa");
 });
 
-test("follow-up recusado: outra etapa, ela escreveu depois do link, esperando o dono", () => {
+test("follow-up refused: other stage, she wrote after link, waiting owner", () => {
   const neg = lead({ id: "neg", etapa: "negociando", exemploEm: LINK_TERCA });
   const falou = lead({ id: "falou", etapa: "viu-exemplo", exemploEm: LINK_TERCA, ultimaDelaEm: "2026-10-20T16:00:00Z" });
   const esp = lead({ id: "esp", etapa: "viu-exemplo", exemploEm: LINK_TERCA, aguardandoDono: { tipo: "duvida", desde: LINK_TERCA } });
@@ -272,7 +272,7 @@ test("follow-up recusado: outra etapa, ela escreveu depois do link, esperando o 
   assert.equal(codigo(() => registrar(esp, "follow-up", FOLLOW, AGORA)), "etapa");
 });
 
-test("follow-up de quem viu o print: conta do printEm, um só, e escreveu depois do print não recebe", () => {
+test("follow-up of who saw screenshot: counted from printEm, one only, and who wrote after screenshot gets none", () => {
   const l = lead({ etapa: "viu-print", printEm: LINK_TERCA });
   assert.equal(modeloDoFollowUp(l), "follow-up-print");
   assert.equal(modeloDoFollowUp(lead({ etapa: "viu-exemplo" })), "follow-up");
@@ -306,7 +306,7 @@ test("previa: aceita, publicada, enviada", () => {
   assert.equal(codigo(() => previa(p, ["aceita"], AGORA)), "etapa");
 });
 
-test("previa falhou fica para o dono; aceita de novo rearma", () => {
+test("failed preview stays for owner; accept again rearms", () => {
   const l = lead({ etapa: "viu-exemplo" });
   previa(l, ["aceita"], AGORA);
   assert.equal(codigo(() => previa(l, ["falhou"], AGORA)), "entrada-invalida");
@@ -317,7 +317,7 @@ test("previa falhou fica para o dono; aceita de novo rearma", () => {
 });
 
 // Only `registrar` lines of old test "pode-enviar previa..." (liberarEnvio ones go to 2a).
-test("registrar previa: só publicada e não enviada, sem contar no teto", () => {
+test("record preview: only published and unsent, without counting in cap", () => {
   const l = lead({ etapa: "viu-exemplo" });
   const LINK = "Tá aqui a prévia da Loja Exemplo: https://loja-7k2q.pages.dev";
   assert.equal(codigo(() => registrar(l, "previa", LINK, AGORA)), "etapa");
@@ -330,7 +330,7 @@ test("registrar previa: só publicada e não enviada, sem contar no teto", () =>
   assert.equal(codigo(() => registrar(l, "previa", LINK, AGORA)), "etapa");
 });
 
-test("segunda só sai para quem respondeu, com print ou link, e leva a viu-print", () => {
+test("second only goes to who replied, with screenshot or link, and leads to viu-print", () => {
   const l = lead({ id: "p", etapa: "respondeu", print: null, abordadaEm: "2026-10-20T14:00:00.000Z", ultimaDelaEm: "2026-10-21T14:00:00.000Z" });
   assert.equal(codigo(() => registrar(l, "segunda", "oi", AGORA)), "etapa");
   assert.equal(codigo(() => registrar(l, "segunda", "oi", AGORA, { temLink: true })), null);
@@ -343,12 +343,12 @@ test("segunda só sai para quem respondeu, com print ou link, e leva a viu-print
   assert.equal(enviosQueContamHoje([envio], AGORA), 0);
 });
 
-test("segunda não sai de etapa fora de respondeu/abordada", () => {
+test("second does not go from stage outside respondeu/abordada", () => {
   const l = lead({ id: "p", etapa: "negociando", print: { arquivo: "x.png", geradoEm: "y" } });
   assert.equal(codigo(() => registrar(l, "segunda", "oi", AGORA)), "etapa");
 });
 
-test("lembrete de conversa com print grava printEm e marca viu-print", () => {
+test("reminder of screenshot conversation writes printEm and marks viu-print", () => {
   const l = lead({ id: "v", etapa: "abordada", abordadaEm: "2026-10-17T15:00:00Z", print: { arquivo: "x.png", geradoEm: "y" } });
   registrar(l, "lembrete", "oi de novo", AGORA);
   assert.equal(l.etapa, "viu-print");
@@ -357,7 +357,7 @@ test("lembrete de conversa com print grava printEm e marca viu-print", () => {
 
 // Port of test/estado.test.mjs
 
-test("teto conta só o dia de SP e só abertura/lembrete", () => {
+test("cap counts only SP day and only opening/reminder", () => {
   const envios = [
     ...Array.from({ length: 29 }, () => ({ data: "2026-10-21", tipo: "abertura" })),
     { data: "2026-10-20", tipo: "abertura" },
@@ -369,7 +369,7 @@ test("teto conta só o dia de SP e só abertura/lembrete", () => {
   assert.equal(enviosQueContamHoje(envios, agora), 30);
 });
 
-test("registrar empurra em enviadasPelaIA, devolve o envio e marca datas", () => {
+test("registrar pushes to enviadasPelaIA, returns send and marks dates", () => {
   const l = lead();
   const agora = new Date("2026-10-21T15:00:00Z");
   const envio = registrar(l, "abertura", "Oi,  Tudo bem? ", agora);
@@ -381,13 +381,13 @@ test("registrar empurra em enviadasPelaIA, devolve o envio e marca datas", () =>
   assert.equal(l.lembreteEm, agora.toISOString());
 });
 
-test("devidoLembrete sem dias vale 1 dia (padrão da config)", () => {
+test("devidoLembrete without days is 1 day (config default)", () => {
   const l = lead({ etapa: "abordada", abordadaEm: "2026-10-20T15:00:00.000Z" });
   assert.equal(devidoLembrete(l, new Date("2026-10-21T14:59:00Z"), { canal: "whatsapp" }), false);
   assert.equal(devidoLembrete(l, new Date("2026-10-21T15:00:00Z"), { canal: "whatsapp" }), true);
 });
 
-test("lembrete só depois de 3 dias e uma vez", () => {
+test("reminder only after 3 days and once", () => {
   const base = { etapa: "abordada", abordadaEm: "2026-10-18T13:00:00.000Z" };
   const mk = (extra) => lead({ ...base, ...extra });
   const wa = { canal: "whatsapp", dias: 3 };
@@ -400,13 +400,13 @@ test("lembrete só depois de 3 dias e uma vez", () => {
   assert.equal(devidoLembrete(mk({ etapa: "respondeu" }), depois, wa), false);
 });
 
-test("mensagem minha que a IA não mandou = o dono assumiu", () => {
+test("my message AI did not send = owner took over", () => {
   const l = { enviadasPelaIA: [ia("oi, tudo bem? eu sou a lia")] };
   assert.equal(detectarAssumida(l, ["Oi, tudo bem?  Eu sou a Lia"]), false);
   assert.equal(detectarAssumida(l, ["Oi, tudo bem? Eu sou a Lia", "deixa comigo"]), true);
 });
 
-test("pedido para parar", () => {
+test("request to stop", () => {
   for (const t of [
     "para de me mandar mensagem", "Não quero", "me tira dessa lista", "vou bloquear",
     "Pode parar de mandar mensagem", "Não quero, obrigado", "não quero mais", "sai fora", "Sai!",
@@ -421,7 +421,7 @@ test("pedido para parar", () => {
   ]) assert.equal(pediuParaParar(t), false, t);
 });
 
-test("teto do dia: 20 no primeiro dia de envios, 30 depois", () => {
+test("day cap: 20 on first send day, 30 after", () => {
   const agora = new Date("2026-10-23T15:00:00Z");
   assert.equal(tetoDoDia([], agora, TETO), 20);
   const hoje = Array.from({ length: 20 }, () => ({ data: "2026-10-23", tipo: "abertura" }));
@@ -432,7 +432,7 @@ test("teto do dia: 20 no primeiro dia de envios, 30 depois", () => {
   assert.equal(tetoDoDia([], agora, { primeiroDia: 10, diario: 15 }), 10);
 });
 
-test("detectarAssumida tolera mensagem da IA cortada, com negrito ou com prévia de link", () => {
+test("detectarAssumida tolerates AI message cut, bold or with link preview", () => {
   const longa = "Tá aqui: https://loja-exemplo.pages.dev. É um exemplo. O de vocês teria os móveis, as fotos e o WhatsApp da Loja Exemplo. O que te chamou mais atenção?";
   const l = lead({ enviadasPelaIA: [ia(longa)] });
   assert.equal(detectarAssumida(l, ["Tá aqui: https://loja-exemplo.pages.dev. É um exemplo. O de vocês teria os... Ler mais"]), false);
@@ -442,7 +442,7 @@ test("detectarAssumida tolera mensagem da IA cortada, com negrito ou com prévia
   assert.equal(detectarAssumida(l, ["oi, aqui é o dono"]), true);
 });
 
-test("detectarAssumida: mensagem do servidor nunca é assumida; mensagem dela não conta", () => {
+test("detectarAssumida: server message never taken over; her message does not count", () => {
   const l = lead();
   assert.equal(detectarAssumida(l, [{ de: "eu", texto: "qualquer coisa", peloServidor: true }]), false);
   assert.equal(detectarAssumida(l, [{ de: "ela", texto: "qualquer coisa" }]), false);
@@ -458,7 +458,7 @@ test("marcarPerdido", () => {
 
 // Testes novos
 
-test("colunaDoLead segue a tabela da spec", () => {
+test("colunaDoLead follows spec table", () => {
   assert.equal(colunaDoLead(lead({ etapa: "viu-print", respostaDe: null })), "abordado");
   assert.equal(colunaDoLead(lead({ etapa: "viu-print", respostaDe: "automatica" })), "abordado");
   assert.equal(colunaDoLead(lead({ etapa: "viu-print", respostaDe: "gente" })), "interessado");
@@ -469,19 +469,19 @@ test("colunaDoLead segue a tabela da spec", () => {
   assert.equal(colunaDoLead(lead({ etapa: "perdido" })), "perdido");
 });
 
-test("enviadasPelaIA guarda hash e versão, nunca o texto cru além da versão normalizada", () => {
+test("enviadasPelaIA keeps hash and version, never raw text beyond normalized version", () => {
   const l = lead(); registrar(l, "abertura", "Oi, tudo bem?", AGORA);
   assert.deepEqual(l.enviadasPelaIA, [{ hash: hashDoTexto("oi, tudo bem?"), versao: "oi, tudo bem?" }]);
   assert.match(hashDoTexto("oi"), /^[0-9a-f]{32}$/);
 });
 
-test("devidoLembrete é o port exato: resposta dela não tira o lembrete (M-c)", () => {
+test("devidoLembrete is exact port: her reply does not remove reminder (M-c)", () => {
   const l = lead({ etapa: "abordada", abordadaEm: "2026-10-17T15:00:00Z", ultimaDelaEm: "2026-10-18T15:00:00Z" });
   assert.equal(devidoLembrete(l, AGORA, { canal: "whatsapp" }), true);
   assert.equal(devidoLembrete(l, AGORA, { canal: "instagram" }), false);
 });
 
-test("marcarCliente: sem preço passa, com preço grava, e limpa a espera; etapa errada recusa", () => {
+test("marcarCliente: without price passes, with price writes, and clears wait; wrong stage refused", () => {
   const a = lead({ etapa: "negociando", aguardandoDono: { tipo: "interesse", motivo: "fechar" } });
   marcarCliente(a, {}, AGORA);
   assert.equal(a.etapa, "entrada-paga");

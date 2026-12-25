@@ -17,7 +17,7 @@ function casaEm(t, cliente) {
 }
 const iso = (ms) => new Date(ms).toISOString();
 
-test("sem o campo, com valor ruim ou ainda por escolher, vale São Paulo", (t) => {
+test("without field, with bad value or yet to choose, São Paulo counts", (t) => {
   assert.equal(fusoDe(casaEm(t)), "America/Sao_Paulo");
   assert.equal(fusoDe(casaEm(t, { fuso: "Marte/Base" })), "America/Sao_Paulo");
   const nova = casaEm(t, { fuso: null });
@@ -26,7 +26,7 @@ test("sem o campo, com valor ruim ou ainda por escolher, vale São Paulo", (t) =
   for (const v of ["", 3, null, "../x", "a\nb", "<b>"]) assert.equal(fusoValido(v), false, String(v));
 });
 
-test("trocar o fuso vale na hora, guarda o resto do arquivo e o formatador de módulo acompanha", (t) => {
+test("changing time zone applies at once, keeps rest of file and module formatter follows", (t) => {
   const raiz = casaEm(t, { nome: "Casa" }), hora = noFuso("en-GB", { hour: "2-digit", minute: "2-digit" }), meioDia = Date.parse("2026-12-22T12:00:00Z");
   assert.equal(hora.format(meioDia), "09:00");
   gravarFuso(raiz, "Asia/Tokyo");
@@ -37,7 +37,7 @@ test("trocar o fuso vale na hora, guarda o resto do arquivo e o formatador de m�
   assert.throws(() => gravarFuso(raiz, "nada"), { status: 400 });
 });
 
-test("instanteLocal: verão, inverno e a hora que o relógio pula", (t) => {
+test("instanteLocal: summer, winter and the hour clock skips", (t) => {
   casaEm(t, { fuso: "America/New_York" });
   assert.equal(iso(instanteLocal("2026-01-15", "08:00")), "2026-01-15T13:00:00.000Z");
   assert.equal(iso(instanteLocal("2026-07-15", "08:00")), "2026-07-15T12:00:00.000Z");
@@ -46,7 +46,7 @@ test("instanteLocal: verão, inverno e a hora que o relógio pula", (t) => {
   assert.equal(iso(instanteLocal("2026-03-08", "08:00")), "2026-03-08T12:00:00.000Z");
 });
 
-test("a rotina das 8h roda às 8h da casa, no verão e no inverno, e uma vez só quando a hora se repete", (t) => {
+test("8h routine runs at 8h home time, summer and winter, and only once when hour repeats", (t) => {
   casaEm(t, { fuso: "America/New_York" });
   assert.deepEqual(execucoesDoDia("0 8 * * *", Date.parse("2026-01-15T15:00:00Z")), ["2026-01-15T13:00:00.000Z"]);
   assert.deepEqual(execucoesDoDia("0 8 * * *", Date.parse("2026-07-15T15:00:00Z")), ["2026-07-15T12:00:00.000Z"]);
@@ -63,7 +63,7 @@ test("a rotina das 8h roda às 8h da casa, no verão e no inverno, e uma vez só
   assert.equal(execucoesDoDia("0 23 * * *", em("15:00"))[0], "2026-11-02T04:00:00.000Z");
 });
 
-test("a conta da tela é a mesma do servidor, com fuso de meia hora também", (t) => {
+test("screen math equals server's, with half-hour zone too", (t) => {
   for (const f of ["America/Sao_Paulo", "America/New_York", "Asia/Kolkata", "Australia/Lord_Howe", "UTC"]) {
     casaEm(t, { fuso: f });
     for (const ms of [Date.parse("2026-01-15T00:10:00Z"), Date.parse("2026-07-15T23:50:00Z")]) assert.equal(daTela(ms, f), deslocamento(ms), f);
@@ -72,7 +72,7 @@ test("a conta da tela é a mesma do servidor, com fuso de meia hora também", (t
 
 // Who read cliente.json during a write read half a file and fell to default, with modules and agents off.
 // The file's second name holds the old content: only changes if the write goes over it, instead of swapping the file.
-test("gravar o fuso troca o cliente.json inteiro, nunca escreve por cima dele", (t) => {
+test("saving zone swaps whole cliente.json, never writes over it", (t) => {
   const raiz = casaEm(t, { nome: "Casa" }), arq = join(raiz, "config", "cliente.json"), antes = readFileSync(arq, "utf8");
   linkSync(arq, join(raiz, "antes.json"));
   gravarFuso(raiz, "Europe/Lisbon");
@@ -80,7 +80,7 @@ test("gravar o fuso troca o cliente.json inteiro, nunca escreve por cima dele", 
   assert.equal(readFileSync(join(raiz, "antes.json"), "utf8"), antes);
 });
 
-test("rotina na hora que o horário de verão pula roda uma vez, no primeiro minuto que existe depois dela", (t) => {
+test("routine at hour daylight saving skips runs once, at first minute existing after", (t) => {
   const casos = [
     ["America/New_York", "30 2 * * *", "2027-03-14", "2027-03-14T07:00:00.000Z"], // 02:00 becomes 03:00
     ["America/Santiago", "0 0 * * *", "2026-09-06", "2026-09-06T04:00:00.000Z"], // the day starts at 01:00

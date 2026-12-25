@@ -36,7 +36,7 @@ async function montar(t, { bloco = BLOCO } = {}) {
   return { banco, relogio, respostas, telegrams, lead, chegou, rodadas };
 }
 
-test("o lote grava lead, jid e ateMensagem; só depois do silêncio de 15 s", comBanco, async (t) => {
+test("batch writes lead, jid and ateMensagem; only after 15 s silence", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead({}, { ts: T0 - 5000 });
   await c.chegou(l);
@@ -50,7 +50,7 @@ test("o lote grava lead, jid e ateMensagem; só depois do silêncio de 15 s", co
   assert.deepEqual(linha.jids, [{ lead: l.id, jid: l.jid, ateMensagem: T0 - 5000 }]);
 });
 
-test("três mensagens seguidas acordam uma rodada só, 15 s depois da última", comBanco, async (t) => {
+test("three messages in row wake one round, 15 s after last", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead();
   await c.chegou(l, T0);
@@ -68,7 +68,7 @@ test("três mensagens seguidas acordam uma rodada só, 15 s depois da última", 
   assert.equal((await c.rodadas()).length, 1);
 });
 
-test("lead esperando o dono, assumido, perdido ou sem mensagem dela não entra no lote", comBanco, async (t) => {
+test("lead waiting owner, taken over, lost or without her message does not enter batch", comBanco, async (t) => {
   const c = await montar(t);
   const espera = await c.lead({ aguardandoDono: { tipo: "interesse", desde: new Date(T0).toISOString() } });
   const assumida = await c.lead({ assumida: true });
@@ -82,7 +82,7 @@ test("lead esperando o dono, assumido, perdido ou sem mensagem dela não entra n
   assert.deepEqual(Object.keys(despertador.pendentes), [livre.jid]);
 });
 
-test("respostas desligadas no bloco: nenhuma rodada, e as acumuladas entram ao ligar", comBanco, async (t) => {
+test("replies off in block: no round, and accumulated enter on enabling", comBanco, async (t) => {
   const c = await montar(t, { bloco: { ...BLOCO, respostasLigadas: false } });
   const l = await c.lead();
   await c.chegou(l);
@@ -93,7 +93,7 @@ test("respostas desligadas no bloco: nenhuma rodada, e as acumuladas entram ao l
   assert.deepEqual((await ligada.rodada("vendas")).leads, [l.id]);
 });
 
-test("rodada interrompida sem envio devolve o lead sem contar tentativa", comBanco, async (t) => {
+test("round interrupted without send returns lead without counting attempt", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead();
   await c.chegou(l);
@@ -109,7 +109,7 @@ test("rodada interrompida sem envio devolve o lead sem contar tentativa", comBan
   assert.equal(despertador.pendentes[l.jid].tentativas, 0);
 });
 
-test("rodada pronta tira o lead dos pendentes; quem escreveu no meio fica", comBanco, async (t) => {
+test("finished round takes lead from pendings; who wrote midway stays", comBanco, async (t) => {
   const c = await montar(t);
   const a = await c.lead(), b = await c.lead();
   await c.chegou(a); await c.chegou(b);
@@ -123,7 +123,7 @@ test("rodada pronta tira o lead dos pendentes; quem escreveu no meio fica", comB
   assert.deepEqual(r.leads, [b.id]);
 });
 
-test("falhou duas vezes: aviso desistiu para o dono, sem texto de lead", comBanco, async (t) => {
+test("failed twice: desistiu notice to owner, without lead text", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead();
   await c.chegou(l);
@@ -153,7 +153,7 @@ function chegadaDe(c, { respostasLigadas = true } = {}) {
 }
 const pendentes = async (c) => Object.keys(lerDespertador((await lerControle(c.banco, "vendas")).despertador).pendentes);
 
-test("chegada 2b: a mensagem entra no despertador e acorda a rodada", comBanco, async (t) => {
+test("arrival 2b: message enters alarm and wakes round", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead({ etapa: "viu-exemplo" });
   const { chegada, acordou } = chegadaDe(c);
@@ -162,7 +162,7 @@ test("chegada 2b: a mensagem entra no despertador e acorda a rodada", comBanco, 
   assert.deepEqual(acordou, ["vendas"]);
 });
 
-test("chegada 2b: o passo 2 automático já é a resposta; respostas desligadas e lead esperando não acordam", comBanco, async (t) => {
+test("arrival 2b: automatic step 2 is already the reply; replies off and waiting lead do not wake", comBanco, async (t) => {
   const c = await montar(t);
   // approached with screenshot: arrival enqueues `segunda` and does not wake round for this message.
   const p = await c.lead({ print: "prints/a.png" });
@@ -182,7 +182,7 @@ test("chegada 2b: o passo 2 automático já é a resposta; respostas desligadas 
   assert.deepEqual(await pendentes(c), []);
 });
 
-test("o dono respondeu pelo celular: sai do despertador, a menos que ela tenha escrito depois", comBanco, async (t) => {
+test("owner answered by phone: leaves alarm, unless she wrote after", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead({ etapa: "viu-exemplo" });
   await c.chegou(l, T0);
@@ -193,7 +193,7 @@ test("o dono respondeu pelo celular: sai do despertador, a menos que ela tenha e
   assert.deepEqual(await pendentes(c), []);
 });
 
-test("pendência de resposta recusada: a 1ª volta ao despertador, a 2ª vira dúvida para o dono com aviso", comBanco, async (t) => {
+test("refused reply pending: 1st returns to alarm, 2nd becomes question to owner with notice", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead({ etapa: "viu-exemplo" });
   const recusar = async () => {
@@ -210,7 +210,7 @@ test("pendência de resposta recusada: a 1ª volta ao despertador, a 2ª vira d�
 });
 
 // ---------- conserto 1 ----------
-test("seis chegadas juntas de leads diferentes não esgotam o pool e geram uma rodada só", comBanco, async (t) => {
+test("six arrivals together of different leads do not exhaust pool and make one round", comBanco, async (t) => {
   const c = await montar(t);
   const leads = [];
   for (let i = 0; i < 6; i += 1) leads.push(await c.lead());
@@ -223,13 +223,13 @@ test("seis chegadas juntas de leads diferentes não esgotam o pool e geram uma r
   assert.equal(linhas[0].jids.length, 6);
 });
 
-test("o banco só deixa uma rodada de respostas aberta por agente", comBanco, async (t) => {
+test("database allows only one open replies round per agent", comBanco, async (t) => {
   const c = await montar(t);
   await c.banco.consultar("insert into prospeccao_rodadas (agente, tipo, estado) values ('vendas', 'respostas', 'na-fila')");
   await assert.rejects(c.banco.consultar("insert into prospeccao_rodadas (agente, tipo, estado) values ('vendas', 'respostas', 'rodando')"), (e) => e.code === "23505");
 });
 
-test("rodada rodando além da validade do token vira interrompida e o agente volta a responder", comBanco, async (t) => {
+test("round running past token validity becomes interrupted and agent replies again", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead();
   await c.chegou(l);
@@ -243,7 +243,7 @@ test("rodada rodando além da validade do token vira interrompida e o agente vol
   assert.deepEqual(r.leads, [l.id]);
 });
 
-test("rodada na fila há mais de 10 min (painel fora) avisa o dono uma vez", comBanco, async (t) => {
+test("round queued over 10 min (dashboard out) warns owner once", comBanco, async (t) => {
   const c = await montar(t);
   const l = await c.lead();
   await c.chegou(l);
@@ -256,7 +256,7 @@ test("rodada na fila há mais de 10 min (painel fora) avisa o dono uma vez", com
   assert.equal(c.telegrams.length, 1);
 });
 
-test("modelo do bloco que não é do OpenCode: sem rodada e um aviso por agente, não um por lead", comBanco, async (t) => {
+test("block model not OpenCode: no round and one notice per agent, not per lead", comBanco, async (t) => {
   const c = await montar(t, { bloco: { ...BLOCO, modelo: "claude-code" } });
   const a = await c.lead(), b = await c.lead();
   await c.chegou(a); await c.chegou(b);

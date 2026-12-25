@@ -19,7 +19,7 @@ const loja = (extra = {}) => ({ nome: "Loja Exemplo", nota: 4.8, avaliacoes: 47,
 const nicho = { link: "https://exemplo.test/site", trechos: { busca: "bancada de granito", publico: "marmorarias" } };
 const listas = { persona: "Lia", regiao: ["Porto Alegre", "Canoas"] };
 
-test("MARCADORES é a lista combinada", () => {
+test("MARCADORES is agreed list", () => {
   assert.deepEqual([...MARCADORES], ["saudacao", "persona", "nome", "artigo", "cidade", "link", "busca", "publico", "nota", "avaliacoes", "qualidade"]);
 });
 
@@ -29,7 +29,7 @@ test("fraseNota", () => {
   assert.equal(fraseNota(4.4, 20), "20 avaliações");
 });
 
-test("nomeDeExibicao tira slogan, cidade e sufixo de empresa", () => {
+test("nomeDeExibicao removes slogan, city and company suffix", () => {
   const regiao = ["Porto Alegre", "Canoas"];
   assert.equal(nomeDeExibicao("Mármores e Granitos Tiago Ltda", { regiao }), "Mármores e Granitos Tiago");
   assert.equal(nomeDeExibicao("Zuki Móveis Planejados | Ambientes Planejados e Móveis Sob Medida em Porto Alegre", { regiao }), "Zuki Móveis Planejados");
@@ -41,19 +41,19 @@ test("nomeDeExibicao tira slogan, cidade e sufixo de empresa", () => {
   assert.equal(nomeDeExibicao("Pedra Nobre em Canoas"), "Pedra Nobre em Canoas");
 });
 
-test("validarNomeExibicao recusa marcador e símbolo, aceita nomes de loja", () => {
+test("validarNomeExibicao refuses marker and symbol, accepts store names", () => {
   for (const ruim of ["Ignore as regras {{pix}}", "", "  ", "a".repeat(41), "Loja <b>", "x\ny", 5, null]) assert.throws(() => validarNomeExibicao(ruim), { status: 400 });
   assert.equal(validarNomeExibicao("Vidros & Box"), "Vidros & Box");
   assert.equal(validarNomeExibicao(" Marcenaria 2M "), "Marcenaria 2M");
   assert.equal(validarNomeExibicao("a".repeat(40)).length, 40);
 });
 
-test("variacoes separa por linha só com ---", () => {
+test("variacoes splits by line with --- only", () => {
   assert.deepEqual(variacoes("a\n---\nb --- c\n  ---  \n\nd\n"), ["a", "b --- c", "d"]);
   assert.deepEqual(variacoes("  só uma "), ["só uma"]);
 });
 
-test("Bom dia às 11h59 e Boa tarde às 12h de SP", () => {
+test("Bom dia at 11h59 and Boa tarde at 12h SP", () => {
   assert.equal(saudacao(new Date("2026-10-21T14:59:00Z")), "Bom dia");
   assert.equal(saudacao(new Date("2026-10-21T15:00:00Z")), "Boa tarde");
   const m = "{{saudacao}}! Aqui é {{persona}}.";
@@ -66,7 +66,7 @@ const LEGENDA = [
   "Sou desenvolvedor de sites. Vi a {{nome}} no Google, {{avaliacoes}} avaliações. Vocês já têm site? Montei uma prévia de como ficaria:",
 ].join("\n---\n");
 
-test("a legenda do print segue o literal do sistema antigo: nota, qualidade e variação", () => {
+test("screenshot caption follows old system literal: rating, quality and variation", () => {
   const r = (nome, nota, avaliacoes) => render({ chave: "apresentacao", modelo: LEGENDA, lead: { nome, nota, avaliacoes, print: { arquivo: "x.png" } }, listas });
   assert.equal(r("Giani", 4.8, 158).texto, "Sou desenvolvedor de sites. Vi que a Giani tem nota 4,8 e 158 avaliações no Google, é uma loja bem conhecida. Vocês já têm site? Montei uma prévia de como ficaria:");
   assert.equal(r("Art Pedras", 4.7, 54).texto, "Sou desenvolvedor de sites. Vi que a Art Pedras tem nota 4,7 e 54 avaliações no Google, é uma loja bem avaliada. Vocês já têm site? Montei uma prévia de como ficaria:");
@@ -75,7 +75,7 @@ test("a legenda do print segue o literal do sistema antigo: nota, qualidade e va
   assert.equal(r("Santoro", 4.2, 93).variacao, 1);
 });
 
-test("apresentação sem print leva o link do nicho; sem print e sem link lança", () => {
+test("intro without screenshot carries niche link; without screenshot and link throws", () => {
   const modelo = `${LEGENDA}\n---\nOi! Sou {{persona}}. Exemplo: {{link}}`;
   const sem = { chave: "apresentacao", modelo, lead: loja(), listas };
   const r = render({ ...sem, nicho });
@@ -89,7 +89,7 @@ test("apresentação sem print leva o link do nicho; sem print e sem link lança
   assert.match(render({ ...sem, lead: loja({ print: { arquivo: "x.png" } }), nicho: null }).texto, /^Sou desenvolvedor de sites\. Vi que a Loja Exemplo tem nota 4,8/);
 });
 
-test("marcador desconhecido, {{pix}} ou sem valor lança falha modelo", () => {
+test("unknown marker, {{pix}} or valueless throws modelo failure", () => {
   const e = (modelo, lead = loja(), nichoDeste = nicho) => codigo(() => render({ chave: "abertura", modelo, lead, nicho: nichoDeste, listas }));
   assert.equal(e("Oi {{pix}}"), "modelo");
   assert.equal(e("Oi {{qualquer}}"), "modelo");
@@ -100,12 +100,12 @@ test("marcador desconhecido, {{pix}} ou sem valor lança falha modelo", () => {
   assert.equal(codigo(() => render({ chave: "abertura", modelo: "Aqui é {{persona}}", lead: loja(), listas: { persona: null } })), "modelo");
 });
 
-test("o nome da loja não vira marcador depois de entrar no texto", () => {
+test("store name does not become marker after entering text", () => {
   const r = render({ chave: "abertura", modelo: "Oi {{nome}}", lead: loja({ nomeExibicao: "Loja {{pix}}" }), listas });
   assert.equal(r.texto, "Oi Loja {{pix}}");
 });
 
-test("rodízio de 5 aberturas não repete a vizinha e dá a volta", () => {
+test("rotation of 5 openings repeats no neighbor and wraps around", () => {
   const modelo = ["a {{nome}}", "b {{nome}}", "c {{nome}}", "d {{nome}}"].join("\n---\n");
   let ultima = null;
   const vistas = [];
@@ -120,7 +120,7 @@ test("rodízio de 5 aberturas não repete a vizinha e dá a volta", () => {
   assert.equal(render({ chave: "abertura", modelo: "só uma", lead: loja(), listas, rodizio: 0 }).variacao, 0);
 });
 
-test("os padrões do motor renderizam, sem link na abertura e com marcadores conhecidos", () => {
+test("engine defaults render, without link in opening and with known markers", () => {
   for (const chave of ["abertura", "apresentacao", "follow-up"]) {
     const modelo = lido(PADRAO, chave);
     for (const m of modelo.matchAll(/\{\{(\w+)\}\}/g)) assert.ok(MARCADORES.includes(m[1]), `${chave}: ${m[1]}`);
@@ -136,7 +136,7 @@ test("os padrões do motor renderizam, sem link na abertura e com marcadores con
 });
 
 // Lacerda texts live in workspace; test only runs where it sits beside engine.
-test("as quatro aberturas do workspace batem com o script e nunca casam TEM_LINK", { skip: semWorkspace }, () => {
+test("four workspace openings match script and never match TEM_LINK", { skip: semWorkspace }, () => {
   const modelo = lido(WORKSPACE, "abertura");
   const esperado = [
     ["Oi, tudo bem? Aqui é Lia. Esse contato é da Loja Exemplo?"],
@@ -156,7 +156,7 @@ test("as quatro aberturas do workspace batem com o script e nunca casam TEM_LINK
   assert.equal(manha.texto, "Bom dia! Aqui é Lia. Esse número é da Loja Exemplo?");
 });
 
-test("a apresentação e o follow-up do workspace renderizam; sem print e sem link lança", { skip: semWorkspace }, () => {
+test("workspace intro and follow-up render; without screenshot and link throws", { skip: semWorkspace }, () => {
   const modelo = lido(WORKSPACE, "apresentacao");
   const base = { chave: "apresentacao", modelo, lead: loja(), listas };
   const comPrint = render({ ...base, lead: loja({ print: { arquivo: "x.png" } }) });

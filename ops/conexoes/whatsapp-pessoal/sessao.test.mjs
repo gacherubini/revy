@@ -22,7 +22,7 @@ function montar({ user = { id: EU }, falha = {} } = {}) {
   return { acks, sessao, sockets, esperas, chamadas, estados, apagou, falhas, emitir, de: (n) => chamadas.filter(([x]) => x === n) };
 }
 
-test("parear: QR na tela, 515 reabre na hora e fica ligada com o número da pessoa", async () => {
+test("pair: QR on screen, 515 reopens at once and stays linked with person number", async () => {
   const c = montar();
   await c.sessao.parear();
   await c.emitir("connection.update", { qr: "QR1" });
@@ -35,7 +35,7 @@ test("parear: QR na tela, 515 reabre na hora e fica ligada com o número da pess
   assert.deepEqual(c.de("ligar"), [["ligar", "5511900000001"]]);
 });
 
-test("ninguém leu o QR: para, apaga o começo de sessão e não tenta de novo", async () => {
+test("nobody read QR: stops, deletes session start and does not retry", async () => {
   const c = montar();
   await c.sessao.parear();
   await c.emitir("connection.update", { qr: "QR1" });
@@ -46,7 +46,7 @@ test("ninguém leu o QR: para, apaga o começo de sessão e não tenta de novo",
   assert.equal(c.sockets.length, 1);
 });
 
-test("rede caiu: espera cada vez mais, e recomeça do zero depois de firmar", async () => {
+test("network fell: waits ever longer, and restarts from zero after settling", async () => {
   const c = montar();
   await c.sessao.ligar();
   for (let i = 0; i < ESPERAS_MS.length + 2; i++) {
@@ -60,7 +60,7 @@ test("rede caiu: espera cada vez mais, e recomeça do zero depois de firmar", as
 });
 
 for (const [codigo, estado, apaga] of [[401, "deslogada", 1], [403, "recusada", 1], [440, "substituida", 0]]) {
-  test(`queda ${codigo}: vira ${estado} e para de vez`, async () => {
+  test(`queda ${codigo}: vira ${estado} and stops for good`, async () => {
     const c = montar();
     await c.sessao.ligar();
     await c.emitir("connection.update", { connection: "open" });
@@ -92,7 +92,7 @@ for (const [nome, cair, estado] of [
   });
 }
 
-test("desconectar avisa o WhatsApp, apaga a sessão e o que chegar depois é ignorado", async () => {
+test("disconnect tells WhatsApp, deletes session and what arrives later ignored", async () => {
   const c = montar();
   await c.sessao.ligar();
   await c.emitir("connection.update", { connection: "open" });
@@ -106,7 +106,7 @@ test("desconectar avisa o WhatsApp, apaga a sessão e o que chegar depois é ign
   assert.equal(c.estados.includes("deslogada"), false);
 });
 
-test("guarda o histórico, as novas e as apagadas, na ordem", async () => {
+test("keeps history, new and deleted ones, in order", async () => {
   const c = montar();
   await c.sessao.ligar();
   await c.emitir("messaging-history.set", { chats: [{ id: LID, pnJid: ANA, name: "Ana Prado", ephemeralExpiration: 0 }], contacts: [{ id: LID, phoneNumber: ANA, name: "pode ser apelido", notify: "aninha" }], messages: [texto("H", "antiga"), texto("S", "story", { key: { remoteJid: "status@broadcast", id: "S" } })], lidPnMappings: [{ lid: LID, pn: ANA }] });
@@ -120,7 +120,7 @@ test("guarda o histórico, as novas e as apagadas, na ordem", async () => {
   assert.deepEqual(c.de("apagarMensagens")[0].slice(2), [{ id: ANA, lid: null }, ["H"]]);
 });
 
-test("banco fora do ar segura a fila e tenta de novo; outro erro só conta, sem o conteúdo", async () => {
+test("database down holds queue and retries; other error only counts, without content", async () => {
   let vezes = 0;
   const c = montar({ falha: { guardarMensagens: () => { if (vezes++ < 2) throw Object.assign(new Error("Banco fora do ar"), { status: 503 }); } } });
   await c.sessao.ligar();
@@ -135,7 +135,7 @@ test("banco fora do ar segura a fila e tenta de novo; outro erro só conta, sem 
   assert.deepEqual(d.falhas, ["guardar"]);
 });
 
-test("enviar não busca prévia de link, guarda a cópia e respeita a temporária", async () => {
+test("send fetches no link preview, keeps copy and respects disappearing", async () => {
   const c = montar();
   await c.sessao.ligar();
   await c.emitir("connection.update", { connection: "open" });
@@ -148,13 +148,13 @@ test("enviar não busca prévia de link, guarda a cópia e respeita a temporári
   assert.equal(c.de("guardarMensagens").length, 1);
 });
 
-test("o socket não aparece online, não pede o histórico todo e ignora status e canais", () => {
+test("socket does not appear online, does not ask whole history and ignores status and channels", () => {
   const o = opcoesDoSocket({ auth: {} });
   assert.deepEqual([o.markOnlineOnConnect, o.syncFullHistory, o.logger.child().level], [false, false, "silent"]);
   assert.deepEqual(["status@broadcast", "12@newsletter", "1@bot", ANA, "1@g.us"].map(o.shouldIgnoreJid), [true, true, true, false, false]);
 });
 
-test("enviar com imagem manda { image, caption } e devolve id e jid; o eco guardado leva aoVivo", async () => {
+test("send with image sends { image, caption } and returns id and jid; stored echo carries aoVivo", async () => {
   const c = montar();
   await c.sessao.ligar();
   await c.emitir("connection.update", { connection: "open" });
@@ -165,7 +165,7 @@ test("enviar com imagem manda { image, caption } e devolve id e jid; o eco guard
   assert.equal(c.de("guardarMensagens")[0][3].aoVivo, true);
 });
 
-test("ack de mensagem minha chega por aoAck, sem tocar a guarda; o de mensagem dela e o sem número não", async () => {
+test("ack of my message arrives by aoAck, without touching storage; hers and numberless do not", async () => {
   const c = montar();
   await c.sessao.ligar();
   const antes = c.chamadas.length;
@@ -178,7 +178,7 @@ test("ack de mensagem minha chega por aoAck, sem tocar a guarda; o de mensagem d
   assert.equal(c.chamadas.length, antes);
 });
 
-test("histórico entra com aoVivo false e o que chega ao vivo com true", async () => {
+test("history enters with aoVivo false and live arrivals with true", async () => {
   const c = montar();
   await c.sessao.ligar();
   await c.emitir("messaging-history.set", { messages: [texto("H", "antiga")] });
@@ -186,7 +186,7 @@ test("histórico entra com aoVivo false e o que chega ao vivo com true", async (
   assert.deepEqual(c.de("guardarMensagens").map(([, , , o]) => o.aoVivo), [false, true]);
 });
 
-test("digitando: manda composing e paused na conversa só com a sessão ligada", async () => {
+test("typing: sends composing and paused in conversation only with session linked", async () => {
   const c = montar();
   await c.sessao.digitando(ANA);
   assert.equal(c.sockets.length, 0, "desligada: nada");

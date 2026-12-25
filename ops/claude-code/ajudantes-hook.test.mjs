@@ -18,7 +18,7 @@ const chamar = (dir, entrada, extra = []) => {
 const inicio = (id, extra = {}) => ({ hook_event_name: 'PreToolUse', session_id: SESSAO, tool_name: 'Agent', tool_use_id: id, tool_input: { description: 'x', prompt: 'y' }, ...extra });
 const fim = (id, evento = 'PostToolUse') => ({ hook_event_name: evento, session_id: SESSAO, tool_name: 'Agent', tool_use_id: id, tool_input: {} });
 
-test('quatro ajudantes abertos: o quinto é negado com motivo; um termina e o próximo passa', (t) => {
+test('four helpers open: fifth denied with reason; one finishes and next passes', (t) => {
   const dir = pasta(t);
   for (const id of ['a1', 'a2', 'a3', 'a4']) assert.equal(chamar(dir, inicio(id)).negou, false, id);
   const quinto = chamar(dir, inicio('a5'));
@@ -31,13 +31,13 @@ test('quatro ajudantes abertos: o quinto é negado com motivo; um termina e o pr
   assert.equal(chamar(dir, inicio('a7')).negou, false);
 });
 
-test('a conta é por conversa: outra conversa abre os seus quatro', (t) => {
+test('count is per conversation: another conversation opens its four', (t) => {
   const dir = pasta(t);
   for (const id of ['a1', 'a2', 'a3', 'a4']) chamar(dir, inicio(id));
   for (const id of ['b1', 'b2', 'b3', 'b4']) assert.equal(chamar(dir, inicio(id, { session_id: '8d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f' })).negou, false, id);
 });
 
-test('ajudante não abre outro ajudante (Agent ou Task com agent_id)', (t) => {
+test('helper does not open another helper (Agent or Task with agent_id)', (t) => {
   const dir = pasta(t);
   for (const tool_name of ['Agent', 'Task']) {
     const r = chamar(dir, inicio('n1', { tool_name, agent_id: 'ag-1', agent_type: 'general-purpose' }));
@@ -46,13 +46,13 @@ test('ajudante não abre outro ajudante (Agent ou Task com agent_id)', (t) => {
   }
 });
 
-test('ajudante em segundo plano é negado: a resposta espera todos dentro do turno', (t) => {
+test('background helper denied: answer waits all within turn', (t) => {
   const r = chamar(pasta(t), inicio('bg', { tool_input: { description: 'x', prompt: 'y', run_in_background: true } }));
   assert.equal(r.negou, true);
   assert.match(r.motivo, /run_in_background/);
 });
 
-test('fork é negado mesmo sem run_in_background, e não ocupa vaga; os outros tipos passam', (t) => {
+test('fork denied even without run_in_background, and takes no slot; other types pass', (t) => {
   const dir = pasta(t), de = (subagent_type) => ({ tool_input: { description: 'x', prompt: 'y', subagent_type } });
   for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) {
     const r = chamar(dir, inicio(id, de('fork')));
@@ -62,7 +62,7 @@ test('fork é negado mesmo sem run_in_background, e não ocupa vaga; os outros t
   for (const [id, tipo] of [['a1', 'general-purpose'], ['a2', 'Explore']]) assert.equal(chamar(dir, inicio(id, de(tipo))).negou, false, tipo);
 });
 
-test('vaga presa por um claude que morreu some depois do teto do turno; antes dele segue contando', (t) => {
+test('slot held by dead claude vanishes after turn ceiling; before it still counts', (t) => {
   const dir = pasta(t);
   for (const id of ['a1', 'a2', 'a3', 'a4']) chamar(dir, inicio(id));
   const recente = new Date(Date.now() - 31 * 60_000);
@@ -73,7 +73,7 @@ test('vaga presa por um claude que morreu some depois do teto do turno; antes de
   assert.equal(chamar(dir, inicio('a5')).negou, false);
 });
 
-test('outra tool passa sem mexer na conta; entrada ilegível ou id estranho nega', (t) => {
+test('another tool passes without touching count; unreadable input or odd id denies', (t) => {
   const dir = pasta(t);
   assert.equal(chamar(dir, { ...inicio('r1'), tool_name: 'Read' }).negou, false);
   assert.equal(chamar(dir, '{').negou, true);
@@ -81,7 +81,7 @@ test('outra tool passa sem mexer na conta; entrada ilegível ou id estranho nega
   assert.equal(chamar(dir, inicio('a1', { session_id: '../x' })).negou, true);
 });
 
-test('--limite troca o teto (etapa do card): seis passam, o sétimo é negado com o número dele', (t) => {
+test('--limite swaps cap (card stage): six pass, seventh denied with its number', (t) => {
   const dir = pasta(t), seis = ['--limite', '6'];
   for (const id of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']) assert.equal(chamar(dir, inicio(id), seis).negou, false, id);
   const setimo = chamar(dir, inicio('c7'), seis);
@@ -91,7 +91,7 @@ test('--limite troca o teto (etapa do card): seis passam, o sétimo é negado co
   assert.equal(chamar(dir, inicio('c8'), seis).negou, false);
 });
 
-test('--limite ilegível nega todo ajudante (fail-closed), mas o fim ainda libera a vaga', (t) => {
+test('unreadable --limite denies every helper (fail-closed), but end still frees slot', (t) => {
   const dir = pasta(t);
   for (const [n, v] of ['0', '-1', 'abc', '6;x', '', '100'].entries()) {
     const r = chamar(dir, inicio(`x${n}`), ['--limite', v]);

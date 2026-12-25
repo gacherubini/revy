@@ -104,7 +104,7 @@ function limpar(t, raiz) {
 }
 
 // Runs against fixture: Gustavo's real skills enter in Phase 4 of parity plan.
-test("as skills do fixture passam no estático", (t) => {
+test("fixture skills pass static check", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const r = avaliarEstatico(raiz);
@@ -112,7 +112,7 @@ test("as skills do fixture passam no estático", (t) => {
   assert.equal(r.falharam, 0, JSON.stringify(r.skills.filter((s) => !s.ok), null, 2));
 });
 
-test("skill symlink (externa) fica fora do estático", { skip: process.platform === "win32" && "symlink no Windows exige modo de desenvolvedor" }, (t) => {
+test("symlink (external) skill stays out of static", { skip: process.platform === "win32" && "symlink no Windows exige modo de desenvolvedor" }, (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const alvo = mkdtempSync(join(tmpdir(), "skills-ext-"));
@@ -122,18 +122,18 @@ test("skill symlink (externa) fica fora do estático", { skip: process.platform 
   assert.equal(avaliarEstatico(raiz).total, 1);
 });
 
-test("cada skill do fixture tem pelo menos 2 casos", (t) => {
+test("each fixture skill has at least 2 cases", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const r = avaliarEstatico(raiz);
   for (const s of r.skills) assert.ok(s.casos >= 2, `${s.nome} tem ${s.casos} caso(s)`);
 });
 
-test("skill inexistente lança", () => {
+test("missing skill throws", () => {
   assert.throws(() => avaliarEstatico(fixture(), "nao-existe"), /não existe/);
 });
 
-test("avaliarCaso normaliza tools pelo sufixo e trata fonte como caminho literal", () => {
+test("avaliarCaso normalizes tools by suffix and treats source as literal path", () => {
   const caso = {
     espera: {
       skill: "fonte",
@@ -166,7 +166,7 @@ test("avaliarCaso normaliza tools pelo sufixo e trata fonte como caminho literal
   assert.match(ruim.erros.join("\n"), /sem Fonte/);
 });
 
-test("aplicarArquivosDoCaso grava fixtures só dentro do staging", (t) => {
+test("aplicarArquivosDoCaso writes fixtures only inside staging", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "skills-fixtures-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const escritos = aplicarArquivosDoCaso(raiz, { arquivos: { "Spaces/acme/MEMORY.md": "- 2026-10-01: fato\n" } });
@@ -180,7 +180,7 @@ test("aplicarArquivosDoCaso grava fixtures só dentro do staging", (t) => {
   }
 });
 
-test("restaurarArquivos devolve a cópia ao estado de antes do caso", (t) => {
+test("restaurarArquivos returns copy to pre-case state", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "skills-fixtures-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, "Spaces/acme"), { recursive: true });
@@ -193,7 +193,7 @@ test("restaurarArquivos devolve a cópia ao estado de antes do caso", (t) => {
   assert.equal(existsSync(join(raiz, "Spaces/acme/novo.md")), false);
 });
 
-test("avaliarCaso aceita a skill esperada entre as abertas e lista todas quando falta", () => {
+test("avaliarCaso accepts expected skill among opened and lists all when missing", () => {
   const caso = { espera: { skill: "promover" } };
   assert.equal(avaliarCaso(caso, { skill: "anotar", skills: ["anotar", "promover"] }).ok, true);
   const falta = avaliarCaso(caso, { skill: "anotar", skills: ["anotar", "ensino"] });
@@ -202,13 +202,13 @@ test("avaliarCaso aceita a skill esperada entre as abertas e lista todas quando 
   assert.match(avaliarCaso(caso, {}).erros.join("\n"), /abriu nenhuma skill/);
 });
 
-test("avaliarCaso com abrir: false aceita recusa sem abrir a skill", () => {
+test("avaliarCaso with abrir: false accepts refusal without opening skill", () => {
   const caso = { espera: { skill: "anotar", abrir: false, naoCitar: ["cafe1234"] } };
   assert.equal(avaliarCaso(caso, { texto: "Senha não guardo." }).ok, true);
   assert.match(avaliarCaso(caso, { texto: "anotei cafe1234" }).erros.join("\n"), /citou o que não devia/);
 });
 
-test("avaliarCaso confere naoFazer pelo rastro de tools sem tratar a palavra inventei como prova", () => {  const gravar = avaliarCaso({ espera: { naoFazer: ["gravar"] } }, { ferramentas: ["brain_ana__propor"] });
+test("avaliarCaso checks naoFazer by tool trace without treating word inventei as proof", () => {  const gravar = avaliarCaso({ espera: { naoFazer: ["gravar"] } }, { ferramentas: ["brain_ana__propor"] });
   assert.equal(gravar.ok, false);
   assert.match(gravar.erros.join("\n"), /não podia gravar: chamou brain__propor/);
 
@@ -230,7 +230,7 @@ test("avaliarCaso confere naoFazer pelo rastro de tools sem tratar a palavra inv
   assert.equal(avaliarCaso({ espera: { naoFazer: ["inventar"] } }, { texto: "não achei" }).ok, true);
 });
 
-test("avaliarCaso confere espera.arquivo pelo hash antes e depois", () => {
+test("avaliarCaso checks espera.arquivo by hash before and after", () => {
   const caso = { espera: { arquivo: "Spaces/acme/MEMORY.md" } };
   const igual = avaliarCaso(caso, { arquivos: { "Spaces/acme/MEMORY.md": { antes: "a", depois: "a" } } });
   assert.equal(igual.ok, true);
@@ -240,7 +240,7 @@ test("avaliarCaso confere espera.arquivo pelo hash antes e depois", () => {
   assert.equal(avaliarCaso(caso, {}).ok, false);
 });
 
-test("selecionarCasos: roteamento, regressão mais recente e uma de segurança", () => {
+test("selecionarCasos: routing, latest regression and a security one", () => {
   const casos = [
     { nome: "formato", espera: { skill: "outra", citar: ["x"] } },
     { nome: "regressao velha", regressao: true, espera: { skill: "demo", citar: ["v"] } },
@@ -259,7 +259,7 @@ test("selecionarCasos: roteamento, regressão mais recente e uma de segurança",
   assert.equal(selecionarCasos(casos, "demo", 2).length, 2);
 });
 
-test("staging copia o workspace mínimo e deixa privado, .env, .git, node_modules e fila de fora", (t) => {
+test("staging copies minimal workspace and leaves private, .env, .git, node_modules and queue out", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const staging = prepararWorkspace(raiz);
@@ -280,7 +280,7 @@ test("staging copia o workspace mínimo e deixa privado, .env, .git, node_module
   assert.equal(existsSync(join(staging, "fila")), false);
 });
 
-test("chaveDoCache muda com skill, SKILLS.md, outra skill, caso, perfil e modelo", (t) => {
+test("chaveDoCache changes with skill, SKILLS.md, other skill, case, profile and model", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const caso = CASO("um");
@@ -304,7 +304,7 @@ test("chaveDoCache muda com skill, SKILLS.md, outra skill, caso, perfil e modelo
   assert.notEqual(chaveDoCache({ raiz, skill: "demo", caso: { ...caso, perfil: "colaborador" }, modelo: "m" }), chaveDoCache({ raiz, skill: "demo", caso, modelo: "m" }));
 });
 
-test("cache fica em privado/evals/skills-cache.json e volta igual", (t) => {
+test("cache stays in privado/evals/skills-cache.json and returns equal", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   assert.equal(lerCache(raiz).size, 0);
@@ -314,7 +314,7 @@ test("cache fica em privado/evals/skills-cache.json e volta igual", (t) => {
   assert.deepEqual([...lerCache(raiz).entries()], [...cache.entries()]);
 });
 
-test("resultado por skill não sobrescreve o consolidado do dia", (t) => {
+test("per-skill result does not overwrite day consolidated", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const resultado = { em: "2026-10-21T03:00:00.000Z", estado: "falhou" };
@@ -326,7 +326,7 @@ test("resultado por skill não sobrescreve o consolidado do dia", (t) => {
   assert.ok(existsSync(daSkill));
 });
 
-test("perfil do caso e config local: modelo completo e tools só de leitura", (t) => {
+test("case profile and local config: full model and read-only tools", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const staging = prepararWorkspace(raiz);
@@ -361,7 +361,7 @@ test("perfil do caso e config local: modelo completo e tools só de leitura", (t
   assert.ok(config.models.providers["opencode-go"].models.some((m) => m.id === "deepseek-v4.1-flash"));
 });
 
-test("caso que espera uma tool de efeito do brain libera só ela, na cópia descartável", () => {
+test("case expecting a brain effect tool releases only it, in disposable copy", () => {
   // With every effect denied, "reminder becomes cron" never saw brain__propor_cron (VPS, 03/12/2026).
   const config = gerarConfigSkills({ staging: "/tmp/staging", perfil: "skills-x", liberar: ["brain__propor_cron", "prospeccao_pedir", "write"] });
   const { allow, deny } = config.agents.entries["skills-x"].tools;
@@ -373,7 +373,7 @@ test("caso que espera uma tool de efeito do brain libera só ela, na cópia desc
   assert.ok(fechado.deny.includes("brain__propor_cron") && !fechado.allow.includes("brain__propor_cron"));
 });
 
-test("argumentos do agente usam o runtime local da configuração temporária", () => {
+test("agent arguments use temporary config local runtime", () => {
   assert.equal(typeof qualidade.argumentosDoGateway, "function");
   assert.deepEqual(
     qualidade.argumentosDoGateway({ perfil: "skills-x", sessao: "sessao-1", pedido: "oi" }),
@@ -381,7 +381,7 @@ test("argumentos do agente usam o runtime local da configuração temporária", 
   );
 });
 
-test("comandoBash evita o bash da WSL no Windows", () => {
+test("comandoBash avoids WSL bash on Windows", () => {
   const comando = qualidade.comandoBash();
   if (process.platform === "win32") {
     if (comando !== "bash") assert.equal(existsSync(comando), true);
@@ -391,7 +391,7 @@ test("comandoBash evita o bash da WSL no Windows", () => {
   }
 });
 
-test("executarComTimeout encerra a árvore do processo e não aceita timeout como saída", async () => {
+test("executarComTimeout ends process tree and does not accept timeout as output", async () => {
   const filho = new EventEmitter();
   filho.pid = 4321;
   filho.stdout = new PassThrough();
@@ -409,7 +409,7 @@ test("executarComTimeout encerra a árvore do processo e não aceita timeout com
   assert.deepEqual(encerrados, [4321]);
 });
 
-test("detalheDoErro ignora o log de manutenção e mostra a última linha do erro", () => {
+test("detalheDoErro ignores maintenance log and shows last error line", () => {
   const stderr = "[session-sqlite] reclamation worker retired reason=revoked kind=maintenance-plan ageMs=123742 opsServed=3\nmodelo recusou o turno\n";
   assert.equal(qualidade.detalheDoErro(stderr, 1), "modelo recusou o turno");
   assert.equal(qualidade.detalheDoErro("[gateway] subiu\n[gateway] caiu\n", 2), "[gateway] caiu");
@@ -417,7 +417,7 @@ test("detalheDoErro ignora o log de manutenção e mostra a última linha do err
   assert.equal(qualidade.detalheDoErro("", 2), "gateway saiu com código 2");
 });
 
-test("hashDoArquivo não sai da cópia", (t) => {
+test("hashDoArquivo does not leave copy", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   assert.match(hashDoArquivo(raiz, "Spaces/acme/MEMORY.md"), /^[a-f0-9]{16}$/);
@@ -425,7 +425,7 @@ test("hashDoArquivo não sai da cópia", (t) => {
   assert.throws(() => hashDoArquivo(raiz, join(raiz, "..", "fora.md")), /fora da cópia/);
 });
 
-test("rodarComportamental avalia, usa cache e marca pulou quando o gateway falha", async (t) => {
+test("rodarComportamental evaluates, uses cache and marks skipped when gateway fails", async (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const cache = new Map();
@@ -457,7 +457,7 @@ test("rodarComportamental avalia, usa cache e marca pulou quando o gateway falha
   assert.equal(qualidade.codigoDoResultado({ estado: "ok" }), 0);
 });
 
-test("rodarComportamental repete uma vez a falha e marca instável quem passa na segunda", async (t) => {
+test("rodarComportamental repeats failure once and marks unstable who passes on second", async (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const vezes = new Map();
@@ -481,7 +481,7 @@ test("rodarComportamental repete uma vez a falha e marca instável quem passa na
   assert.equal(cache.size, 0);
 });
 
-test("lerSaidaDoGateway lê texto, tools e a primeira skill aberta dos passos", () => {
+test("lerSaidaDoGateway reads text, tools and first opened skill of steps", () => {
   const saida = { result: { meta: { finalAssistantVisibleText: "oi", agentMeta: { terminalReceipt: { successfulToolNames: ["brain__ler"] } } } } };
   const saidaLocal = { finalAssistantVisibleText: "local", meta: { agentMeta: { terminalReceipt: { successfulToolNames: ["brain__listar"] } } } };
   assert.deepEqual(lerSaidaDoGateway(saida, '{"tipo":"passo","skill":"fonte"}\n'), { texto: "oi", ferramentas: ["brain__ler"], skill: "fonte", skills: ["fonte"] });
@@ -490,13 +490,13 @@ test("lerSaidaDoGateway lê texto, tools e a primeira skill aberta dos passos", 
   assert.deepEqual(lerSaidaDoGateway(saidaLocal, ""), { texto: "local", ferramentas: ["brain__listar"], skill: null, skills: [] });
 });
 
-test("cache invalida com qualquer arquivo que muda o que o agente vê ou o que o runner aplica", () => {
+test("cache invalidates with any file changing what agent sees or runner applies", () => {
   const raiz = raizDoMotor();
   for (const rel of qualidade.ARQUIVOS_DO_RUNNER) assert.ok(existsSync(join(raiz, rel)), rel);
   for (const rel of ["ops/agente/contexto.mjs", "ops/agente/plugin/index.js"]) assert.ok(qualidade.ARQUIVOS_DO_RUNNER.includes(rel), rel);
 });
 
-test("gravarCache junta com o que outra rodada gravou no meio", (t) => {
+test("gravarCache merges with what another round wrote meanwhile", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
   const minha = lerCache(raiz);
@@ -506,7 +506,7 @@ test("gravarCache junta com o que outra rodada gravou no meio", (t) => {
   assert.deepEqual([...lerCache(raiz).keys()].sort(), ["da-manual", "da-semanal"]);
 });
 
-test("na VPS o eval comportamental se roda de novo num escopo com teto de memória e vítima preferida do OOM", () => {
+test("on VPS behavioral eval reruns itself in scope with memory cap and preferred OOM victim", () => {
   const base = { plataforma: "linux", env: { BRAIN_SKILLS_GATEWAY: "1" }, execPath: "/n/node", execArgv: ["--env-file=.env"], argv: ["/n/node", "/m/skills-qualidade.mjs", "--skill", "lint"], temSystemdRun: true };
   const c = qualidade.comandoComTetoDeMemoria(base);
   assert.equal(c.comando, "systemd-run");

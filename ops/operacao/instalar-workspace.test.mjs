@@ -51,7 +51,7 @@ function gitIsolado(t) {
 
 const naoPergunta = () => { throw new Error("não devia perguntar"); };
 
-test("o modelo cria o workspace: cliente.json igual ao da spec, nenhum privado/, .gitignore com segredos e cópias geradas", (t) => {
+test("template creates workspace: cliente.json equal to spec, no privado/, .gitignore with secrets and generated copies", (t) => {
   const ws = temporaria(t);
   const criados = copiarModelo(ws);
   assert.deepEqual(JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8")), CLIENTE_DA_SPEC);
@@ -66,7 +66,7 @@ test("o modelo cria o workspace: cliente.json igual ao da spec, nenhum privado/,
   assert.equal(readFileSync(join(ws, "CLAUDE.md"), "utf8").trim(), "Read @AGENTS.md before anything else.");
 });
 
-test("os textos do workspace saem no idioma da instalação, e o inglês cobre todo arquivo de texto do modelo", (t) => {
+test("workspace texts come in install language, and English covers every template text file", (t) => {
   const pt = temporaria(t), en = temporaria(t), antigo = temporaria(t);
   copiarModelo(pt, { pedido: "pt" });
   copiarModelo(en, { pedido: "xx" });
@@ -83,7 +83,7 @@ test("os textos do workspace saem no idioma da instalação, e o inglês cobre t
   assert.match(readFileSync(join(antigo, "SOUL.md"), "utf8"), /Português do Brasil/);
 });
 
-test("rodar de novo não sobrescreve: arquivo editado e cliente.json semeado ficam", (t) => {
+test("running again does not overwrite: edited file and seeded cliente.json stay", (t) => {
   const ws = temporaria(t);
   copiarModelo(ws);
   writeFileSync(join(ws, "SOUL.md"), "# SOUL.md\n\neditado\n");
@@ -94,7 +94,7 @@ test("rodar de novo não sobrescreve: arquivo editado e cliente.json semeado fic
   assert.equal(readFileSync(join(ws, "config", "cliente.json"), "utf8"), '{ "nome": "Outra" }\n');
 });
 
-test(".gitignore que já existe ganha só as linhas que faltam", (t) => {
+test("existing .gitignore gains only missing lines", (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".gitignore"), "meu-lixo/\n.env");
   assert.ok(!copiarModelo(ws).includes(".gitignore"));
@@ -107,7 +107,7 @@ test(".gitignore que já existe ganha só as linhas que faltam", (t) => {
   assert.equal(readFileSync(join(ws, ".gitignore"), "utf8"), depois);
 });
 
-test(".gitignore com CRLF ganha as linhas que faltam também em CRLF", (t) => {
+test("CRLF .gitignore gains missing lines in CRLF too", (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".gitignore"), "meu-lixo/\r\n.env\r\n");
   copiarModelo(ws);
@@ -116,7 +116,7 @@ test(".gitignore com CRLF ganha as linhas que faltam também em CRLF", (t) => {
   assert.equal(texto.replace(/\r\n/g, "").includes("\n"), false);
 });
 
-test(".env mínimo: só os nomes da spec, segredos em hex, portas livres; o que existe não muda", async (t) => {
+test("minimal .env: only spec names, hex secrets, free ports; existing does not change", async (t) => {
   const ws = temporaria(t);
   const ocupadas = new Set([18800, 8787, 5434]);
   const r = await prepararEnv(ws, { livre: async (p) => !ocupadas.has(p) });
@@ -143,7 +143,7 @@ function contador() {
   return { tamanhos, aleatorio: (n) => { tamanhos.push(n); return Buffer.alloc(n, 0xab); } };
 }
 
-test("senha do banco: só a URL existe, a senha sai dela, decodificada, sem gerar outra", async (t) => {
+test("database password: only URL exists, password comes from it, decoded, without generating another", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_URL=postgres://brain:abc%40123@127.0.0.1:5999/brain\n");
   const { tamanhos, aleatorio } = contador();
@@ -159,7 +159,7 @@ test("senha do banco: só a URL existe, a senha sai dela, decodificada, sem gera
   assert.deepEqual(r.avisos, []);
 });
 
-test("porta do banco: a URL sem porta vale 5432, sem sortear porta livre", async (t) => {
+test("database port: portless URL counts 5432, without picking free port", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_URL=postgres://brain:abc@127.0.0.1/brain\nBRAIN_GATEWAY_PORTA=18800\nPAINEL_PORT=8787\n");
   const r = await prepararEnv(ws, { livre: async () => { throw new Error("não devia procurar porta"); } });
@@ -167,7 +167,7 @@ test("porta do banco: a URL sem porta vale 5432, sem sortear porta livre", async
   assert.equal(r.portas.banco, 5432);
 });
 
-test("porta do banco: só a porta existe, a URL sai dela; porta e URL diferentes dão aviso sem valores", async (t) => {
+test("database port: only port exists, URL comes from it; different port and URL give notice without values", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_SENHA=cafe01\nBRAIN_DB_PORTA=5999\n");
   const r = await prepararEnv(ws, { livre: async () => true });
@@ -188,7 +188,7 @@ test("porta do banco: só a porta existe, a URL sai dela; porta e URL diferentes
   assert.deepEqual((await prepararEnv(igual, { livre: async () => true })).avisos, []);
 });
 
-test("senha do banco: a senha da URL que não é segura para o source vira aviso e não é escrita", async (t) => {
+test("database password: URL password unsafe for source becomes notice and not written", async (t) => {
   for (const senha of ["a%24b", "a%20b", "a%27b", "a%3Bb", "a%0Ab"]) {
     const ws = temporaria(t);
     writeFileSync(join(ws, ".env"), `BRAIN_DB_URL=postgres://brain:${senha}@127.0.0.1:5999/brain\n`);
@@ -198,7 +198,7 @@ test("senha do banco: a senha da URL que não é segura para o source vira aviso
   }
 });
 
-test("porta do banco: valor não numérico no .env conta como ausente", async (t) => {
+test("database port: non-numeric value in .env counts missing", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_SENHA=cafe01\nBRAIN_DB_PORTA=abc\n");
   const r = await prepararEnv(ws, { livre: async () => true });
@@ -206,7 +206,7 @@ test("porta do banco: valor não numérico no .env conta como ausente", async (t
   assert.match(lerVariaveis(ws).BRAIN_DB_URL, /:\d+\/brain$/);
 });
 
-test("banco: URL inválida não escreve nada do banco e dá um aviso só", async (t) => {
+test("database: invalid URL writes nothing of database and gives single notice", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_URL=isso nao e url\n");
   const r = await prepararEnv(ws, { livre: async () => true });
@@ -215,7 +215,7 @@ test("banco: URL inválida não escreve nada do banco e dá um aviso só", async
   assert.deepEqual(r.avisos, [AVISO_BANCO]);
 });
 
-test("senha do banco: só a senha existe, a URL sai dela", async (t) => {
+test("database password: only password exists, URL comes from it", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_SENHA=cafe01\n");
   const { tamanhos, aleatorio } = contador();
@@ -228,7 +228,7 @@ test("senha do banco: só a senha existe, a URL sai dela", async (t) => {
   assert.deepEqual(r.avisos, []);
 });
 
-test("senha do banco: as duas existem e não batem, nada muda e volta o aviso sem valor nenhum", async (t) => {
+test("database password: both exist and mismatch, nothing changes and notice returns without any value", async (t) => {
   const ws = temporaria(t);
   writeFileSync(join(ws, ".env"), "BRAIN_DB_SENHA=cafe01\nBRAIN_DB_URL=postgres://brain:beef02@127.0.0.1:5999/brain\n");
   const r = await prepararEnv(ws, { livre: async () => true });
@@ -244,20 +244,20 @@ test("senha do banco: as duas existem e não batem, nada muda e volta o aviso se
   assert.deepEqual((await prepararEnv(igual, { livre: async () => true })).avisos, []);
 });
 
-test("o .env gerado passa pelo source do bash com set -euo pipefail", { skip: !acharBash() && "sem Git Bash" }, async (t) => {
+test("generated .env passes bash source with set -euo pipefail", { skip: !acharBash() && "sem Git Bash" }, async (t) => {
   const ws = temporaria(t);
   await prepararEnv(ws, { livre: async () => true });
   const r = spawnSync(acharBash(), ["-c", 'set -euo pipefail; . "$1"', "bash", join(ws, ".env").split("\\").join("/")], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test("dono: --dono ou o nome do git em slug; vazio vira dono (R3)", () => {
+test("owner: --dono or git name as slug; empty becomes dono (R3)", () => {
   assert.equal(donoDaInstalacao({ nomeGit: "José da Silva" }), "jose-da-silva");
   assert.equal(donoDaInstalacao({ dono: "Ana Maria", nomeGit: "x" }), "ana-maria");
   for (const nomeGit of ["", "123", undefined]) assert.equal(donoDaInstalacao({ nomeGit }), "dono");
 });
 
-test("registrarDono cria como o painel: registro com dono, área privada com as cópias; outro dono é recusado", (t) => {
+test("registrarDono creates as dashboard: registry with owner, private area with copies; another owner refused", (t) => {
   const ws = temporaria(t);
   copiarModelo(ws);
   assert.equal(registrarDono(ws, "jose-da-silva"), "jose-da-silva");
@@ -271,7 +271,7 @@ test("registrarDono cria como o painel: registro com dono, área privada com as 
   assert.deepEqual(Object.keys(lerPessoas(ws)), ["jose-da-silva"]);
 });
 
-test("primeiro commit leva o workspace e deixa .env, estado/ e as cópias de privado/ de fora", async (t) => {
+test("first commit takes workspace and leaves .env, estado/ and privado/ copies out", async (t) => {
   const ws = temporaria(t);
   const git = gitIsolado(t);
   copiarModelo(ws);
@@ -291,7 +291,7 @@ test("primeiro commit leva o workspace e deixa .env, estado/ e as cópias de pri
   assert.equal(git(["rev-list", "--count", "HEAD"], { cwd: ws }).stdout.trim(), "1");
 });
 
-test("identidade: do git config; vazio e sem terminal para com a frase, sem esperar", async (t) => {
+test("identity: from git config; empty and no terminal stops with sentence, without waiting", async (t) => {
   const ws = temporaria(t);
   const git = gitIsolado(t);
   garantirGit(ws, { git });
@@ -312,7 +312,7 @@ test("identidade: do git config; vazio e sem terminal para com a frase, sem espe
   assert.deepEqual(await identidadeDoGit(ws, { git: semGit, perguntar: naoPergunta, terminal: false }), IDENTIDADE);
 });
 
-test("identidade: vazio com terminal pergunta o que falta e grava", async (t) => {
+test("identity: empty with terminal asks what is missing and writes", async (t) => {
   const ws = temporaria(t);
   const git = gitIsolado(t);
   garantirGit(ws, { git });
@@ -325,7 +325,7 @@ test("identidade: vazio com terminal pergunta o que falta e grava", async (t) =>
   assert.deepEqual(JSON.parse(readFileSync(join(ws, "config", "identidade-git.json"), "utf8")), { padrao: { nome: "Ana Maria", email: "ana@exemplo.com" }, repos: {} });
 });
 
-test("instalacao.json grava o workspace, o dono e os nomes escritos no cliente.json; outro workspace no mesmo motor é recusado", (t) => {
+test("instalacao.json notes workspace, owner and names written in cliente.json; another workspace on same engine refused", (t) => {
   const motor = temporaria(t, "instalar-motor-");
   const ws = temporaria(t);
   gravarInstalacao(motor, { workspace: ws, dono: "jose-da-silva" });
@@ -354,11 +354,11 @@ test("instalacao.json grava o workspace, o dono e os nomes escritos no cliente.j
   });
 });
 
-test("o conselho de nomes próprios traz o cliente.json inteiro do modelo, com local: true, para a instalação seguir local", () => {
+test("own-names advice brings template's whole cliente.json, with local: true, so install stays local", () => {
   assert.equal(COMO_TER_NOMES_PROPRIOS, 'grave no config/cliente.json dele {"nome":"Ana","idioma":"en","fuso":null,"local":true,"perfil":"ana","prefixoUnits":"ana-","rotuloMac":"dev.ana.","projetoBanco":"ana-banco","pastaDados":".local/share/ana","canalMotor":"estavel","terminal":false,"ocultar":["tela","whatsapp","telegram"],"esteira":{"donosMain":[],"orgsBarradas":[],"qaBarrado":[]},"modulos":{"pessoas":true,"memoriaProjetos":true,"entrevista":true,"promocaoMemoria":true,"contasClaude":true,"desenvolvedor":true,"rotinas":true,"telegramAgentes":true}}, trocando "ana" por um nome só seu');
 });
 
-test("mesmo workspace com outra caixa: no Windows é o mesmo, no Linux é outro", (t) => {
+test("same workspace with other case: same on Windows, another on Linux", (t) => {
   const motor = temporaria(t, "instalar-motor-");
   const ws = temporaria(t, "Instalar-Caixa-");
   gravarInstalacao(motor, { workspace: ws, dono: "ana" });
@@ -369,7 +369,7 @@ test("mesmo workspace com outra caixa: no Windows é o mesmo, no Linux é outro"
   assert.throws(() => exigirMesmoWorkspace(motor, `${ws}-2`, { plataforma: "win32" }), /este motor já instala/);
 });
 
-test("primeiro commit: sem assinatura e com prazo, mesmo com commit.gpgsign ligado na pessoa", (t) => {
+test("first commit: without signature and with deadline, even with person's commit.gpgsign on", (t) => {
   const ws = temporaria(t);
   const isolado = gitIsolado(t);
   copiarModelo(ws);
@@ -384,12 +384,12 @@ test("primeiro commit: sem assinatura e com prazo, mesmo com commit.gpgsign liga
   assert.equal(timeout, 60_000);
 });
 
-test("primeiro commit que estoura o prazo: diz qual passo e por quê", (t) => {
+test("first commit blowing deadline: says which step and why", (t) => {
   const git = (args) => (args.includes("commit") ? { status: null, stdout: "", stderr: "", error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }) } : { status: args[0] === "add" ? 0 : 1, stdout: "", stderr: "" });
   assert.throws(() => primeiroCommit(temporaria(t), { git, identidade: IDENTIDADE }), { message: "git commit falhou: ETIMEDOUT" });
 });
 
-test("o workspace criado passa no lint sem erro", (t) => {
+test("created workspace passes lint without error", (t) => {
   const ws = temporaria(t);
   copiarModelo(ws);
   registrarDono(ws, "jose-da-silva");
@@ -399,7 +399,7 @@ test("o workspace criado passa no lint sem erro", (t) => {
   assert.equal(r.contagem.erros, 0);
 });
 
-test("workspace novo nasce sem terminal; o padrão de quem não tem o campo não muda", async () => {
+test("new workspace born without terminal; default for who lacks field unchanged", async () => {
   const { PADRAO_CLIENTE } = await import("../comum/cliente.mjs");
   const { MODELO_WORKSPACE } = await import("./instalar-workspace.mjs");
   assert.equal(JSON.parse(readFileSync(join(MODELO_WORKSPACE, "config", "cliente.json"), "utf8")).terminal, false);

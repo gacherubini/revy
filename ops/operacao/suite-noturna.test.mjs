@@ -69,7 +69,7 @@ not ok 5 - sem location # TODO
 # fail 4
 `;
 
-test("falhasDoTap: arquivo › teste de cada falha, sem o pai que só falhou pelo filho; o arquivo que não carregou vai sozinho", () => {
+test("falhasDoTap: file › test of each failure, without parent failing only by child; unloaded file goes alone", () => {
   assert.deepEqual(falhasDoTap(TAP, { raiz: "/home/runner/work/brain-motor/brain-motor" }), [
     "ops/a.test.mjs › quebra aqui",
     "ops/a.test.mjs › filho quebra",
@@ -80,14 +80,14 @@ test("falhasDoTap: arquivo › teste de cada falha, sem o pai que só falhou pel
   assert.deepEqual(falhasDoTap(undefined), []);
 });
 
-test("falhasDoTap: sem raiz o caminho fica inteiro; falha repetida sai uma vez", () => {
+test("falhasDoTap: without root path stays whole; repeated failure comes once", () => {
   const dobrado = TAP + TAP;
   const r = falhasDoTap(dobrado);
   assert.equal(r[0], "/home/runner/work/brain-motor/brain-motor/ops/a.test.mjs › quebra aqui");
   assert.equal(r.length, 4);
 });
 
-test("ehDeTela: quem importa o playwright ou procura o Chrome; citar o MCP do playwright num texto não conta", () => {
+test("ehDeTela: who imports playwright or seeks Chrome; citing playwright MCP in text does not count", () => {
   assert.equal(ehDeTela("import { chromium } from 'playwright';"), true);
   assert.equal(ehDeTela('const { chromium } = await import("playwright");'), true);
   assert.equal(ehDeTela("const CHROME = encontrarChrome();"), true);
@@ -95,7 +95,7 @@ test("ehDeTela: quem importa o playwright ou procura o Chrome; citar o MCP do pl
   assert.equal(ehDeTela("import { encontrarChrome } from '../arquivos/arquivos.mjs';"), false);
 });
 
-test("arquivosDaSuite: inteira tem todos os *.test.*js fora de node_modules e .git; sem-tela tira os de tela; modo errado lança", (t) => {
+test("arquivosDaSuite: inteira has all *.test.*js outside node_modules and .git; sem-tela removes screen ones; wrong mode throws", (t) => {
   const raiz = pasta(t);
   const pôr = (rel, texto = "") => { mkdirSync(join(raiz, rel, ".."), { recursive: true }); writeFileSync(join(raiz, rel), texto); };
   pôr("ops/a.test.mjs", "import test from 'node:test';");
@@ -111,7 +111,7 @@ test("arquivosDaSuite: inteira tem todos os *.test.*js fora de node_modules e .g
   assert.throws(() => arquivosDaSuite(raiz, "tela"), /modo inválido/);
 });
 
-test("ultimaTerminada: a mais nova terminada; a que ainda roda não conta", () => {
+test("ultimaTerminada: newest finished; still running one does not count", () => {
   const lista = [
     { databaseId: 3, status: "in_progress", conclusion: "", createdAt: "2026-12-20T06:00:00Z" },
     { databaseId: 1, status: "completed", conclusion: "success", createdAt: "2026-12-18T06:00:00Z" },
@@ -122,19 +122,19 @@ test("ultimaTerminada: a mais nova terminada; a que ainda roda não conta", () =
   assert.equal(ultimaTerminada(null), null);
 });
 
-test("vermelha: failure, timed_out e startup_failure; cancelada à mão e pulada não", () => {
+test("vermelha: failure, timed_out and startup_failure; hand cancelled and skipped no", () => {
   for (const c of ["failure", "timed_out", "startup_failure"]) assert.equal(vermelha({ conclusion: c }), true, c);
   for (const c of ["success", "cancelled", "skipped", "", undefined]) assert.equal(vermelha({ conclusion: c }), false, String(c));
 });
 
-test("dataDoRun: o dia em Brasília (06:00 UTC ainda é a mesma noite; 01:00 UTC é o dia anterior)", () => {
+test("dataDoRun: Brasília day (06:00 UTC still same night; 01:00 UTC is previous day)", () => {
   assert.equal(dataDoRun({ createdAt: "2026-12-19T06:05:00Z" }), "2026-12-19");
   assert.equal(dataDoRun({ createdAt: "2026-12-19T01:00:00Z" }), "2026-12-18");
   assert.equal(dataDoRun({}), "?");
   assert.equal(tituloDoCard({ createdAt: "2026-12-19T06:05:00Z" }), "Suíte noturna vermelha: 2026-12-19");
 });
 
-test("pedidoDoCard: título na primeira linha, link, sha curto e até 30 testes; sem lista e lista vazia dizem o porquê", () => {
+test("pedidoDoCard: title on first line, link, short sha and up to 30 tests; no list and empty list say why", () => {
   const run = { createdAt: "2026-12-19T06:05:00Z", url: "https://github.com/dono/motor/actions/runs/42", headSha: "abcdef1234567" };
   const p = pedidoDoCard(run, ["a.test.mjs › um", "b.test.mjs"]);
   assert.equal(p.split("\n")[0], "Suíte noturna vermelha: 2026-12-19");
@@ -148,7 +148,7 @@ test("pedidoDoCard: título na primeira linha, link, sha curto e até 30 testes;
   assert.match(pedidoDoCard(run, []), /falha foi na montagem/);
 });
 
-test("agenteDaEsteira: o agente com esteira, o de id desenvolvedor primeiro; sem nenhum, null", (t) => {
+test("agenteDaEsteira: agent with pipeline, id desenvolvedor first; without any, null", (t) => {
   const raiz = pasta(t);
   mkdirSync(join(raiz, "config"));
   const gravar = (a) => writeFileSync(join(raiz, "config", "agentes.json"), JSON.stringify({ agentes: a }));
@@ -203,14 +203,14 @@ function cenario(t, { runs, cards = [], ...gh } = {}) {
   return { raiz, olhar, abertos, alertas, chamadas: falso.chamadas, arquivoDoEstado };
 }
 
-test("olhar: fora da VPS do deploy não chama o gh nem abre card", async (t) => {
+test("olhar: outside deploy VPS does not call gh or open card", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO] });
   assert.deepEqual(await c.olhar({ noDeploy: false }), { pulou: "sem deploy automático do motor aqui" });
   assert.equal(c.chamadas.length, 0);
   assert.equal(c.abertos.length, 0);
 });
 
-test("olhar: o repo vem do origin do motor, também com o apelido de host do ssh da VPS", async (t) => {
+test("olhar: repo comes from engine origin, also with VPS ssh host alias", async (t) => {
   const motor = pasta(t);
   execFileSync("git", ["init", "-q"], { cwd: motor });
   execFileSync("git", ["remote", "add", "origin", "git@github-motor:dono/motor.git"], { cwd: motor });
@@ -220,13 +220,13 @@ test("olhar: o repo vem do origin do motor, também com o apelido de host do ssh
   assert.equal(lista[lista.indexOf("--repo") + 1], "dono/motor");
 });
 
-test("olhar: sem agente com esteira ou sem dono, pula antes do gh", async (t) => {
+test("olhar: without pipeline agent or without owner, skips before gh", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO] });
   assert.deepEqual(await c.olhar({ agente: null }), { pulou: "nenhum agente com esteira" });
   assert.equal(c.chamadas.length, 0);
 });
 
-test("olhar: gh que falha só adia; nada terminado também", async (t) => {
+test("olhar: failing gh only postpones; nothing finished too", async (t) => {
   const c = cenario(t, { listaFalha: true });
   assert.deepEqual(await c.olhar(), { pulou: "o gh não leu as execuções" });
   const d = cenario(t, { runs: [{ ...RUN_VERMELHO, status: "in_progress" }] });
@@ -234,13 +234,13 @@ test("olhar: gh que falha só adia; nada terminado também", async (t) => {
   assert.equal(c.abertos.length + d.abertos.length, 0);
 });
 
-test("olhar: a última terminada verde não abre card", async (t) => {
+test("olhar: green last finished opens no card", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO, RUN_VERDE] });
   assert.deepEqual(await c.olhar(), { verde: 78 });
   assert.equal(c.abertos.length, 0);
 });
 
-test("olhar: a execução de uma PR de fora, vinda da main de um fork, não vira card", async (t) => {
+test("olhar: outside PR run, from a fork main, does not become card", async (t) => {
   const deFora = { ...RUN_VERMELHO, databaseId: 90, event: "pull_request", createdAt: "2026-12-21T06:10:00Z" };
   const c = cenario(t, { runs: [deFora, RUN_VERDE] });
   assert.deepEqual(await c.olhar(), { verde: 78 });
@@ -249,7 +249,7 @@ test("olhar: a execução de uma PR de fora, vinda da main de um fork, não vira
   assert.equal(c.abertos.length + d.abertos.length, 0);
 });
 
-test("olhar: vermelha abre um card no repo do motor com o link e os testes; a mesma execução não abre de novo", async (t) => {
+test("olhar: red opens card on engine repo with link and tests; same run does not reopen", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO], partes: { "suite-falhas-1": "ops/a.test.mjs › quebra\n", "suite-falhas-2": "site/b.test.mjs\nops/a.test.mjs › quebra\n" } });
   const r = await c.olhar();
   assert.deepEqual(r, { card: 101, run: 77, falhas: 2 });
@@ -272,7 +272,7 @@ test("olhar: vermelha abre um card no repo do motor com o link e os testes; a me
 // How GitHub answered on 23/12/2026, quota out: first job fails in seconds, without step, other skipped.
 const SEM_COTA = [{ name: "decidir", conclusion: "failure", steps: [] }, { name: "suite", conclusion: "skipped", steps: [] }];
 
-test("olhar: vermelha em que nenhum job rodou um passo (cota) não abre card: avisa o dono, uma vez por execução", async (t) => {
+test("olhar: red where no job ran a step (quota) opens no card: warns owner, once per run", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO], jobs: SEM_COTA });
   assert.deepEqual(await c.olhar(), { naoRodou: 77 });
   assert.deepEqual(await c.olhar(), { jaTratado: 77 });
@@ -280,7 +280,7 @@ test("olhar: vermelha em que nenhum job rodou um passo (cota) não abre card: av
   assert.deepEqual(c.alertas, [{ chave: "suite-noturna:nao-rodou", assunto: "suíte noturna não rodou", linhas: ["Os testes da noite não rodaram: o GitHub recusou. Confira Billing.", RUN_VERMELHO.url] }]);
 });
 
-test("olhar: alerta que não saiu é tentado de novo; a mesma execução rodada de novo e vermelha de verdade abre card", async (t) => {
+test("olhar: alert that did not go out is retried; same run rerun and really red opens card", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO], jobs: SEM_COTA });
   await c.olhar({ alertar: async () => "falhou" });
   assert.deepEqual(await c.olhar(), { naoRodou: 77 });
@@ -288,14 +288,14 @@ test("olhar: alerta que não saiu é tentado de novo; a mesma execução rodada 
   assert.equal((await c.olhar({ executar })).card, 101);
 });
 
-test("olhar: sem o artifact o card sai assim mesmo, só com o link", async (t) => {
+test("olhar: without artifact card still goes, with link only", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO], downloadFalha: true });
   const r = await c.olhar();
   assert.equal(r.falhas, null);
   assert.match(c.abertos[0].pedido, /Não consegui ler a lista/);
 });
 
-test("olhar: card da suíte ainda aberto segura a noite nova; fechado (feito, cancelado, conferir) deixa abrir", async (t) => {
+test("olhar: suite card still open holds new night; closed (done, cancelled, check) lets open", async (t) => {
   const aberto = { numero: 9, titulo: `${PREFIXO_DO_TITULO}: 2026-12-18`, estado: "fazendo" };
   const c = cenario(t, { runs: [RUN_VERMELHO], cards: [aberto, { numero: 8, titulo: "Outro pedido", estado: "na-fila" }] });
   assert.deepEqual(await c.olhar(), { cardAberto: 9, run: 77 });
@@ -309,14 +309,14 @@ test("olhar: card da suíte ainda aberto segura a noite nova; fechado (feito, ca
   }
 });
 
-test("olhar: noite vermelha nova depois de tratada abre outro card (o anterior já fechou)", async (t) => {
+test("olhar: new red night after handled opens another card (previous closed)", async (t) => {
   const c = cenario(t, { runs: [RUN_VERMELHO] });
   writeFileSync(c.arquivoDoEstado, JSON.stringify({ run: 70, card: 5 }));
   assert.equal((await c.olhar()).card, 101);
   assert.equal(JSON.parse(readFileSync(c.arquivoDoEstado, "utf8")).card, 101);
 });
 
-test("abrirCard: conversa com o pedido e card na fila com a etapa grill, no repo pedido (banco de verdade)", { skip: semBanco }, async (t) => {
+test("abrirCard: conversation with request and card queued at grill stage, on asked repo (real database)", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = pasta(t);
   const pedido = pedidoDoCard(RUN_VERMELHO, ["ops/a.test.mjs › quebra"]);
@@ -336,7 +336,7 @@ test("abrirCard: conversa com o pedido e card na fila com a etapa grill, no repo
   assert.deepEqual(await eventos(banco, card.numero), []);
 });
 
-test("olhar de ponta a ponta no banco: um card só, mesmo com o estado perdido, enquanto ele está aberto", { skip: semBanco }, async (t) => {
+test("olhar end to end in database: one card only, even with lost state, while open", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = pasta(t);
   const falso = ghFalso({ runs: [RUN_VERMELHO] });

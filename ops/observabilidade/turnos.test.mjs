@@ -16,7 +16,7 @@ const T0 = Date.UTC(2026, 10, 3, 12, 0, 0);
 const base = { quando: T0, pessoa: "ana", agente: "zq-inventado-7", canal: "painel", motor: "openclaw", modelo: "provedor-x/modelo-y", sessao: UUID, conversa: UUID, duracaoMs: 1200, resultado: "ok" };
 const uma = async (entrada) => { const m = turnosEmMemoria(); await m.registrar({ ...base, ...entrada }); return m.linhas[0]; };
 
-test("a linha: colunas, nomes e números; o que não tem forma sai nulo", async () => {
+test("the line: columns, names and numbers; what has no shape comes null", async () => {
   const l = await uma({ primeiraMs: 300.4, entrada: 10, saida: 2, cacheLido: 5, cacheEscrito: 0, custo: 0.0123, ferramentas: [{ nome: "Lendo arquivos", n: 2, erros: 1, ms: 40.6 }] });
   assert.deepEqual(l, {
     quando: new Date(T0), pessoa: "ana", agente: "zq-inventado-7", canal: "painel", motor: "openclaw", modelo: "provedor-x/modelo-y", sessao: UUID, conversa: UUID, rotina: null, card: null, etapa: null,
@@ -27,11 +27,11 @@ test("a linha: colunas, nomes e números; o que não tem forma sai nulo", async 
   assert.deepEqual(torta.ferramentas, []);
 });
 
-test("`sessao` é o nome do arquivo de passos, também quando a sessão tem dois-pontos", async () => {
+test("`sessao` is steps file name, also when session has colon", async () => {
   assert.equal((await uma({ sessao: "agent:ana:telegram:direct:123" })).sessao, "agent_ana_telegram_direct_123");
 });
 
-test("canal, motor, resultado e pessoa errados não entram; a mesma resposta entra uma vez", async () => {
+test("wrong channel, engine, result and person do not enter; same answer enters once", async () => {
   const m = turnosEmMemoria();
   for (const ruim of [{ canal: "email" }, { motor: "outro" }, { resultado: "mais ou menos" }, { pessoa: "" }, { agente: "Nome Com Espaço" }, { sessao: "" }, { quando: "ontem" }]) await assert.rejects(m.registrar({ ...base, ...ruim }), undefined, JSON.stringify(ruim));
   assert.equal(await m.registrar(base), true);
@@ -39,7 +39,7 @@ test("canal, motor, resultado e pessoa errados não entram; a mesma resposta ent
   assert.equal(m.linhas.length, 1);
 });
 
-test("motivo e erro só existem na falha; a frase sai limpa, com até 200 letras e sem segredo", async () => {
+test("reason and error only exist on failure; sentence comes clean, up to 200 letters and without secret", async () => {
   const ok = await uma({ motivo: "tempo", erro: "não devia estar aqui" });
   assert.deepEqual([ok.motivo, ok.erro], [null, null]);
   const parado = await uma({ resultado: "parado", motivo: "tempo", erro: "x" });
@@ -53,12 +53,12 @@ test("motivo e erro só existem na falha; a frase sai limpa, com até 200 letras
   assert.ok(!(await uma({ resultado: "falhou", motivo: "login", erro: `a chave ${segredo} não vale` })).erro.includes("sk-ant"));
 });
 
-test("ferramenta: só rótulo da lista fechada; o que leva comando vira Trabalhando e soma lá", async () => {
+test("tool: only closed list label; what carries command becomes Trabalhando and sums there", async () => {
   const l = await uma({ ferramentas: [{ nome: "rm -rf /casa", n: 1, erros: 0, ms: 5 }, { nome: "Trabalhando", n: 2, erros: 1, ms: 5 }, { nome: "Procurando nos arquivos", n: 1, erros: 0, ms: 1 }, { nome: "Lendo arquivos", n: 0, erros: 0, ms: 0 }] });
   assert.deepEqual(l.ferramentas, [{ nome: "Trabalhando", n: 3, erros: 1, ms: 10 }, { nome: "Procurando nos arquivos", n: 1, erros: 0, ms: 1 }]);
 });
 
-test("rotuloFechado: o da lista, a delegação sem o nome do agente, o nome da tool dos passos antigos, e nada além disso", () => {
+test("rotuloFechado: list one, delegation without agent name, old steps tool name, and nothing else", () => {
   assert.equal(rotuloFechado("Lendo arquivos"), "Lendo arquivos");
   assert.equal(rotuloFechado("Seguindo um procedimento"), "Seguindo um procedimento");
   assert.equal(rotuloFechado("Perguntei ao Zé dos Testes"), "Perguntando a um agente");
@@ -69,7 +69,7 @@ test("rotuloFechado: o da lista, a delegação sem o nome do agente, o nome da t
   assert.equal(rotuloFechado(undefined, undefined), "Trabalhando");
 });
 
-test("motivoDaFalha: o texto cru de cada motor vira uma das sete palavras", () => {
+test("motivoDaFalha: each engine raw text becomes one of seven words", () => {
   const casos = {
     limite: ["429 Too Many Requests", "You've hit your weekly limit · resets Monday", "HTTP 402: Insufficient Balance", "rate_limit_error", "O Claude bateu o limite semanal da assinatura."],
     login: ["API Error: 401 invalid x-api-key", "Please run /login · API Error: 403", "OAuth token has expired", "O login do Claude expirou."],
@@ -84,7 +84,7 @@ test("motivoDaFalha: o texto cru de cada motor vira uma das sete palavras", () =
   for (const m of MOTIVOS) assert.ok(FRASES[m] && FRASES[m].length <= 200, m);
 });
 
-test("coletor: ferramentas por rótulo, sem o envelope, sem a que espera o sim e sem a que pulou para o meio", () => {
+test("collector: tools by label, without envelope, yes-waiting one and one that jumped midway", () => {
   const c = criarColetor({ inicio: 1000 });
   const fim = (id, rotulo, mais = {}) => c.evento({ tipo: "passo", fase: "fim", id, rotulo, ms: 10, ok: true, ...mais }, 2000);
   c.evento({ tipo: "parcial", texto: "", pensamento: "hmm" }, 1100);
@@ -100,7 +100,7 @@ test("coletor: ferramentas por rótulo, sem o envelope, sem a que espera o sim e
   assert.equal(c.primeira(), 400, "o pensamento não é o primeiro sinal; o passo é");
 });
 
-test("coletor: tokens do resumo; sem ele, das chamadas, uma vez cada", () => {
+test("collector: digest tokens; without it, from calls, once each", () => {
   const c = criarColetor({ inicio: 0 });
   c.evento({ tipo: "modelo", fase: "fim", id: "modelo-1", desde: 1, ms: 1, entrada: 5, cacheLido: 100 }, 1);
   c.evento({ tipo: "modelo", fase: "fim", id: "modelo-1", desde: 1, ms: 2, entrada: 5, cacheLido: 100 }, 2);
@@ -112,7 +112,7 @@ test("coletor: tokens do resumo; sem ele, das chamadas, uma vez cada", () => {
   assert.equal(criarColetor({ inicio: 0 }).primeira(), null);
 });
 
-test("registrarTurno nunca lança: sem banco não faz nada, com erro devolve false", async (t) => {
+test("registrarTurno never throws: without database does nothing, on error returns false", async (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "turnos-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true }));
   assert.equal(turnosDe(raiz), null);
@@ -127,7 +127,7 @@ test("registrarTurno nunca lança: sem banco não faz nada, com erro devolve fal
   assert.equal(m.linhas.length, 1);
 });
 
-test("memória: limparAntigos tira o que passou da retenção", async () => {
+test("memory: limparAntigos removes what passed retention", async () => {
   const m = turnosEmMemoria({ agora: () => T0 });
   await m.registrar({ ...base, quando: T0 - (DIAS_RETENCAO + 1) * 86_400_000 });
   await m.registrar({ ...base, quando: T0 - (DIAS_RETENCAO - 1) * 86_400_000 });
@@ -136,7 +136,7 @@ test("memória: limparAntigos tira o que passou da retenção", async () => {
   assert.equal(await m.maisVelho(), T0 - (DIAS_RETENCAO - 1) * 86_400_000);
 });
 
-test("no banco: grava igual à memória, não repete, e a retenção apaga só o velho", { skip: semBanco }, async (t) => {
+test("in database: writes same as memory, does not repeat, and retention deletes only old", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const noBanco = turnosNoBanco(async () => banco), m = turnosEmMemoria();
   assert.equal(await noBanco.maisVelho(), null);
@@ -158,7 +158,7 @@ test("no banco: grava igual à memória, não repete, e a retenção apaga só o
   assert.equal(Number((await banco.consultar("select count(*) as n from turnos")).rows[0].n), 3);
 });
 
-test("a limpeza do timer apaga os dois registros, cada um na sua idade, e a falha de um não segura o outro", async () => {
+test("timer cleanup deletes both registries, each at own age, and one failing does not hold other", async () => {
   const apagou = [];
   const banco = (quebra) => async () => ({ consultar: async (sql, [dias]) => { const tabela = /from (\w+)/.exec(sql)[1]; if (tabela === quebra) throw new Error("fora"); apagou.push([tabela, dias]); return { rowCount: 1 }; } });
   await limparRegistros(banco());
@@ -168,7 +168,7 @@ test("a limpeza do timer apaga os dois registros, cada um na sua idade, e a falh
 });
 
 // Gateway loads record from a copy of ops/ without the .sql. Child process does same path: copy, BRAIN_MOTOR and a reply.
-test("o registro grava de uma cópia do código, como no gateway, e a falha vai ao log uma vez", { skip: semBanco }, async (t) => {
+test("registry writes from a code copy, as on gateway, and failure goes to log once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t), motor = join(import.meta.dirname, "..", "..");
   const copia = mkdtempSync(join(motor, ".copia-turnos-")); t.after(() => rmSync(copia, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const parte of ["ops", "site"]) cpSync(join(motor, parte), join(copia, parte), { recursive: true, filter: (de) => statSync(de).isDirectory() || (/\.(mjs|json)$/.test(de) && !/\.test\.mjs$/.test(de)) });

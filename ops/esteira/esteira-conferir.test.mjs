@@ -20,7 +20,7 @@ const SO_QA = { qa: true };
 const UB = "AcmeLabs/caixa-de-ferramentas";
 const MOTIVO_UB = qaBarrado(UB, { qaBarrado: [UB] });
 
-test("tudo ligado: um tique roda Dev, Review e QA, nessa ordem, e o card fica pr-pronta com os critérios do QA e No findings.", { skip: semBanco }, async (t) => {
+test("all on: a tick runs Dev, Review and QA, in this order, and card becomes pr-pronta with QA criteria and No findings.", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, alcanca: DO_DONO, env: { PAINEL_DOMINIO: "painel.exemplo.com" } });
   const card = await cardEm(m, banco);
@@ -49,7 +49,7 @@ test("tudo ligado: um tique roda Dev, Review e QA, nessa ordem, e o card fica pr
   assert.equal(m.esteira.vivo(card.numero), false);
 });
 
-test("QA com C2 fail: volta à fila na etapa dev com volta 1 e o evento volta; o Dev seguinte recebe a linha de C2; a checagem verde não zera, a PR zera", { skip: semBanco }, async (t) => {
+test("QA with C2 fail: returns to queue at dev stage with round 1 and event volta; next Dev gets C2 line; green check does not zero, PR does", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qa = 0;
   const voltasNoQa = [];
@@ -96,7 +96,7 @@ async function cardDoC10(m, banco, { fala = true } = {}) {
   return card;
 }
 
-test("card 10: o spec diz que não altera o repo, o dono pede a limpeza depois do plano; o Dev é mandado atualizar o spec e o QA, com a fala, não barra", { skip: semBanco }, async (t) => {
+test("card 10: spec says no repo change, owner asks cleanup after plan; Dev told to update spec and QA, with talk, does not bar", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, rodar: {
     // The fake QA follows the request: with the owner's word and the rule, criterion 2 goes superseded; without them, bars as on card 10.
@@ -116,7 +116,7 @@ test("card 10: o spec diz que não altera o repo, o dono pede a limpeza depois d
   assert.match(m.entregas[0].corpo, /C2 Request must not change repo files — superseded by the owner/);
 });
 
-test("card 10 sem fala do dono depois do plano: o critério do spec vale como antes e o QA devolve ao Dev, sem perguntar nada", { skip: semBanco }, async (t) => {
+test("card 10 without owner talk after plan: spec criterion counts as before and QA returns to Dev, asking nothing", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: SO_QA, rodar: { qa: (o) => escrever(o, "qa.md", QA_C10_BARRA) } });
   const card = await cardDoC10(m, banco, { fala: false });
@@ -131,7 +131,7 @@ test("card 10 sem fala do dono depois do plano: o critério do spec vale como an
   assert.equal((await tipos(banco, card.numero, "pergunta")).length, 0);
 });
 
-test("card 10, rede do servidor: o QA ainda manda desfazer o que o dono pediu; o card para e pergunta a ele. Manter: o Dev não desfaz e o QA roda de novo", { skip: semBanco }, async (t) => {
+test("card 10, server net: QA still says undo what owner asked; card stops and asks owner. Keep: Dev does not undo and QA runs again", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qas = 0;
   const m = montar(t, banco, { etapas: SO_QA, rodar: { qa: (o) => escrever(o, "qa.md", ++qas === 1 ? QA_C10_BARRA : QA_C10_SUPERADO) } });
@@ -162,7 +162,7 @@ test("card 10, rede do servidor: o QA ainda manda desfazer o que o dono pediu; o
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 
-test("card 10, rede do servidor: Desfazer leva ao Dev a volta do QA, como antes da pergunta", { skip: semBanco }, async (t) => {
+test("card 10, server net: Undo takes QA round to Dev, as before question", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qas = 0;
   const m = montar(t, banco, { etapas: SO_QA, rodar: { qa: (o) => escrever(o, "qa.md", ++qas === 1 ? QA_C10_BARRA : QA_C10_SUPERADO) } });
@@ -190,7 +190,7 @@ async function c10NaPergunta(t, banco, extra = {}) {
   return { m, card, rotas, ler, escreverNa };
 }
 
-test("card 10 pela rota do painel: a pergunta de desfazer é a pergunta aberta do card travado, com as duas opções; Manter pela rota reabre o Dev sem desfazer", { skip: semBanco }, async (t) => {
+test("card 10 by dashboard route: undo question is open question of blocked card, two options; Keep by route reopens Dev without undoing", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { m, card, rotas, ler, escreverNa } = await c10NaPergunta(t, banco);
   const lido = await ler();
@@ -216,7 +216,7 @@ test("card 10 pela rota do painel: a pergunta de desfazer é a pergunta aberta d
   assert.equal(fim.perguntaAberta, null);
 });
 
-test("card 10 pela rota do painel: Desfazer pela rota leva a volta do QA ao Dev; o Retomar sem responder também, e a pergunta sai da tela", { skip: semBanco }, async (t) => {
+test("card 10 by dashboard route: Undo by route takes QA round to Dev; Resume without answer too, and question leaves screen", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await c10NaPergunta(t, banco);
   const { id } = (await a.ler()).perguntaAberta;
@@ -238,7 +238,7 @@ test("card 10 pela rota do painel: Desfazer pela rota leva a volta do QA ao Dev;
   assert.doesNotMatch(b.m.chamadas[2].texto, /Não desfaça nada/);
 });
 
-test("card 10 pelo Telegram: a pergunta de desfazer chega com as duas opções (e não a linha de Travou); \"manter\" responde a ela e o Dev não desfaz", { skip: semBanco }, async (t) => {
+test("card 10 by Telegram: undo question arrives with two options (not Travou line); \"manter\" answers it and Dev does not undo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const tg = [], principal = [], focos = [];
   let m = null;
@@ -267,7 +267,7 @@ test("card 10 pelo Telegram: a pergunta de desfazer chega com as duas opções (
 });
 
 // Final review, FI1: a red check mid QA and Review phase does not erase what QA sent back.
-test("QA com C2 fail e a volta do Dev deixa a checagem vermelha: o Dev seguinte recebe o C2 e a saída da checagem", { skip: semBanco }, async (t) => {
+test("QA with C2 fail and Dev round leaves check red: next Dev gets C2 and check output", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qa = 0;
   const m = montar(t, banco, { etapas: SO_QA, checar: [{ ok: true, saida: "ok", assinatura: "" }, vermelha("FAIL x.test")], rodar: {
@@ -291,7 +291,7 @@ test("QA com C2 fail e a volta do Dev deixa a checagem vermelha: o Dev seguinte 
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 
-test("Review com R1 bloqueante e a volta do Dev deixa a checagem vermelha: o Dev seguinte ainda pode discordar de R1", { skip: semBanco }, async (t) => {
+test("Review with blocking R1 and Dev round leaves check red: next Dev can still disagree with R1", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let dev = 0;
   const R1 = "- R1 [blocking] src/a.mjs:12 — falta tratar o arquivo vazio";
@@ -312,7 +312,7 @@ test("Review com R1 bloqueante e a volta do Dev deixa a checagem vermelha: o Dev
 });
 
 // Final review, FI3: spec with repeated criterion reaches QA (card from before the rule, spec edited after Product).
-test("spec com critério repetido no QA: o card trava na etapa qa sem reabrir o QA", { skip: semBanco }, async (t) => {
+test("spec with repeated criterion in QA: card blocks at qa stage without reopening QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: SO_QA });
   const card = await cardEm(m, banco, {}, { spec: "## Critérios de aceite\n\n1. CSV. Como verificar: a\n1. PDF. Como verificar: b\n" });
@@ -325,7 +325,7 @@ test("spec com critério repetido no QA: o card trava na etapa qa sem reabrir o 
 });
 
 // Final review, FI2: expired question in a background stage does not leave the card in fazendo without a run.
-test("pergunta do QA que expira: o card trava com o aviso e solta a vaga; a resposta tardia não entrega; o Retomar reabre o QA", { skip: semBanco }, async (t) => {
+test("expiring QA question: card blocks with notice and frees slot; late answer does not deliver; Resume reopens QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const enviados = [];
   const avisos = criarAvisos({ enviarAoDono: async (x) => { enviados.push(x); }, env: {} });
@@ -362,7 +362,7 @@ test("pergunta do QA que expira: o card trava com o aviso e solta a vaga; a resp
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 
-test("Review com R1 [blocking] três vezes no mesmo arquivo: trava com 'a mesma falha 3 vezes'", { skip: semBanco }, async (t) => {
+test("Review with R1 [blocking] three times same file: blocks with 'a mesma falha 3 vezes'", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let n = 0;
   const m = montar(t, banco, { etapas: TUDO, rodar: { review: (o) => escrever(o, "review.md", REVIEW(`- R1 [blocking] src/a.mjs:${10 + n++} — quebra o critério 1`)) } });
@@ -384,7 +384,7 @@ test("Review com R1 [blocking] três vezes no mesmo arquivo: trava com 'a mesma 
   assert.equal(m.entregas.length, 0);
 });
 
-test("QA vermelho no mesmo critério três vezes trava com 'a mesma falha 3 vezes'; 5 voltas somando checagem, QA e Review travam", { skip: semBanco }, async (t) => {
+test("red QA on same criterion three times blocks with 'a mesma falha 3 vezes'; 5 rounds adding check, QA and Review block", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const sempre = montar(t, banco, { etapas: SO_QA, rodar: { qa: (o) => escrever(o, "qa.md", QA({ 1: "fail" })) } });
   const a = await cardEm(sempre, banco);
@@ -412,7 +412,7 @@ test("QA vermelho no mesmo critério três vezes trava com 'a mesma falha 3 veze
   assert.deepEqual((await tipos(banco, b.numero, "volta")).map((e) => e.dados.origem), ["checagem", "qa", "review", "checagem", "qa"]);
 });
 
-test("spec com 2 tickets e 2 critérios, com QA: o ticket 1 fecha na checagem verde; o QA só roda no fim, e a volta dele vai ao Dev sem ticket só", { skip: semBanco }, async (t) => {
+test("spec with 2 tickets and 2 criteria, with QA: ticket 1 closes on green check; QA only runs at end, and its round goes to Dev without loose ticket", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qa = 0;
   const voltasNoQa = [];
@@ -453,7 +453,7 @@ test("spec com 2 tickets e 2 critérios, com QA: o ticket 1 fecha na checagem ve
   assert.match(m.entregas[0].corpo, /- \[x\] C1 Critério 1[^\n]*\n- \[x\] C2 Critério 2/);
 });
 
-test("QA que mexe no worktree: o rastreado vai para o stash e todo não rastreado que ele criou sai (o que já estava fica); o card segue para a PR", { skip: semBanco }, async (t) => {
+test("QA touching worktree: tracked goes to stash and every untracked it created leaves (what was there stays); card goes to PR", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let m;
   m = montar(t, banco, { etapas: TUDO, rodar: { qa: (o) => { m.git.sujo = true; m.git.novos.push("notas.txt", "docs/fundo/x.png"); PADRAO.qa(o); } } });
@@ -475,7 +475,7 @@ test("QA que mexe no worktree: o rastreado vai para o stash e todo não rastread
   assert.equal(m.descartes[1].rotulo, `esteira ${card.numero} qa volta 0`);
 });
 
-test("trava em vez de seguir: commit do Dev com erro, QA que commita, limpeza que falha, HEAD ilegível e foto que falha", { skip: semBanco }, async (t) => {
+test("blocks instead of going on: Dev commit with error, QA that commits, failing cleanup, unreadable HEAD and failing photo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const casos = [
     { nome: "commit", ciclo: { commitarCard: async () => ({ mudou: false, erro: "index.lock existe" }) }, motivo: /^O commit da volta falhou: index\.lock existe$/, etapas: ["dev"] },
@@ -499,7 +499,7 @@ test("trava em vez de seguir: commit do Dev com erro, QA que commita, limpeza qu
   }
 });
 
-test("QA que cria arquivo e termina com erro: depois do Retomar, o QA novo usa a foto da sessão que falhou e o arquivo não chega à PR", { skip: semBanco }, async (t) => {
+test("QA creating file and ending in error: after Resume, new QA uses failed session photo and file does not reach PR", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let m, qa = 0;
   const entregues = [];
@@ -526,7 +526,7 @@ test("QA que cria arquivo e termina com erro: depois do Retomar, o QA novo usa a
   assert.deepEqual((await tipos(banco, card.numero, "apagados"))[0].dados.arquivos, ["servidor.log"]);
 });
 
-test("qa.md velho não passa: o começo novo do QA guarda o anterior como qa-volta-<n>.md; o reabrir do pronta não guarda de novo", { skip: semBanco }, async (t) => {
+test("old qa.md does not pass: new QA start keeps previous as qa-volta-<n>.md; reopening pronta does not keep again", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qa = 0;
   const m = montar(t, banco, { etapas: SO_QA, rodar: {
@@ -548,7 +548,7 @@ test("qa.md velho não passa: o começo novo do QA guarda o anterior como qa-vol
   assert.equal(m.entregas.length, 0);
 });
 
-test("seguir sem vaga para o QA (409): o card espera na fila na etapa qa, e o tique seguinte o começa", { skip: semBanco }, async (t) => {
+test("proceeding without slot for QA (409): card waits in queue at qa stage, and next tick starts it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltarDev;
   const devPreso = new Promise((r) => { soltarDev = r; });
@@ -575,7 +575,7 @@ test("seguir sem vaga para o QA (409): o card espera na fila na etapa qa, e o ti
   assert.equal((await lerCard(banco, a.numero)).estado, "pr-pronta");
 });
 
-test("card com tela: o QA recebe o navegador com prints e perfil na pasta do card; o Dev e o Review, não; a PR leva o link da página de prints", { skip: semBanco }, async (t) => {
+test("card with screen: QA gets browser with screenshots and profile in card folder; Dev and Review no; PR carries screenshots page link", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, alcanca: DO_DONO, env: { PAINEL_DOMINIO: "painel.exemplo.com" }, rodar: { qa: (o) => {
     mkdirSync(o.navegador.saida, { recursive: true });
@@ -592,7 +592,7 @@ test("card com tela: o QA recebe o navegador com prints e perfil na pasta do car
   assert.ok(m.entregas[0].corpo.includes(`## Screenshots\n\n- [All screenshots (1)](https://painel.exemplo.com/card/${card.numero}/prints)`));
 });
 
-test("Dev da rápida com tela: navegador próprio, e o perfil que sobrou sai; sem tela, ou só respondendo ao dono, não", { skip: semBanco }, async (t) => {
+test("rapid Dev with screen: own browser, and leftover profile leaves; without screen, or only answering owner, no", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, rodar: { dev: nunca } });
   const card = await cardEm(m, banco, { tela: true, nivel: "rapida" });
@@ -614,7 +614,7 @@ test("Dev da rápida com tela: navegador próprio, e o perfil que sobrou sai; se
   }
 });
 
-test("esforço: o QA da normal roda em médio e o resto no do card; na cuidadosa, tudo no do card", { skip: semBanco }, async (t) => {
+test("effort: normal QA runs medium and rest at card's; cuidadosa, all at card's", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [nivel, esperado] of [["normal", ["max", "max", "medium"]], [null, ["max", "max", "medium"]], ["cuidadosa", ["max", "max", "max"]]]) {
     const m = montar(t, banco, { etapas: TUDO });
@@ -626,7 +626,7 @@ test("esforço: o QA da normal roda em médio e o resto no do card; na cuidadosa
   }
 });
 
-test("modelo por etapa: grill, QA, review e segurança vão no Sonnet; o dev e o card de outro modelo ficam como estão", { skip: semBanco }, async (t) => {
+test("model per stage: grill, QA, review and security go on Sonnet; dev and other-model card stay", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: { ...TUDO, seguranca: true } });
   const c = await cardEm(m, banco, {});
@@ -645,7 +645,7 @@ test("modelo por etapa: grill, QA, review e segurança vão no Sonnet; o dev e o
   assert.deepEqual(d.chamadas.map((x) => x.card.modelo), d.chamadas.map(() => "claude-code-deepseek"));
 });
 
-test("skill que o nível não usa não trava: sem implement a rápida roda, sem code-review só a cuidadosa trava", { skip: semBanco }, async (t) => {
+test("skill level does not use does not block: without implement rapid runs, without code-review only cuidadosa blocks", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const skills = SKILLS.filter((s) => s !== "implement" && s !== "code-review");
   const rapida = montar(t, banco, { etapas: TUDO, skills });
@@ -663,7 +663,7 @@ test("skill que o nível não usa não trava: sem implement a rápida roda, sem 
   }
 });
 
-test("segunda rodada: o QA e o Review recebem o relatório e o commit da anterior e só conferem o que mudou", { skip: semBanco }, async (t) => {
+test("second round: QA and Review get previous report and commit and only check what changed", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, rodar: DUAS_RODADAS() });
   const card = await cardEm(m, banco, {}, { spec: SPEC2 });
@@ -688,7 +688,7 @@ test("segunda rodada: o QA e o Review recebem o relatório e o commit da anterio
   assert.match(readFileSync(join(pasta, guardado(rev2, "review")), "utf8"), /R1 \[blocking\]/);
 });
 
-test("segunda rodada: sem o relatório, com o commit fora da branch, ou no card que virou cuidadosa, o pedido é o inteiro; na cuidadosa de sempre, só o que mudou", { skip: semBanco }, async (t) => {
+test("second round: without report, commit outside branch, or card that became cuidadosa, request is whole; in always cuidadosa, only what changed", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const caso of ["sumido", "fora", "cuidadosa", "virou"]) {
     const rodar = DUAS_RODADAS();
@@ -708,7 +708,7 @@ test("segunda rodada: sem o relatório, com o commit fora da branch, ou no card 
   }
 });
 
-test("segunda rodada do QA interrompida: o retomar recebe o mesmo pedido, com o relatório da rodada que fechou", { skip: semBanco }, async (t) => {
+test("interrupted second QA round: retomar gets same request, with closed round report", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let vez = 0;
   const m = montar(t, banco, { etapas: { ...TUDO, review: false }, rodar: { qa: (o) => {
@@ -732,7 +732,7 @@ const MAIS_CUIDADO = "Isto mexe em login e senha. Vou conferir com mais cuidado.
 const niveis = async (banco, numero) => (await tipos(banco, numero, "nivel")).map((e) => e.dados);
 const andamentos = async (banco, numero) => (await tipos(banco, numero, "andamento")).map((e) => e.dados.texto);
 
-test("trava: rápida que mexe em login sobe para cuidadosa e ganha a revisão inteira e o QA, com uma linha só", { skip: semBanco }, async (t) => {
+test("lock: rapid touching login rises to cuidadosa and gets whole review and QA, with one line only", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO });
   m.git.mudados = ["site/servidor/login.mjs", "src/a.mjs"];
@@ -746,7 +746,7 @@ test("trava: rápida que mexe em login sobe para cuidadosa e ganha a revisão in
   assert.equal((await andamentos(banco, card.numero)).filter((x) => x === MAIS_CUIDADO).length, 1);
 });
 
-test("trava: só CSS, imagem e tela não sobem; os prefixos do projeto sobem; card já cuidadosa trava sem falar", { skip: semBanco }, async (t) => {
+test("lock: CSS, image and screen only do not rise; project prefixes rise; already cuidadosa card locks without saying", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [nivel, mudados, sensivel, final, minimo, falas] of [
     ["rapida", ["site/publico/revy-tokens.css", "img/login.png"], undefined, "rapida", null, 0],
@@ -765,7 +765,7 @@ test("trava: só CSS, imagem e tela não sobem; os prefixos do projeto sobem; ca
   }
 });
 
-test("trava: o git fora não derruba a volta; a rápida vira normal e não volta, a cuidadosa fica", { skip: semBanco }, async (t) => {
+test("lock: git down does not take down round; rapid becomes normal and does not return, cuidadosa stays", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [nivel, final, falas] of [["rapida", "normal", 1], [null, null, 0], ["cuidadosa", "cuidadosa", 0]]) {
     const m = montar(t, banco, { etapas: TUDO, rodar: { qa: nunca } });
@@ -782,7 +782,7 @@ test("trava: o git fora não derruba a volta; a rápida vira normal e não volta
   }
 });
 
-test("trava: vale na volta aberta por mensagem com a PR pronta, e não desce quando o arquivo sai da mudança", { skip: semBanco }, async (t) => {
+test("lock: counts in round opened by message with PR ready, and does not descend when file leaves change", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO });
   const card = await cardEm(m, banco, { nivel: "rapida", estado: "pr-pronta", etapa: "review", pr: PR });
@@ -801,7 +801,7 @@ test("trava: vale na volta aberta por mensagem com a PR pronta, e não desce qua
   assert.equal((await niveis(banco, card.numero)).length, 1);
 });
 
-test("trava com o card cancelado no meio: não grava nível, evento nem linha", { skip: semBanco }, async (t) => {
+test("lock with card cancelled midway: writes no level, event or line", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let numero;
   const m = montar(t, banco, { etapas: TUDO, ciclo: { arquivosMudados: async () => { await mudar(banco, numero, { estado: "cancelado", despacho: null }); return ["src/login.mjs"]; } } });
@@ -813,7 +813,7 @@ test("trava com o card cancelado no meio: não grava nível, evento nem linha", 
   assert.equal(m.checagens.length, 0);
 });
 
-test("o dono troca o nível enquanto a trava grava: a trava ganha, nas duas ordens", { skip: semBanco }, async (t) => {
+test("owner changes level while lock writes: lock wins, in both orders", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [de, para] of [["rapida", "normal"], ["cuidadosa", "rapida"], ["normal", "cuidadosa"]]) {
     let m, numero, trocou = null;
@@ -833,7 +833,7 @@ test("o dono troca o nível enquanto a trava grava: a trava ganha, nas duas orde
   }
 });
 
-test("trocarNivel: grava e conta uma vez; igual não repete; inválido 400, sumido 404, fechado 409", { skip: semBanco }, async (t) => {
+test("trocarNivel: writes and counts once; equal does not repeat; invalid 400, missing 404, closed 409", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const { numero, despacho } = await cardEm(m, banco, { nivel: null });
@@ -853,7 +853,7 @@ test("trocarNivel: grava e conta uma vez; igual não repete; inválido 400, sumi
   await assert.rejects(m.esteira.trocarNivel({ numero, nivel: "rapida" }), (e) => e.status === 409);
 });
 
-test("rápida que vira normal com a revisão rodando: o QA que ela pulou roda antes da PR", { skip: semBanco }, async (t) => {
+test("rapid becoming normal with review running: skipped QA runs before PR", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [etapas, esperado] of [[TUDO, ["dev", "review", "qa"]], [{ ...TUDO, qa: false }, ["dev", "review"]]]) {
     let trocou = false;
@@ -869,7 +869,7 @@ test("rápida que vira normal com a revisão rodando: o QA que ela pulou roda an
   }
 });
 
-test("a PR abrindo: a troca em andamento acaba antes, e uma nova é recusada", { skip: semBanco }, async (t) => {
+test("PR opening: running swap finishes first, and new one refused", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar, recusa = null;
   const presa = new Promise((r) => { soltar = r; });
@@ -885,7 +885,7 @@ test("a PR abrindo: a troca em andamento acaba antes, e uma nova é recusada", {
   assert.deepEqual([c.estado, c.nivel], ["pr-pronta", "rapida"]);
 });
 
-test("normal que vira rápida com o QA na fila: o QA não roda e a PR não leva o relatório velho", { skip: semBanco }, async (t) => {
+test("normal becoming rapid with QA queued: QA does not run and PR does not carry old report", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO });
   const card = await cardEm(m, banco, { nivel: "normal", etapa: "qa" });
@@ -898,7 +898,7 @@ test("normal que vira rápida com o QA na fila: o QA não roda e a PR não leva 
   assert.match(m.entregas[0].corpo, /QA was not run/);
 });
 
-test("PR em repo público do dono ou privado de outra org: o corpo não tem o domínio do painel, a linha Card: nem o link dos prints", { skip: semBanco }, async (t) => {
+test("PR on owner public repo or another org private: body has no dashboard domain, Card: line or screenshots link", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const alcanca of [{ ...DO_DONO, privado: false }, { ...DO_DONO, dono: "acme-org" }, { erro: "HTTP 502" }]) {
     const m = montar(t, banco, { etapas: TUDO, alcanca, env: { PAINEL_DOMINIO: "painel.exemplo.com" }, rodar: { qa: (o) => {
@@ -922,7 +922,7 @@ test("PR em repo público do dono ou privado de outra org: o corpo não tem o do
   }
 });
 
-test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA nem prender a vaga; Retomar e recuperar não passam; fora da lista, o QA roda", { skip: semBanco }, async (t) => {
+test("repo barred in QA: by chain card blocks at qa stage without running QA or holding slot; Resume and recover do not pass; outside list, QA runs", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO });
   const ub = await cardEm(m, banco, {}, { repo: UB, projeto: "ub" });
@@ -967,7 +967,7 @@ test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA ne
   assert.ok(m.chamadas.some((x) => x.etapa === "qa" && x.card.numero === ub.numero));
 });
 
-test("criarCard num repo barrado no QA: o card nasce com o aviso do mesmo texto; com o QA desligado ou outro repo, sem aviso", { skip: semBanco }, async (t) => {
+test("criarCard on repo barred in QA: card born with notice of same text; with QA off or other repo, no notice", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   // Without slug in reach, the card keeps the requested name (UB or acme/app).
   const opcoes = (etapas) => ({ etapas, alcanca: { ok: true, permissao: "ADMIN", arquivado: false }, rodar: { grill: nunca },
@@ -989,7 +989,7 @@ test("criarCard num repo barrado no QA: o card nasce com o aviso do mesmo texto;
   await sem.esteira.ocioso();
 });
 
-test("vaga: com o card A na checagem, o tique não começa o B; quando A vira pr-pronta, o tique seguinte pega o B", { skip: semBanco }, async (t) => {
+test("slot: with card A in check, tick does not start B; when A becomes pr-pronta, next tick takes B", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar;
   const presa = new Promise((r) => { soltar = r; });
@@ -1016,7 +1016,7 @@ test("vaga: com o card A na checagem, o tique não começa o B; quando A vira pr
   assert.equal(m.chamadas[3].card.numero, b.numero);
 });
 
-test("Dev discorda de R2: trava sem checagem; decidirAchado descartar grava em decisoes.md, publica e devolve ao Dev; o R2 de novo não conta", { skip: semBanco }, async (t) => {
+test("Dev disagrees with R2: blocks without check; decidirAchado descartar writes decisoes.md, publishes and returns to Dev; R2 again does not count", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let dev = 0;
   const R2 = "- R2 [blocking] src/a.mjs:12 — falta tratar o arquivo vazio";
@@ -1061,7 +1061,7 @@ test("Dev discorda de R2: trava sem checagem; decidirAchado descartar grava em d
   assert.ok(existsSync(join(pastaDeTrabalho(m.raiz, card.numero), "review-volta-1.md")), "o review.md da rodada anterior ficou guardado");
 });
 
-test("decidirAchado: dois cliques ao mesmo tempo no mesmo achado, um vale e o outro dá 409; uma decisão e uma volta só", { skip: semBanco }, async (t) => {
+test("decidirAchado: two clicks at once same finding, one counts and other gives 409; one decision and one round only", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let dev = 0;
   const m = montar(t, banco, { etapas: TUDO, rodar: {
@@ -1081,7 +1081,7 @@ test("decidirAchado: dois cliques ao mesmo tempo no mesmo achado, um vale e o ou
   assert.equal((readFileSync(join(pastaDeTrabalho(m.raiz, card.numero), "decisoes.md"), "utf8").match(/- R2 \(volta 1\)/g) ?? []).length, 1);
 });
 
-test("duas discordâncias: a primeira decisão deixa o card travado; a segunda devolve ao Dev com as duas; card sem discordância dá 409", { skip: semBanco }, async (t) => {
+test("two disagreements: first decision leaves card blocked; second returns to Dev with both; card without disagreement gives 409", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let dev = 0;
   const m = montar(t, banco, { etapas: TUDO, rodar: {
@@ -1104,7 +1104,7 @@ test("duas discordâncias: a primeira decisão deixa o card travado; a segunda d
   await assert.rejects(m.esteira.decidirAchado({ numero: outro.numero, achado: "R1", decisao: "manter" }), (e) => e.status === 409);
 });
 
-test("retomar: card travado por 5 voltas zera os freios e volta à fila com a mensagem; com o dono, abre na hora; fora de travou dá 409", { skip: semBanco }, async (t) => {
+test("retomar: card blocked by 5 rounds zeroes brakes and returns to queue with message; with owner, opens at once; outside travou gives 409", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const preso = await cardEm(m, banco, { estado: "travou", motivo: "5 voltas sem passar na checagem", volta: 5, semProgresso: 1, falhas: { f1: 2 } });
@@ -1127,7 +1127,7 @@ test("retomar: card travado por 5 voltas zera os freios e volta à fila com a me
   assert.equal(m.chamadas[1].etapa, "grill");
 });
 
-test("retomar um card que travou ao abrir a PR depois do Review verde: tenta só a PR", { skip: semBanco }, async (t) => {
+test("retomar a card that blocked opening PR after green Review: only retries PR", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let falhar = true;
   const tentativas = [];
@@ -1146,7 +1146,7 @@ test("retomar um card que travou ao abrir a PR depois do Review verde: tenta só
   assert.match(tentativas[1].corpo, /## Review\n\nNo findings\./);
 });
 
-test("retomar só a PR quando ela lança: o card trava com o motivo e não fica em fazendo", { skip: semBanco }, async (t) => {
+test("retomar only PR when it throws: card blocks with reason and does not stay fazendo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let vez = 0;
   const m = montar(t, banco, { etapas: TUDO, ciclo: { entregarCard: async () => { if (++vez === 1) return { erro: "push recusado" }; throw new Error("gh caiu"); } } });
@@ -1159,7 +1159,7 @@ test("retomar só a PR quando ela lança: o card trava com o motivo e não fica 
   assert.equal(vez, 2);
 });
 
-test("QA no limite da conta: volta à fila na etapa qa com retomarEm; depois dele, o tique retoma o QA na mesma sessão", { skip: semBanco }, async (t) => {
+test("QA at account limit: returns to queue at qa stage with retomarEm; after it, tick resumes QA same session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const voltaEm = Date.now() + 3_600_000;
   let qa = 0;

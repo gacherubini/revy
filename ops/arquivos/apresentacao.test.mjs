@@ -39,7 +39,7 @@ const proposta = {
   encerramento: { titulo: "Uma boa ideia vira projeto quando a conta *fecha*.", nome: "Fulana", linhas: ["Sócia"] },
 };
 
-test("apresentação: página 16:9, capa, divisória, peças e encerramento no HTML", async () => {
+test("presentation: 16:9 page, cover, divider, pieces and closing in HTML", async () => {
   const html = await gerarHtml(raiz(), proposta);
   assert.match(html, /@page\{size:1280px 720px;margin:0\}/);
   assert.equal((html.match(/<section class="pg/g) ?? []).length, 1 + proposta.secoes.length + 1);
@@ -57,7 +57,7 @@ test("apresentação: página 16:9, capa, divisória, peças e encerramento no H
   assert.match(html, /class="pg encerramento"/);
 });
 
-test("apresentação: o rodapé padrão sai do conteúdo, sem nome de cliente", async () => {
+test("presentation: default footer comes from content, without client name", async () => {
   const html = await gerarHtml(raiz(), proposta);
   assert.match(html, /<footer><span>Proposta comercial<\/span>/);
   const sem = await gerarHtml(raiz(), { modelo: "apresentacao", titulo: "Revisão *anual*", secoes: [{ titulo: "A", paragrafos: ["x"] }] });
@@ -66,7 +66,7 @@ test("apresentação: o rodapé padrão sai do conteúdo, sem nome de cliente", 
   assert.match(com, /<footer><span>Meu rodapé<\/span>/);
 });
 
-test("apresentação: tabela longa continua nas páginas seguintes; resultado e nota só na última", async () => {
+test("presentation: long table continues on next pages; result and note only on last", async () => {
   const linhas = Array.from({ length: 30 }, (_, i) => [`Linha ${i}`, i]);
   const c = { modelo: "apresentacao", titulo: "Longa", secoes: [{ titulo: "Tabela", tabela: { colunas: ["Item", "Valor"], linhas, resultado: true, nota: "Nota final." } }] };
   const paginas = (await gerarHtml(raiz(), c)).split('<section class="pg com-tabela').slice(1);
@@ -77,7 +77,7 @@ test("apresentação: tabela longa continua nas páginas seguintes; resultado e 
   assert.match(paginas.at(-1), /Linha 29/);
 });
 
-test("apresentação: o que não cabe na página volta como erro para dividir a seção", async () => {
+test("presentation: what does not fit page returns as error to split section", async () => {
   const gera = (secao) => gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "html", conteudo: { modelo: "apresentacao", titulo: "X", secoes: [secao] } });
   await assert.rejects(gera({ titulo: "A", numeros: [{ valor: "1", rotulo: "a" }], pares: [{ termo: "b", texto: "c" }] }), /um bloco só/);
   await assert.rejects(gera({ titulo: "A", paragrafos: ["1", "2", "3", "4"] }), /até 3 por página/);
@@ -86,7 +86,7 @@ test("apresentação: o que não cabe na página volta como erro para dividir a 
   await assert.rejects(gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "html", conteudo: { modelo: "deck", titulo: "X", secoes: [] } }), /modelo: use/);
 });
 
-test("apresentação em Word e no relatório A4: as peças viram itens e parágrafos, sem asteriscos", async () => {
+test("presentation in Word and A4 report: pieces become items and paragraphs, without asterisks", async () => {
   const r = raiz();
   const html = await gerarHtml(r, { ...proposta, modelo: "relatorio" });
   assert.match(html, /<li>R\$ 12 bi: movimentados<\/li>/);
@@ -97,7 +97,7 @@ test("apresentação em Word e no relatório A4: as peças viram itens e parágr
   assert.match(doc, /R\$ 12 bi: movimentados/);
 });
 
-test("apresentação em PDF: páginas de 960 x 540 pt", { skip: !CHROME }, async () => {
+test("presentation in PDF: 960 x 540 pt pages", { skip: !CHROME }, async () => {
   const pdf = readFileSync((await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pdf", conteudo: proposta })).caminho, "latin1");
   assert.match(pdf, /\/MediaBox \[0 0 960 540\]/);
   assert.equal((pdf.match(/\/Type \/Page\b/g) ?? []).length, 1 + proposta.secoes.length + 1);
@@ -122,7 +122,7 @@ const comFotos = {
   ],
 };
 
-test("fotos: foto inteira, foto ao lado e mosaico entram embutidas no HTML", async () => {
+test("photos: whole photo, side photo and mosaic enter embedded in HTML", async () => {
   const html = await gerarHtml(raizComFotos(), comFotos);
   assert.match(html, /class="pg foto-inteira escuro"><img class="fundo" src="data:image\/png;base64,/);
   assert.match(html, /<p class="leg">Vista do lote<\/p>/);
@@ -134,7 +134,7 @@ test("fotos: foto inteira, foto ao lado e mosaico entram embutidas no HTML", asy
   assert.equal((html.match(/class="tile"/g) ?? []).length, 3);
 });
 
-test("fotos: caminho fora da pasta, formato errado e limites voltam como erro", async () => {
+test("photos: path outside folder, wrong format and limits return as error", async () => {
   const r = raizComFotos();
   const gera = (secao) => gerarArquivo({ raiz: r, pessoa: "ana", formato: "html", conteudo: { modelo: "apresentacao", titulo: "X", secoes: [secao] } });
   await assert.rejects(gera({ foto: { arquivo: "../fora.png" } }), /não pode subir de pasta/);
@@ -151,7 +151,7 @@ test("fotos: caminho fora da pasta, formato errado e limites voltam como erro", 
   await assert.rejects(gera({ mosaico: [F("a"), F("b")], itens: ["x"] }), /mosaico não leva itens/);
 });
 
-test("fotos: imagem inexistente ou que não é imagem dá erro sem expor o caminho ao usuário", async () => {
+test("photos: missing or non-image image errors without exposing path to user", async () => {
   const r = raizComFotos();
   writeFileSync(join(r, "Projects", "x", "falso.png"), "isto não é uma imagem");
   const gera = (a) => gerarHtml(r, { modelo: "apresentacao", titulo: "X", secoes: [{ foto: { arquivo: a } }] });
@@ -159,7 +159,7 @@ test("fotos: imagem inexistente ou que não é imagem dá erro sem expor o camin
   await assert.rejects(gera("Projects/x/falso.png"), /não é uma imagem/);
 });
 
-test("fotos: privado/ de outra pessoa e projeto que ela não vê respondem igual a não achada", async () => {
+test("photos: another person's privado/ and unseen project answer same as not found", async () => {
   const r = raizComFotos();
   mkdirSync(join(r, "privado", "beto"), { recursive: true });
   cpSync(LOGO, join(r, "privado", "beto", "foto.png"));
@@ -187,7 +187,7 @@ test("fotos: privado/ de outra pessoa e projeto que ela não vê respondem igual
   await assert.rejects(gera("arquivos/recebido.png", "beto"), /não achei essa imagem/);
 });
 
-test("fotos em Word, planilha, slides e relatório: viram legenda em texto e não quebram", async () => {
+test("photos in Word, spreadsheet, slides and report: become text caption and do not break", async () => {
   const r = raizComFotos();
   for (const formato of ["docx", "xlsx", "pptx"]) assert.ok((await gerarArquivo({ raiz: r, pessoa: "ana", formato, conteudo: comFotos })).bytes > 1000, formato);
   const html = await gerarHtml(r, { ...comFotos, modelo: "relatorio" });
@@ -195,7 +195,7 @@ test("fotos em Word, planilha, slides e relatório: viram legenda em texto e nã
   assert.doesNotMatch(html, /foto-inteira|class="tile"/);
 });
 
-test("fotos em PDF: as três peças geram páginas 16:9", { skip: !CHROME }, async () => {
+test("photos in PDF: three pieces generate 16:9 pages", { skip: !CHROME }, async () => {
   const pdf = readFileSync((await gerarArquivo({ raiz: raizComFotos(), pessoa: "ana", formato: "pdf", conteudo: comFotos })).caminho, "latin1");
   assert.match(pdf, /\/MediaBox \[0 0 960 540\]/);
   assert.equal((pdf.match(/\/Type \/Page\b/g) ?? []).length, 1 + comFotos.secoes.length);
@@ -211,7 +211,7 @@ function comDesignDe(r, pessoa, tokens, comLogo = true) {
   writeFileSync(join(pasta, "tokens.json"), JSON.stringify({ ...tokens, ...(comLogo ? { logo: `privado/${pessoa}/design/logo.png` } : {}) }));
 }
 
-test("design: o da pessoa vence o da instalação, que vence o padrão embutido", async () => {
+test("design: person's beats install's, which beats embedded default", async () => {
   const r = raiz();
   comDesignDe(r, "ana", roxo);
   const ana = lerTokens(r, "ana"), beto = lerTokens(r, "beto"), sem = lerTokens(mkdtempSync(join(tmpdir(), "vazia-")), "ana");
@@ -229,13 +229,13 @@ test("design: o da pessoa vence o da instalação, que vence o padrão embutido"
   assert.match(await gerarHtml(r, proposta, "beto"), /\.pg\.escuro\{background:#2E3D38/);
 });
 
-test("design: instalação nova, sem nenhum tokens.json, gera com o padrão em vez de dar erro", async () => {
+test("design: new install, without any tokens.json, generates with default instead of error", async () => {
   const r = mkdtempSync(join(tmpdir(), "nova-"));
   for (const formato of ["html", "docx", "xlsx", "pptx"]) assert.ok((await gerarArquivo({ raiz: r, pessoa: "ana", formato, conteudo: proposta })).bytes > 500, formato);
   assert.match(await gerarHtml(r, proposta), new RegExp(`\\.pg\\.escuro\\{background:${TOKENS_PADRAO.cores.verde}`));
 });
 
-test("design: um agente em nome de uma pessoa nunca usa o design de outra", async () => {
+test("design: agent on behalf of person never uses another's design", async () => {
   const r = raiz();
   comDesignDe(r, "ana", roxo);
   assert.equal(lerTokens(r, "beto").origem, "instalacao");
@@ -249,7 +249,7 @@ test("design: um agente em nome de uma pessoa nunca usa o design de outra", asyn
   assert.equal(beto.cores.verde, "#112233");
 });
 
-test("design: tokens da pessoa com cor ou fonte inválida caem no valor de reserva; arquivo ilegível cai para a instalação", () => {
+test("design: person tokens with invalid color or font fall to reserve value; unreadable file falls to install", () => {
   const r = raiz();
   comDesignDe(r, "ana", { cores: { verde: "red; background:url(x)", laranja: "#abc" }, fontes: { texto: "a;b{}" } });
   const t = lerTokens(r, "ana");

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ferramentasDoAdaptador, criarLeituras, cacheEmDisco, contasDoDono, criarServidor, ErroDeUso } from './composio-mcp.mjs';
 
-test('o adaptador nunca deixa o agente escolher um executor nem tool fora da lista', async () => {
+test('adapter never lets agent pick an executor or tool outside list', async () => {
   const chamadas = [];
   const tools = ['GMAIL_FETCH_EMAILS', 'GOOGLEDRIVE_FIND_FILE'];
   const leituras = criarLeituras({ tools, chamar: async (name, args) => {
@@ -20,14 +20,14 @@ test('o adaptador nunca deixa o agente escolher um executor nem tool fora da lis
   for (const t of ['COMPOSIO_REMOTE_BASH_TOOL', 'COMPOSIO_MULTI_EXECUTE_TOOL', 'GOOGLESHEETS_EXECUTE_SQL']) assert.throws(() => criarLeituras({ tools: [t] }), /explícitas/, t);
 });
 
-test('escrita escolhida aparece marcada como ação com efeito', async () => {
+test('chosen write shows marked as effect action', async () => {
   const tools = ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL'];
   const lista = await criarLeituras({ tools, chamar: async () => ({ content: [{ type: 'text', text: JSON.stringify({ data: { tool_schemas: Object.fromEntries(tools.map(t => [t, { input_schema: { type: 'object' }, description: 'x' }])) } }) }] }) }).listar();
   assert.deepEqual(lista.map(t => [t.name, t.annotations.readOnlyHint, t.annotations.destructiveHint]), [['GMAIL_FETCH_EMAILS', true, false], ['GMAIL_SEND_EMAIL', false, true]]);
   assert.match(lista[1].description, /sim/);
 });
 
-test('tool sem definição fica de fora (com aviso uma vez) e as outras seguem listadas', async () => {
+test('tool without definition stays out (warns once) and others stay listed', async () => {
   const tools = ['GMAIL_FETCH_EMAILS', 'GMAIL_LIST_LABELS'];
   const avisos = [], velho = console.error; console.error = (m) => avisos.push(String(m));
   try {
@@ -44,7 +44,7 @@ const DIA = 24 * 3600_000;
 const resposta = (tools) => ({ content: [{ type: 'text', text: JSON.stringify({ data: { tool_schemas: Object.fromEntries(tools.map(t => [t, { input_schema: { type: 'object' }, description: `d-${t}` }])) } }) }] });
 const memoria = (inicial = null) => { const c = { valor: inicial, gravou: 0 }; return { c, cache: { ler: () => c.valor, gravar: (v) => { c.valor = v; c.gravou++; } } }; };
 
-test('lista guardada há menos de 24 h não vai à rede', async () => {
+test('list stored less than 24 h does not hit network', async () => {
   const tools = ['GMAIL_FETCH_EMAILS', 'GOOGLEDRIVE_FIND_FILE'];
   const { c, cache } = memoria();
   let rede = 0;
@@ -56,7 +56,7 @@ test('lista guardada há menos de 24 h não vai à rede', async () => {
   assert.deepEqual(segunda, primeira);
 });
 
-test('lista velha ou sem uma das tools busca de novo; rede fora usa a velha', async () => {
+test('old or tool-missing list fetches again; network down uses old', async () => {
   const tools = ['GMAIL_FETCH_EMAILS', 'GOOGLEDRIVE_FIND_FILE'];
   const { c, cache } = memoria();
   await criarLeituras({ tools: ['GMAIL_FETCH_EMAILS'], chamar: async () => resposta(['GMAIL_FETCH_EMAILS']), cache, agora: () => 0 }).listar();
@@ -69,7 +69,7 @@ test('lista velha ou sem uma das tools busca de novo; rede fora usa a velha', as
   assert.equal(c.gravou, 2);
 });
 
-test('cache vencido responde sem esperar a rede e renova uma vez só', async () => {
+test('expired cache answers without waiting network and renews once', async () => {
   const tools = ['GMAIL_FETCH_EMAILS'];
   const { c, cache } = memoria();
   await criarLeituras({ tools, chamar: async () => resposta(tools), cache, agora: () => 0 }).listar();
@@ -82,7 +82,7 @@ test('cache vencido responde sem esperar a rede e renova uma vez só', async () 
   assert.equal(c.valor.quando, 2 * DIA);
 });
 
-test('renovação que falha mantém o cache antigo', async () => {
+test('failing renewal keeps old cache', async () => {
   const tools = ['GMAIL_FETCH_EMAILS'];
   const { c, cache } = memoria();
   await criarLeituras({ tools, chamar: async () => resposta(tools), cache, agora: () => 0 }).listar();
@@ -92,12 +92,12 @@ test('renovação que falha mantém o cache antigo', async () => {
   assert.equal(c.valor.quando, 0);
 });
 
-test('sem cache, a rede tem prazo', async () => {
+test('without cache, network has deadline', async () => {
   const l = criarLeituras({ tools: ['GMAIL_FETCH_EMAILS'], prazoMs: 20, chamar: () => new Promise(() => {}) });
   await assert.rejects(l.listar(), /não respondeu/);
 });
 
-test('cache em disco: grava em estado/, lê de volta e ignora arquivo corrompido', () => {
+test('disk cache: writes in estado/, reads back and ignores corrupted file', () => {
   const pasta = mkdtempSync(join(tmpdir(), 'composio-cache-'));
   const arquivo = join(pasta, 'estado', 'cache', 'composio-definicoes.json');
   const disco = cacheEmDisco(arquivo);
@@ -121,7 +121,7 @@ const sandbox = (tools, { contas = app => (app === 'gmail' ? contasGmail : null)
   return { chamadas, leituras: criarLeituras({ tools, chamar, contas }) };
 };
 
-test('duas contas do mesmo app: cada tool oferece os dois rótulos; app sem contas fica como antes', async () => {
+test('two accounts same app: each tool offers both labels; accountless app stays as before', async () => {
   const { leituras } = sandbox(['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE']);
   const lista = await leituras.listar();
   assert.deepEqual(lista.map(t => t.name), ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE']);
@@ -131,7 +131,7 @@ test('duas contas do mesmo app: cada tool oferece os dois rótulos; app sem cont
   assert.deepEqual(lista[2].inputSchema, { type: 'object' });
 });
 
-test('leitura com conta escolhida usa só ela; sem escolha consulta as duas e marca a origem', async () => {
+test('read with chosen account uses only it; without choice queries both and marks origin', async () => {
   const { leituras, chamadas } = sandbox(['GMAIL_FETCH_EMAILS']);
   await leituras.listar();
   await leituras.executar('GMAIL_FETCH_EMAILS', { query: 'x', conta: 'Pessoal2' });
@@ -141,7 +141,7 @@ test('leitura com conta escolhida usa só ela; sem escolha consulta as duas e ma
   await assert.rejects(leituras.executar('GMAIL_FETCH_EMAILS', { conta: 'outra' }), ErroDeUso);
 });
 
-test('escrita com duas contas exige a escolha; com uma só usa ela; app sem contas não manda account', async () => {
+test('write with two accounts requires choice; with one uses it; accountless app sends no account', async () => {
   const { leituras, chamadas } = sandbox(['GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE']);
   await assert.rejects(leituras.executar('GMAIL_SEND_EMAIL', { to: 'a@b.c' }), /de qual sai/);
   await leituras.executar('GMAIL_SEND_EMAIL', { to: 'a@b.c', conta: 'pessoal1' });
@@ -163,7 +163,7 @@ function raizComAgentes(agentes) {
 }
 const semRede = async () => { throw new Error('sem rede'); };
 
-test('contasDoDono: agente que não é a Revy só enxerga as contas da sua lista', async () => {
+test('contasDoDono: non-Revy agent only sees accounts of its list', async () => {
   const r = raizComAgentes(JSON.stringify({ agentes: { financas: { nome: 'Finanças', personagem: 'financas', faz: '', instrucoes: '', modelo: 'openclaw', contas: ['gmail_a', 'gmail_sumida'] } } }));
   const de = agente => contasDoDono({ raiz: r, pessoa: 'gustavo', agente, falante: 'gustavo', apps: ['gmail'], chamar: semRede });
   assert.deepEqual(await de('financas')('gmail'), [{ id: 'gmail_a', apelido: 'A' }]);
@@ -171,13 +171,13 @@ test('contasDoDono: agente que não é a Revy só enxerga as contas da sua lista
   assert.deepEqual((await de(undefined)('gmail')).map(c => c.id), ['gmail_a', 'gmail_b']);
 });
 
-test('contasDoDono: registro de agentes ilegível não libera conta ao agente', async () => {
+test('contasDoDono: unreadable agents registry releases no account to agent', async () => {
   const r = raizComAgentes('{ quebrado');
   const contas = contasDoDono({ raiz: r, pessoa: 'gustavo', agente: 'financas', falante: 'gustavo', apps: ['gmail'], chamar: semRede });
   assert.deepEqual(await contas('gmail'), []);
 });
 
-test('sem BRAIN_PESSOA o adaptador não libera conta nenhuma', async () => {
+test('without BRAIN_PESSOA adapter releases no account', async () => {
   const r = raizComAgentes(undefined);
   assert.deepEqual(await contasDoDono({ raiz: r, pessoa: '', agente: 'financas', apps: ['gmail'], chamar: semRede })('gmail'), []);
   assert.deepEqual(await contasDoDono({ raiz: r, pessoa: '', apps: ['gmail'], chamar: semRede })('gmail'), []);
@@ -192,14 +192,14 @@ function raizSemPessoas(composio) {
   writeFileSync(join(r, 'config', 'integracoes.json'), JSON.stringify({ composio: { modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'], ...composio } }));
   return r;
 }
-test('pessoas desligado: a Revy do dono mantém as contas e os rótulos do config, sem rede e sem gravar', async () => {
+test('pessoas off: owner Revy keeps config accounts and labels, without network and writing', async () => {
   const r = raizSemPessoas({ contas: [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'pessoal1' }, { app: 'gmail', conta: 'ca_bbb', rotulo: 'pessoal2' }] });
   const contas = contasDoDono({ raiz: r, pessoa: 'gustavo', falante: 'gustavo', apps: ['gmail'], chamar: semRede });
   assert.deepEqual(await contas('gmail'), [{ id: 'ca_aaa', apelido: 'pessoal1' }, { id: 'ca_bbb', apelido: 'pessoal2' }]);
   assert.equal(await contas('outlook'), null);
   assert.equal(existsSync(join(r, 'config', 'composio-contas.json')), false);
 });
-test('pessoas desligado: app sem conta listada no config fica na conta única (null) só para a Revy do dono', async () => {
+test('pessoas off: app without account listed in config stays single account (null) only for owner Revy', async () => {
   const r = raizSemPessoas({ tools: ['GMAIL_FETCH_EMAILS', 'GOOGLECALENDAR_FIND_EVENT'], contas: [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'pessoal1' }] });
   const de = (agente, falante) => contasDoDono({ raiz: r, pessoa: 'gustavo', agente, falante, apps: ['gmail', 'googlecalendar'], chamar: semRede });
   assert.equal(await de(undefined, 'gustavo')('googlecalendar'), null);
@@ -208,27 +208,27 @@ test('pessoas desligado: app sem conta listada no config fica na conta única (n
   assert.deepEqual(await de('revy', 'ana')('googlecalendar'), []);
   assert.deepEqual(await de('financas', 'ana')('googlecalendar'), []);
 });
-test('pessoas desligado e sem contas no config: a Revy do dono fica na conta única (null); agente, nada', async () => {
+test('pessoas off and no accounts in config: owner Revy stays single account (null); agent, nothing', async () => {
   const r = raizSemPessoas({});
   assert.equal(await contasDoDono({ raiz: r, pessoa: 'gustavo', apps: ['gmail'], chamar: semRede })('gmail'), null);
   assert.deepEqual(await contasDoDono({ raiz: r, pessoa: 'gustavo', agente: 'financas', falante: 'gustavo', apps: ['gmail'], chamar: semRede })('gmail'), []);
   assert.equal(existsSync(join(r, 'config', 'composio-contas.json')), false);
 });
 
-test('a Revy de colaborador não recebe conta, mesmo com BRAIN_PESSOA do dono', async () => {
+test('collaborator Revy gets no account, even with owner BRAIN_PESSOA', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe'] } });
   const revy = contasDoDono({ raiz: r, pessoa: 'chefe', agente: 'revy', falante: 'ana', apps: ['gmail'], chamar: semRede });
   assert.deepEqual(await ids(revy), []);
 });
 
-test('entrada que a regra nega não espera a Composio: Revy de colaborador devolve [] mesmo com a rede fora', async () => {
+test('entry rule denies does not wait Composio: collaborator Revy returns [] even with network down', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'] } });
   writeFileSync(join(r, 'config', 'composio-contas.json'), JSON.stringify({ migrado: false, contas: {}, pendentes: [] }));
   const revy = contasDoDono({ raiz: r, pessoa: 'chefe', agente: 'revy', falante: 'ana', apps: ['gmail'], chamar: semRede });
   assert.deepEqual(await ids(revy), []);
 });
 
-test('estado ilegível: registro de agentes, de pessoas, de donas ou integracoes.json fecha (nenhuma conta)', async () => {
+test('unreadable state: agents, people, owners registry or integracoes.json closes (no account)', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true } });
   writeFileSync(join(r, 'config', 'agentes.json'), '{ quebrado');
   assert.deepEqual(await ids(doFalante(r, 'chefe')), []);
@@ -243,7 +243,7 @@ test('estado ilegível: registro de agentes, de pessoas, de donas ou integracoes
   assert.deepEqual(await ids(doFalante(r4, 'chefe')), []);
 });
 
-test('BRAIN_SO_LEITURA: o adaptador do colaborador descarta a tool de escrita', () => {
+test('BRAIN_SO_LEITURA: collaborator adapter drops write tool', () => {
   const tools = ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL'];
   assert.deepEqual(ferramentasDoAdaptador(tools, true), ['GMAIL_FETCH_EMAILS']);
   assert.deepEqual(ferramentasDoAdaptador(tools, false), tools);
@@ -266,12 +266,12 @@ function raizDoisPortoes(pessoas) {
 const ids = async (contas) => (await contas('gmail')).map(c => c.id);
 const doFalante = (r, falante, agente = 'financas') => contasDoDono({ raiz: r, pessoa: 'chefe', agente, falante, apps: ['gmail'], chamar: semRede });
 
-test('BRAIN_FALANTE: o dono fica com todas as contas do agente, "Só minha" inclusive', async () => {
+test('BRAIN_FALANTE: owner gets all agent accounts, "Só minha" included', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe'] } });
   assert.deepEqual(await ids(doFalante(r, 'chefe')), ['gmail_equipe', 'gmail_equipe2', 'gmail_minha']);
 });
 
-test('BRAIN_FALANTE ausente ou vazio num agente: nenhuma conta (falha fechada); na Revy do dono, as dele', async () => {
+test('BRAIN_FALANTE missing or empty on agent: no account (fail closed); on owner Revy, owner\'s', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe'] } });
   assert.deepEqual(await ids(doFalante(r, undefined)), []);
   assert.deepEqual(await ids(doFalante(r, '')), []);
@@ -279,26 +279,26 @@ test('BRAIN_FALANTE ausente ou vazio num agente: nenhuma conta (falha fechada); 
   assert.deepEqual(await ids(revy), ['gmail_equipe', 'gmail_equipe2', 'gmail_minha']);
 });
 
-test('dois portões: id com outra caixa ou de outro app não passa', async () => {
+test('two gates: id with other case or other app does not pass', async () => {
   const caixa = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['GMAIL_EQUIPE', 'Gmail_Equipe2'] } });
   assert.deepEqual(await ids(doFalante(caixa, 'ana')), []);
   const outroApp = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe'] } });
   assert.deepEqual(await doFalante(outroApp, 'ana')('notion'), [], 'a conta do Gmail não vira conta do Notion');
 });
 
-test('BRAIN_FALANTE: o colaborador só vê a conta do agente que está na ficha dele e é da equipe', async () => {
+test('BRAIN_FALANTE: collaborator only sees agent account in their record and team\'s', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe', 'gmail_minha'] } });
   assert.deepEqual(await ids(doFalante(r, 'ana')), ['gmail_equipe']);
 });
 
-test('BRAIN_FALANTE: "Só minha" não chega ao colaborador nem pela união de antes; [] na ficha é nenhuma', async () => {
+test('BRAIN_FALANTE: "Só minha" does not reach collaborator even by earlier union; [] in record is none', async () => {
   const semLista = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'] } });
   assert.deepEqual(await ids(doFalante(semLista, 'ana')), ['gmail_equipe', 'gmail_equipe2']);
   const vazia = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: [] } });
   assert.deepEqual(await ids(doFalante(vazia, 'ana')), []);
 });
 
-test('BRAIN_FALANTE: agente não liberado, Revy, pessoa de fora ou registro ilegível não veem conta', async () => {
+test('BRAIN_FALANTE: unreleased agent, Revy, outsider or unreadable registry see no account', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { contas: ['gmail_equipe'] } });
   assert.deepEqual(await ids(doFalante(r, 'ana')), [], 'financas não é dela');
   assert.deepEqual(await ids(doFalante(r, 'ana', undefined)), [], 'Revy de colaborador');
@@ -308,7 +308,7 @@ test('BRAIN_FALANTE: agente não liberado, Revy, pessoa de fora ou registro ileg
   assert.deepEqual(await ids(contas), []);
 });
 
-test('contasDoDono passa o falante à regra', async () => {
+test('contasDoDono passes speaker to rule', async () => {
   const r = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_equipe2'] } });
   assert.deepEqual(await ids(doFalante(r, 'ana')), ['gmail_equipe2']);
 });
@@ -316,7 +316,7 @@ test('contasDoDono passa o falante à regra', async () => {
 // Search mode (BRAIN_COMPOSIO_BUSCA=1, the Claude Code chat): two tools replace the apps', same list and execution.
 const rpc = (responder) => { let id = 0; return (method, params) => responder({ jsonrpc: '2.0', id: ++id, method, params }); };
 
-test('modo busca: instrução com os apps da entrada, duas tools e app sem conta fora', async () => {
+test('search mode: instruction with entry apps, two tools and accountless app out', async () => {
   // Drive has no released account: vanishes from list, instruction and enum.
   const { leituras } = sandbox(['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE', 'GITHUB_LIST_ISSUES'], { contas: app => (app === 'gmail' ? contasGmail : app === 'googledrive' ? [] : null) });
   const pedir = rpc(criarServidor({ leituras, busca: true }));
@@ -328,7 +328,7 @@ test('modo busca: instrução com os apps da entrada, duas tools e app sem conta
   assert.equal(await criarServidor({ leituras, busca: true })({ method: 'notifications/initialized' }), null);
 });
 
-test('modo busca: buscar devolve o esquema com a conta; usar roda pela execução de sempre', async () => {
+test('search mode: buscar returns schema with account; usar runs by usual execution', async () => {
   const { leituras, chamadas } = sandbox(['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE']);
   const pedir = rpc(criarServidor({ leituras, busca: true }));
   const achou = JSON.parse((await pedir('tools/call', { name: 'buscar_ferramenta', arguments: { consulta: 'send email' } })).result.content[0].text);
@@ -341,7 +341,7 @@ test('modo busca: buscar devolve o esquema com a conta; usar roda pela execuçã
   assert.equal(semConta.result.isError, true); assert.match(semConta.result.content[0].text, /de qual sai/);
 });
 
-test('modo busca: nada fora da lista da entrada, nem executor, nem a tool direta', async () => {
+test('search mode: nothing outside entry list, neither executor nor direct tool', async () => {
   const { leituras, chamadas } = sandbox(['GMAIL_FETCH_EMAILS', 'GOOGLEDRIVE_FIND_FILE'], { contas: app => (app === 'googledrive' ? [] : null) });
   const pedir = rpc(criarServidor({ leituras, busca: true }));
   const antes = chamadas.length;
@@ -360,7 +360,7 @@ test('modo busca: nada fora da lista da entrada, nem executor, nem a tool direta
   assert.ok(chamadas.length - antes <= 1); // at most the definitions fetch
 });
 
-test('sem o modo busca o protocolo segue o de antes: uma tool por ação, sem instrução', async () => {
+test('without search mode protocol as before: one tool per action, without instruction', async () => {
   const { leituras, chamadas } = sandbox(['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
   const pedir = rpc(criarServidor({ leituras }));
   const ini = await pedir('initialize', {});

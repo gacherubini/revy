@@ -141,14 +141,14 @@ const casos = {
 };
 
 for (const [nome, caso] of Object.entries(casos)) {
-  test(`em memória: ${nome}`, async () => { await caso(filaEmMemoria()); });
-  test(`no banco: ${nome}`, { skip: semBanco }, async (t) => {
+  test(`in memory:${nome}`, async () => { await caso(filaEmMemoria()); });
+  test(`in database:${nome}`, { skip: semBanco }, async (t) => {
     const banco = await bancoDeTeste(t, { migrado: true });
     await caso(filaNoBanco(async () => banco));
   });
 }
 
-test("as constantes de validade não duplicam o que já existe", () => {
+test("validity constants do not duplicate existing", () => {
   assert.equal(C.VALIDADE_REVIEW_MS, GUARDA_MS);
   assert.equal(C.CONSULTA_MS, 15 * 60_000);
   assert.equal(C.MAX_NOVOS_POR_LEITURA, 20);
@@ -186,8 +186,8 @@ const casosMigracao = {
   },
 };
 for (const [nome, caso] of Object.entries(casosMigracao)) {
-  test(`em memória: ${nome}`, async () => { await caso(filaEmMemoria()); });
-  test(`no banco: ${nome}`, { skip: semBanco }, async (t) => {
+  test(`in memory:${nome}`, async () => { await caso(filaEmMemoria()); });
+  test(`in database:${nome}`, { skip: semBanco }, async (t) => {
     const banco = await bancoDeTeste(t, { migrado: true });
     await caso(filaNoBanco(async () => banco));
   });

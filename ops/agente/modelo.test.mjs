@@ -7,7 +7,7 @@ import { CATALOGO_MODELOS, MODELO_PADRAO, lerModelo, salvarModelo, validarModelo
 import { montarConfig } from './config.mjs';
 import { arquivoModelo, arquivoPessoas } from '../comum/caminhos.mjs';
 
-test('a escolha do painel permanece na config após uma nova geração', t => {
+test('dashboard choice remains in config after new generation', t => {
   const raiz = mkdtempSync(join(tmpdir(), 'modelo-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(dirname(arquivoPessoas(raiz)), { recursive: true });
@@ -19,19 +19,19 @@ test('a escolha do painel permanece na config após uma nova geração', t => {
   assert.throws(() => lerModelo(raiz), /modelo/);
 });
 
-test('referências inválidas e campos de credenciais são recusados', () => {
+test('invalid references and credential fields are refused', () => {
   for (const v of [null, [], { primary: '../segredo', fallbacks: [] }, { primary: 'anthropic/a;touch x' }, { primary: 'anthropic/ok', apiKey: 'segredo' }, { primary: 'anthropic/ok', fallbacks: ['anthropic/ok'] }]) assert.throws(() => validarModelo(v));
   assert.deepEqual(validarModelo({ primary: 'anthropic/claude-sonnet-5-5', fallbacks: ['opencode-go/deepseek-v4.1-flash'] }), { primary: 'anthropic/claude-sonnet-5-5', fallbacks: ['opencode-go/deepseek-v4.1-flash'] });
 });
 
 
-test('só os seis modelos aprovados e seus esforços são aceitos', () => {
+test('only the six approved models and their efforts are accepted', () => {
   for (const ref of ['deepseek/deepseek-v4.1-flash', 'anthropic/claude-haiku-4-5', 'opencode-go/qwen3.8-max']) assert.throws(() => validarModelo({ primary: ref, fallbacks: [] }));
   assert.throws(() => validarModelo({ primary: 'opencode-go/deepseek-v4.1-flash', fallbacks: ['anthropic/claude-haiku-4-5'] }));
   for (const thinking of [{ 'opencode-go/deepseek-v4.1-flash': 'medium' }, { 'opencode-go/mimo-v2.6-flash': 'high' }, { 'anthropic/claude-sonnet-5-5': 'ultra' }]) assert.throws(() => validarModelo({ primary: Object.keys(thinking)[0], fallbacks: [], thinking }));
 });
 
-test('esforço do principal e da reserva persistem fora do objeto nativo model', t => {
+test('main and fallback effort persist outside native model object', t => {
   const raiz = mkdtempSync(join(tmpdir(), 'modelo-esforco-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(dirname(arquivoPessoas(raiz)), { recursive: true });
@@ -47,7 +47,7 @@ test('esforço do principal e da reserva persistem fora do objeto nativo model',
   assert.equal(JSON.stringify(go).match(/apiKey|OPENCODE_API_KEY/), null);
 });
 
-test("os modelos do opencode-go declaram os esforços que o painel oferece; sem eles o OpenClaw troca o esforço por off e some o pensamento", () => {
+test("opencode-go models declare efforts dashboard offers; without them OpenClaw swaps effort to off and thinking vanishes", () => {
   const go = CATALOGO_MODELOS.providers['opencode-go'].models;
   const deepseek = go.find(m => m.id === 'deepseek-v4.1-flash');
   assert.deepEqual(deepseek.compat, { supportsReasoningEffort: true, supportedReasoningEfforts: ['low', 'high', 'max'] });
@@ -56,7 +56,7 @@ test("os modelos do opencode-go declaram os esforços que o painel oferece; sem 
   assert.equal(go.find(m => m.id === 'mimo-v2.6-flash').compat, undefined);
 });
 
-test("DeepSeek e MiMo do opencode-go recebem imagem; o Muse e o DeepSeek direto ficam só com texto", () => {
+test("opencode-go DeepSeek and MiMo receive image; Muse and direct DeepSeek stay text only", () => {
   const go = CATALOGO_MODELOS.providers['opencode-go'].models;
   const entrada = id => go.find(m => m.id === id).input;
   assert.deepEqual(entrada('deepseek-v4.1-flash'), ['text', 'image']);
@@ -65,7 +65,7 @@ test("DeepSeek e MiMo do opencode-go recebem imagem; o Muse e o DeepSeek direto 
   assert.deepEqual(CATALOGO_MODELOS.providers.deepseek.models.find(m => m.id === 'deepseek-flash').input, ['text']);
 });
 
-test('janela por modelo no catálogo (é o "quando compacta") e preço de entrada nas opções do painel, para o aviso de troca', async () => {
+test('window per model in catalog (is "when it compacts") and input price in dashboard options, for swap notice', async () => {
   const { opcoesDaConversa } = await import('./modelo.mjs'); const { PRECOS } = await import('../operacao/consumo.mjs');
   const todos = Object.values(CATALOGO_MODELOS.providers).flatMap(p => p.models);
   const janela = id => todos.find(m => m.id === id).contextWindow;
@@ -83,7 +83,7 @@ test('janela por modelo no catálogo (é o "quando compacta") e preço de entrad
   assert.equal(opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}).find((m) => m.ref === 'opencode-go/deepseek-v4.1-flash').entrada, null);
 });
 
-test('o seletor da conversa mostra só modelos (DeepSeek, Ember, Claude), sem MiMo, Muse Spark nem nome de motor', async () => {
+test('conversation selector shows models only (DeepSeek, Ember, Claude), no MiMo, Muse Spark or engine name', async () => {
   const { opcoesDaConversa, EMBER_ID } = await import('./modelo.mjs');
   const opcoes = opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}, { claudeCode: true });
   assert.deepEqual(opcoes.map((m) => [m.ref, m.nome]), [['opencode-go/deepseek-v4.1-flash', 'DeepSeek'], [`opencode-go/${EMBER_ID}`, 'Ember'], ['claude-code', 'Claude']]);
@@ -94,7 +94,7 @@ test('o seletor da conversa mostra só modelos (DeepSeek, Ember, Claude), sem Mi
   assert.deepEqual(opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}).map((m) => m.nome), ['DeepSeek', 'Ember']);
 });
 
-test('Ember: id num lugar só, no catálogo do gateway como modelo próprio com janela de 400 mil (compacta lá) e só o esforço máximo', async () => {
+test('Ember: id in one place only, in gateway catalog as own model with 400k window (compacts there) and max effort only', async () => {
   const { EMBER_ID, MODELOS, PROVEDOR_CLAUDE_CODE_EMBER } = await import('./modelo.mjs');
   assert.equal(PROVEDOR_CLAUDE_CODE_EMBER.modelo, EMBER_ID);
   assert.equal(MODELOS.find(m => m.ref === `opencode-go/${EMBER_ID}`).contexto, 400000);
@@ -104,7 +104,7 @@ test('Ember: id num lugar só, no catálogo do gateway como modelo próprio com 
   assert.doesNotThrow(() => validarModelo({ primary: `opencode-go/${EMBER_ID}`, fallbacks: [], thinking: { [`opencode-go/${EMBER_ID}`]: 'max' } }));
 });
 
-test("a reserva padrão é o DeepSeek direto: a API dele chama o modelo de deepseek-flash e recusa o nome antigo", t => {
+test("default fallback is direct DeepSeek: its API calls model deepseek-flash and refuses old name", t => {
   const raiz = mkdtempSync(join(tmpdir(), "modelo-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.deepEqual(MODELO_PADRAO.fallbacks, ["deepseek/deepseek-flash"]);
@@ -118,7 +118,7 @@ test("a reserva padrão é o DeepSeek direto: a API dele chama o modelo de deeps
   assert.equal(ds.contextWindow, 400000);
 });
 
-test("Claude Code: opção só com claudeCode, fora de MODELOS e recusada pelo caminho do agente", async () => {
+test("Claude Code: option only with claudeCode, outside MODELOS and refused by agent path", async () => {
   const { opcoesDaConversa, escolhaDaConversa, CLAUDE_CODE, ehClaudeCode, MODELOS } = await import("./modelo.mjs");
   const env = { OPENCODE_API_KEY: "x" };
   assert.ok(!opcoesDaConversa(env, {}).some(m => m.ref === "claude-code"));
@@ -130,7 +130,7 @@ test("Claude Code: opção só com claudeCode, fora de MODELOS e recusada pelo c
   assert.throws(() => escolhaDaConversa({ modelo: "claude-code" }, { ...env, CLAUDE_API_KEY: "k" }), /indispon/i);
 });
 
-test("Claude Code com OpenCode Go (DeepSeek e Ember): refs só da esteira, fora do seletor da conversa, sem expor base nem chave", async () => {
+test("Claude Code with OpenCode Go (DeepSeek and Ember): pipeline-only refs, outside conversation selector, without exposing base or key", async () => {
   const { opcoesDaConversa, escolhaDaConversa, CLAUDE_CODE_DEEPSEEK, CLAUDE_CODE_EMBER, PROVEDORES_CLAUDE_CODE, PROVEDOR_CLAUDE_CODE_DEEPSEEK, ehClaudeCode, MODELOS } = await import("./modelo.mjs");
   const com = opcoesDaConversa({ OPENCODE_API_KEY: "x" }, { "opencode-go/deepseek-v4.1-flash": { entrada: 0.2 } }, { claudeCode: true });
   assert.equal(com[0].entrada, 0.2);
@@ -143,7 +143,7 @@ test("Claude Code com OpenCode Go (DeepSeek e Ember): refs só da esteira, fora 
   assert.throws(() => escolhaDaConversa({ modelo: "claude-code-deepseek" }, { OPENCODE_API_KEY: "x" }), /indispon/i);
 });
 
-test("modelo pelo conectado: um por provedor, na ordem da preferência", async () => {
+test("model by connected: one per provider, in preference order", async () => {
   const { modeloDoConectado } = await import('./modelo.mjs');
   assert.equal(modeloDoConectado({}), null);
   assert.deepEqual(modeloDoConectado({ OPENCODE_API_KEY: 'x' }), { primary: 'opencode-go/deepseek-v4.1-flash', fallbacks: [] });
@@ -152,21 +152,21 @@ test("modelo pelo conectado: um por provedor, na ordem da preferência", async (
     { primary: 'opencode-go/deepseek-v4.1-flash', fallbacks: ['deepseek/deepseek-flash', 'anthropic/claude-sonnet-5-5'] });
   assert.doesNotThrow(() => validarModelo(modeloDoConectado({ OPENCODE_API_KEY: 'x', ANTHROPIC_API_KEY: 'y', DEEPSEEK_API_KEY: 'z' })));
 });
-test("padrão da conversa: o primeiro conectado; nenhum conectado pede para conectar", async () => {
+test("conversation default: first connected; none connected asks to connect", async () => {
   const { padraoDaConversa, escolhaDaConversa, CONECTE_UM_MODELO, PADRAO_CONVERSA } = await import('./modelo.mjs');
   assert.deepEqual(padraoDaConversa({ OPENCODE_API_KEY: 'x' }), PADRAO_CONVERSA);
   assert.deepEqual(padraoDaConversa({ ANTHROPIC_API_KEY: 'y' }), { modelo: 'anthropic/claude-sonnet-5-5', esforco: 'high' });
   assert.equal(padraoDaConversa({ ANTHROPIC_API_KEY: 'y' }, { semClaude: true }), null);
   assert.throws(() => escolhaDaConversa({}, {}), (e) => e.status === 503 && e.message === CONECTE_UM_MODELO);
 });
-test("no app de desktop o pedido para conectar um modelo aponta para o app, não para o terminal", async () => {
+test("in desktop app, request to connect a model points to app, not terminal", async () => {
   const { escolhaDaConversa, conecteUmModelo, CONECTE_PELO_APP, CONECTE_UM_MODELO } = await import('./modelo.mjs');
   assert.equal(conecteUmModelo({ BRAIN_SUPERVISOR: 'desktop' }), CONECTE_PELO_APP);
   assert.equal(conecteUmModelo({}), CONECTE_UM_MODELO);
   assert.doesNotMatch(CONECTE_PELO_APP, /terminal|node /);
   assert.throws(() => escolhaDaConversa({}, { BRAIN_SUPERVISOR: 'desktop' }), (e) => e.message === CONECTE_PELO_APP);
 });
-test("credencial do primário: ok, nenhuma (o gateway sobe) ou falta a variável do escolhido", async (t) => {
+test("primary credential: ok, none (gateway starts) or chosen's variable missing", async (t) => {
   const { credencialDoPrimario } = await import('./modelo.mjs');
   const raiz = mkdtempSync(join(tmpdir(), 'cred-')); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.deepEqual(credencialDoPrimario(raiz, {}), { estado: 'nenhuma' });
@@ -177,14 +177,14 @@ test("credencial do primário: ok, nenhuma (o gateway sobe) ou falta a variável
 });
 
 // OpenClaw compacts near the declared `contexto`: no catalog model passes the single compaction point.
-test('catálogo do OpenClaw: nenhuma janela declarada passa de JANELA_DE_COMPACTACAO (400 mil)', async () => {
+test('OpenClaw catalog: no declared window passes JANELA_DE_COMPACTACAO (400k)', async () => {
   const { JANELA_DE_COMPACTACAO, MODELOS, janelaAteCompactar } = await import('./modelo.mjs');
   assert.equal(JANELA_DE_COMPACTACAO, 400000);
   for (const m of MODELOS) assert.ok(m.contexto <= JANELA_DE_COMPACTACAO, m.ref);
   for (const p of Object.values(CATALOGO_MODELOS.providers)) for (const m of p.models) assert.ok(m.contextWindow <= JANELA_DE_COMPACTACAO, m.id);
   assert.deepEqual([janelaAteCompactar(1000000), janelaAteCompactar(200000), janelaAteCompactar(null), janelaAteCompactar(0)], [400000, 200000, null, null]);
 });
-test("aviso do topo: só quando nenhum modelo do seletor roda; com o Claude Code logado não há aviso", async () => {
+test("top notice: only when no selector model runs; with Claude Code logged in there is no notice", async () => {
   const { avisoDeModelo, conecteUmModelo, CONECTE_PELO_APP, CONECTE_UM_MODELO, FALTA_CHAVE_PELO_APP, FALTA_CHAVE_DO_GATEWAY } = await import('./modelo.mjs');
   const desktop = { BRAIN_SUPERVISOR: 'desktop' };
   // Common agent: any gateway key or logged Claude Code suffice.
@@ -205,7 +205,7 @@ test("aviso do topo: só quando nenhum modelo do seletor roda; com o Claude Code
 });
 
 // ---- one selector for every agent (equal agents, decision 6) ----
-test('seletorDoTipo: todo tipo traz DeepSeek, Ember e Claude, nessa ordem, sem nome de motor; o que não roda vem avisado', async () => {
+test('seletorDoTipo: every type brings DeepSeek, Ember and Claude, in this order, without engine name; what does not run comes flagged', async () => {
   const { seletorDoTipo, AVISO_SEM_CHAVE_DEEPSEEK, AVISO_SEM_CHAVE_DOS_DOIS, AVISO_SEM_CLAUDE } = await import('./modelo.mjs');
   for (const env of [{}, { OPENCODE_API_KEY: 'x' }, { DEEPSEEK_API_KEY: 'x' }, { ANTHROPIC_API_KEY: 'y' }]) for (const claudeCode of [true, false]) for (const tipo of ['comum', 'desenvolvedor', 'prospeccao']) {
     const { modelos } = seletorDoTipo(tipo, { env, claudeCode });
@@ -226,7 +226,7 @@ test('seletorDoTipo: todo tipo traz DeepSeek, Ember e Claude, nessa ordem, sem n
   assert.equal(seletorDoTipo('comum', { env: {}, claudeCode: false }).modelos[2].aviso, AVISO_SEM_CLAUDE);
 });
 
-test('seletorDoTipo: os que rodam no comum são os de opcoesDaConversa; Desenvolvedor e Prospecção usam os refs da esteira e mudam só o marcado', async () => {
+test('seletorDoTipo: ones running in common are opcoesDaConversa\'s; Developer and Prospecting use pipeline refs and change only marked', async () => {
   const { seletorDoTipo, opcoesDaConversa, padraoDaConversa } = await import('./modelo.mjs');
   const { modelosDaEsteira } = await import('../esteira/config.mjs');
   for (const env of [{}, { OPENCODE_API_KEY: 'x' }, { DEEPSEEK_API_KEY: 'x', ANTHROPIC_API_KEY: 'y' }]) for (const claudeCode of [true, false]) {
@@ -243,12 +243,12 @@ test('seletorDoTipo: os que rodam no comum são os de opcoesDaConversa; Desenvol
   }
 });
 
-test('seletoresDosTipos: um seletor por tipo, e tipo desconhecido não existe (a tela cai no comum)', async () => {
+test('seletoresDosTipos: one selector per type, and unknown type does not exist (screen falls to common)', async () => {
   const { seletoresDosTipos } = await import('./modelo.mjs');
   assert.deepEqual(Object.keys(seletoresDosTipos({ env: {}, claudeCode: true })), ['comum', 'desenvolvedor', 'prospeccao']);
 });
 
-test('versaoDoClaude: o Claude da assinatura com e sem versão; alias solto de card antigo, outro modelo e versão inventada são null', async () => {
+test('versaoDoClaude: subscription Claude with and without version; loose old card alias, other model and invented version are null', async () => {
   const { versaoDoClaude, ehClaudeCode } = await import('./modelo.mjs');
   assert.deepEqual(versaoDoClaude('claude-code'), { versao: null });
   for (const v of ['opus', 'sonnet', 'haiku', 'fable']) {
@@ -260,7 +260,7 @@ test('versaoDoClaude: o Claude da assinatura com e sem versão; alias solto de c
   assert.equal(ehClaudeCode('claude-code:gpt-5'), false);
 });
 
-test('seletorDoTipo: o Claude da assinatura leva as quatro versões e a de fábrica (BRAIN_CLAUDE_MODELO); os outros modelos e o Claude por chave, não', async () => {
+test('seletorDoTipo: subscription Claude carries four versions and factory one (BRAIN_CLAUDE_MODELO); other models and keyed Claude, no', async () => {
   const { seletorDoTipo } = await import('./modelo.mjs');
   const VERSOES = [{ ref: 'claude-code:opus', nome: 'Opus' }, { ref: 'claude-code:sonnet', nome: 'Sonnet' }, { ref: 'claude-code:haiku', nome: 'Haiku' }, { ref: 'claude-code:fable', nome: 'Fable' }];
   for (const tipo of ['comum', 'desenvolvedor', 'prospeccao']) {

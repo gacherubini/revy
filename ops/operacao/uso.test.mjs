@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
 import { criarGastos, deveRegistrar, hashDosArgs, inicioDoMes, registrarUso, usarUso, usoNoBanco } from "./uso.mjs";
 
-test("o hash não depende da ordem das chaves e não contém os argumentos", () => {
+test("hash does not depend on key order and does not contain arguments", () => {
   const a = hashDosArgs({ to: "ana@x.com", subject: "oi" });
   assert.match(a, /^[a-f0-9]{64}$/);
   assert.equal(a, hashDosArgs({ subject: "oi", to: "ana@x.com" }));
@@ -16,12 +16,12 @@ test("o hash não depende da ordem das chaves e não contém os argumentos", () 
   assert.equal(hashDosArgs(undefined), hashDosArgs({}));
 });
 
-test("registra tool de MCP e de web; as de arquivo da área privada não", () => {
+test("records MCP and web tools; private area file ones no", () => {
   for (const t of ["composio__GMAIL_SEND_EMAIL", "brain_ana__ler", "composio_ana__horas", "web_search", "web_fetch"]) assert.equal(deveRegistrar(t), true, t);
   for (const t of ["read", "write", "edit", "", undefined]) assert.equal(deveRegistrar(t), false, String(t));
 });
 
-test("registrarUso é melhor esforço: sem banco devolve false, com registro falho também", async () => {
+test("registrarUso is best effort: without database returns false, with failed record too", async () => {
   const r = mkdtempSync(join(tmpdir(), "uso-"));
   // Without database configured, even with BRAIN_DB_URL in test runner environment.
   usarUso(r, null);
@@ -34,7 +34,7 @@ test("registrarUso é melhor esforço: sem banco devolve false, com registro fal
   assert.equal(await registrarUso(r, { pessoa: "ana", alvo: "composio__X", modo: "leitura", resultado: "ok" }), false);
 });
 
-test("no banco: grava hash e não os argumentos, recusa campo inválido e lista do mais novo ao mais velho", { skip: semBanco }, async (t) => {
+test("in database: writes hash not arguments, refuses invalid field and lists newest to oldest", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const uso = usoNoBanco(async () => banco);
   await uso.registrar({ pessoa: "ana", alvo: "composio__GMAIL_SEND_EMAIL", modo: "escrita", resultado: "barrado", args: { to: "segredo@x.com" }, quando: new Date("2026-10-19T10:00:00Z") });
@@ -66,14 +66,14 @@ test("no banco: grava hash e não os argumentos, recusa campo inválido e lista 
   assert.ok(!(await uso.listar()).some((u) => u.alvo === "velha__x"));
 });
 
-test("início do mês é a meia-noite de São Paulo do dia 1", () => {
+test("month start is São Paulo midnight of day 1", () => {
   assert.equal(inicioDoMes(Date.parse("2026-10-19T12:00:00Z")).toISOString(), "2026-10-01T03:00:00.000Z");
   // 01:00 of 1 November in São Paulo is 04:00 UTC; 23:00 of 31 October is 02:00 UTC.
   assert.equal(inicioDoMes(Date.parse("2026-11-01T04:00:00Z")).toISOString(), "2026-11-01T03:00:00.000Z");
   assert.equal(inicioDoMes(Date.parse("2026-11-01T02:00:00Z")).toISOString(), "2026-10-01T03:00:00.000Z");
 });
 
-test("escolha da conversa: padrão DeepSeek no máximo; só modelo com chave e esforço que ele aceita", () => {
+test("conversation choice: default DeepSeek at max; only model with key and effort it accepts", () => {
   const env = { OPENCODE_API_KEY: "x", ANTHROPIC_API_KEY: "y" };
   assert.deepEqual(escolhaDaConversa({}, env), PADRAO_CONVERSA);
   assert.deepEqual(PADRAO_CONVERSA, { modelo: "opencode-go/deepseek-v4.1-flash", esforco: "max" });
@@ -84,7 +84,7 @@ test("escolha da conversa: padrão DeepSeek no máximo; só modelo com chave e e
   assert.deepEqual(opcoesDaConversa({ OPENCODE_API_KEY: "x" }).map((m) => m.ref).filter((r) => r.startsWith("anthropic/")), []);
 });
 
-test("gastos: conversa, mês e Claude somados por pessoa", { skip: semBanco }, async (t) => {
+test("spends: conversation, month and Claude summed per person", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const g = criarGastos(async () => banco), c = randomUUID();
   await g.registrar({ pessoa: "gustavo", conversa: c, modelo: "anthropic/claude-haiku-5-5", custo: 0.5 });

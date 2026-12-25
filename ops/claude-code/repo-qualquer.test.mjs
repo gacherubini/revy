@@ -34,7 +34,7 @@ function mundo(t, { arquivos = null, padrao = "main", destino = null } = {}) {
   return { tmp, raiz, origem, dir, autorDir, ciclo, preparar, gh, libera };
 }
 
-test("repo vazio: o servidor cria o primeiro commit na branch padrão e o card chega à PR numa branch", async (t) => {
+test("empty repo: server creates first commit on default branch and card reaches PR on a branch", async (t) => {
   const m = mundo(t, { padrao: "trunk" });
   const p = await m.preparar();
   assert.equal(git(m.origem, "log", "--format=%s|%an", "trunk"), "Initial commit|dona");
@@ -47,12 +47,12 @@ test("repo vazio: o servidor cria o primeiro commit na branch padrão e o card c
   assert.equal(git(m.origem, "rev-list", "--count", `trunk..${p.branch}`), "1");
   assert.equal(git(m.origem, "rev-list", "--count", "trunk"), "1", "o trabalho não foi para a padrão");
 });
-test("repo vazio sem permissão de escrita: nada é enviado e o erro diz por quê", async (t) => {
+test("empty repo without write permission: nothing sent and error says why", async (t) => {
   const m = mundo(t, { destino: async () => ({ ok: false, erro: "Sem permissão." }) });
   await assert.rejects(m.preparar(), /está vazio e não posso criar o primeiro commit nele\. Sem permissão\./);
   assert.equal(git(m.origem, "for-each-ref"), "");
 });
-test("repo vazio que ganhou commit antes do nosso: vale o de lá, sem forçar", async (t) => {
+test("empty repo that gained commit before ours: theirs counts, without forcing", async (t) => {
   let m;
   const chegarAntes = async () => { const o = join(m.tmp, "outro"); git(m.tmp, "clone", "-q", m.origem, o); autor(o); commit(o, { "dela.txt": "x" }, "primeiro dela"); git(o, "push", "-q", "origin", "HEAD:main"); return { ok: true, slug: "acme/app" }; };
   m = mundo(t, { destino: chegarAntes });
@@ -60,7 +60,7 @@ test("repo vazio que ganhou commit antes do nosso: vale o de lá, sem forçar", 
   assert.equal(git(m.origem, "log", "--format=%s", "main"), "primeiro dela"); assert.ok(existsSync(join(p.cwd, "dela.txt")));
 });
 
-test("branch padrão que não é main, também quando ela mudou depois do clone", async (t) => {
+test("default branch not main, also when it changed after clone", async (t) => {
   const m = mundo(t, { arquivos: { a: "1" }, padrao: "master" });
   git(m.dir, "remote", "set-head", "origin", "--delete");
   git(m.autorDir, "checkout", "-qb", "develop"); commit(m.autorDir, { b: "1" }); git(m.autorDir, "push", "-q", "origin", "develop"); git(m.origem, "symbolic-ref", "HEAD", "refs/heads/develop");
@@ -68,7 +68,7 @@ test("branch padrão que não é main, também quando ela mudou depois do clone"
   assert.equal(p.estado.base, "origin/develop"); assert.ok(existsSync(join(p.cwd, "b")));
 });
 
-test("pasta de instalação e de build nunca entra no commit do card, mesmo sem .gitignore; vendor guardado no repo segue", async (t) => {
+test("install and build folder never enters card commit, even without .gitignore; vendor kept in repo goes on", async (t) => {
   const m = mundo(t, { arquivos: { "go/go.mod": "", "go/vendor/x/x.go": "1", "README.md": "" } });
   const p = await m.preparar();
   gravar(p.cwd, { "Cargo.toml": "", "target/lixo": "", ".venv/lib/x": "", "web/node_modules/x/i.js": "", "php/composer.json": "{}", "php/vendor/a.php": "", "go/vendor/x/y.go": "2", "src/target/meu.txt": "", "T/T.csproj": "", "T/obj/x": "" });
@@ -76,12 +76,12 @@ test("pasta de instalação e de build nunca entra no commit do card, mesmo sem 
   assert.deepEqual(git(p.cwd, "show", "--name-only", "--format=", "HEAD").split("\n").sort(), ["Cargo.toml", "T/T.csproj", "go/vendor/x/y.go", "php/composer.json", "src/target/meu.txt"]);
   assert.equal(git(p.cwd, "status", "--porcelain"), "");
 });
-test("pastasParaIgnorar: nome estranho no caminho não vira regra", () => {
+test("pastasParaIgnorar: odd name in path does not become rule", () => {
   const r = pastasParaIgnorar(["a[b]*/Cargo.toml", "!x/pom.xml", "ok/Cargo.toml", "node_modules/a.js"]);
   assert.ok(r.includes("/ok/target") && !r.includes("node_modules") && !r.some((l) => /[[\]!*]/.test(l) && l !== "*.egg-info"));
 });
 
-test("submódulo: vem com a worktree; o que não baixa vira aviso e o card segue", async (t) => {
+test("submodule: comes with worktree; what does not download becomes warning and card goes on", async (t) => {
   const m = mundo(t, { arquivos: { a: "1" } });
   const lib = join(m.tmp, "lib"); mkdirSync(lib); git(lib, "init", "-qb", "main"); autor(lib); commit(lib, { "lib.txt": "oi" });
   git(m.autorDir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "libs/lib"); git(m.autorDir, "commit", "-qm", "sub"); git(m.autorDir, "push", "-q", "origin", "main");
@@ -95,7 +95,7 @@ test("submódulo: vem com a worktree; o que não baixa vira aviso e o card segue
 });
 
 const lfs = spawnSync("git", ["lfs", "version"]).status === 0;
-test("Git LFS: o arquivo grande vem inteiro, o novo sobe antes da PR e o commit guarda o ponteiro", { skip: !lfs && "sem git-lfs" }, async (t) => {
+test("Git LFS: large file comes whole, new one uploads before PR and commit keeps pointer", { skip: !lfs && "sem git-lfs" }, async (t) => {
   const m = mundo(t, { arquivos: { a: "1" } });
   git(m.autorDir, "lfs", "install", "--local"); git(m.autorDir, "config", "lfs.locksverify", "false");
   commit(m.autorDir, { ".gitattributes": "*.bin filter=lfs diff=lfs merge=lfs -text\n", "g.bin": "conteudo grande" }, "lfs"); git(m.autorDir, "push", "-q", "origin", "main");
@@ -109,7 +109,7 @@ test("Git LFS: o arquivo grande vem inteiro, o novo sobe antes da PR e o commit 
   assert.ok(existsSync(join(m.origem, "lfs", "objects", oid.slice(0, 2), oid.slice(2, 4), oid)));
 });
 
-test("criarRepoPrivado: só --private, na conta do gh; existente não é tocado; na dúvida não cria", async () => {
+test("criarRepoPrivado: only --private, in gh account; existing not touched; in doubt does not create", async () => {
   const falso = (respostas) => { const chamadas = []; const gh = async (a) => { chamadas.push(a); return { status: 0, stdout: "", stderr: "", ...respostas.shift() }; }; return { gh, chamadas }; };
   const naoHa = { status: 1, stderr: "GraphQL: Could not resolve to a Repository with the name 'acme/x'." };
   const visto = (isPrivate) => ({ stdout: JSON.stringify({ nameWithOwner: "acme/x", isPrivate }) });
@@ -123,14 +123,14 @@ test("criarRepoPrivado: só --private, na conta do gh; existente não é tocado;
   assert.match((await criarRepoPrivado(falso([naoHa, {}, visto(false)]).gh, { conta: "acme", nome: "x" })).erro, /não está privado/);
   for (const nome of ["../x", "a/b", "--public", "x y", "x.git", ""]) { const f = falso([]); assert.ok((await criarRepoPrivado(f.gh, { conta: "acme", nome })).erro, nome); assert.equal(f.chamadas.length, 0); }
 });
-test("ciclo.criarRepo: se o gh trocou de conta depois do sim, nada nasce", async (t) => {
+test("ciclo.criarRepo: if gh switched account after yes, nothing is born", async (t) => {
   const m = mundo(t), chamadas = [];
   const cl = criarCiclo({ raiz: m.raiz, reposDir: join(m.tmp, "repos"), executar: async (cmd, a) => { chamadas.push(a); return { status: 0, stdout: "outra\n", stderr: "" }; } });
   assert.match((await cl.criarRepo({ nome: "x", conta: "acme" })).erro, /conta outra, não acme/);
   assert.ok(!chamadas.some((a) => a.includes("create")));
 });
 
-test("dois cards clonando o mesmo repo: um clone só; clone que falha não deixa pasta pela metade", async (t) => {
+test("two cards cloning same repo: one clone only; failing clone leaves no half folder", async (t) => {
   const reposDir = mkdtempSync(join(tmpdir(), "clones-")); t.after(() => rmSync(reposDir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   let clones = 0, status = 0;
   const exe = async (cmd, a, o) => { if (cmd !== "gh") return { status: 0, stdout: "https://github.com/acme/a.git\n", stderr: "" }; clones++; assert.ok(o.tempo >= 600_000); mkdirSync(join(a[3], ".git"), { recursive: true }); await new Promise((r) => setTimeout(r, 30)); return { status, stdout: "", stderr: "" }; };

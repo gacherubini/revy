@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 import { daParte, rodarParte } from "./partes.mjs";
 
-test("cada caso cai em uma parte, e em uma só", () => {
+test("each case falls in one part, and only one", () => {
   for (let i = 0; i < 41; i++) assert.equal([1, 2, 3, 4].filter((p) => daParte(i, p, 4)).length, 1);
 });
-test("parte que não existe é erro, para nenhum caso sumir calado", async () => {
+test("nonexistent part is error, so no case vanishes silently", async () => {
   await assert.rejects(rodarParte(5, 4, "x"), /não existe/); await assert.rejects(rodarParte(0, 4, "x"), /não existe/);
 });
-test("todo módulo de casos tem todas as partes no disco", () => {
+test("every case module has all parts on disk", () => {
   const pasta = join(raizDoMotor(), "site", "servidor"), vistas = new Map();
   for (const f of readdirSync(pasta).filter((x) => x.endsWith(".test.mjs"))) {
     const m = /rodarParte\((\d+), (\d+), new URL\('\.\/([\w-]+\.mjs)'/.exec(readFileSync(join(pasta, f), "utf8"));

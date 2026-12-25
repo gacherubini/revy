@@ -9,7 +9,7 @@ import { JANELA_DE_COMPACTACAO } from '../agente/modelo.mjs';
 const chavesDoEnvExample = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8')
   .split('\n').map((l) => /^#?\s*([A-Z][A-Z0-9_]+)=/.exec(l)?.[1]).filter(Boolean);
 
-test('o ambiente montado não leva nenhuma chave do .env.example nem GH_TOKEN/GITHUB_TOKEN', () => {
+test('built environment carries no .env.example key nor GH_TOKEN/GITHUB_TOKEN', () => {
   const cheio = { PATH: '/bin', HOME: '/h', USER: 'g', LANG: 'pt_BR.UTF-8', LC_ALL: 'x', TZ: 'America/Sao_Paulo', TERM: 'xterm', TMPDIR: '/t', GH_TOKEN: 'a', GITHUB_TOKEN: 'b', GH_CONFIG_DIR: '/h/.config/gh', ANTHROPIC_BASE_URL: 'x', CLAUDE_CODE_USE_BEDROCK: '1' };
   for (const k of chavesDoEnvExample) cheio[k] = 'segredo';
   assert.ok(chavesDoEnvExample.length > 20, 'leu o .env.example');
@@ -20,13 +20,13 @@ test('o ambiente montado não leva nenhuma chave do .env.example nem GH_TOKEN/GI
   for (const k of ['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TZ', 'TERM', 'TMPDIR']) assert.equal(e[k], cheio[k], k);
 });
 
-test('XDG_RUNTIME_DIR fica de fora (falaria com o systemd --user); config, data e cache passam', () => {
+test('XDG_RUNTIME_DIR stays out (would talk to systemd --user); config, data and cache pass', () => {
   const e = ambienteDoFilho({ XDG_RUNTIME_DIR: '/run/user/1000', XDG_CONFIG_HOME: '/c', XDG_DATA_HOME: '/d', XDG_CACHE_HOME: '/k', XDG_SESSION_ID: '3' }, { ghConfigDir: '/v' });
   assert.equal(Object.hasOwn(e, 'XDG_RUNTIME_DIR'), false); assert.equal(Object.hasOwn(e, 'XDG_SESSION_ID'), false);
   assert.deepEqual([e.XDG_CONFIG_HOME, e.XDG_DATA_HOME, e.XDG_CACHE_HOME], ['/c', '/d', '/k']);
 });
 
-test('ambienteLivre: passa tudo, menos chave de API', () => {
+test('ambienteLivre: passes everything but API key', () => {
   const cheio = { PATH: '/bin', XDG_RUNTIME_DIR: '/run/user/1000', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', GH_TOKEN: 'gh', PAINEL_SENHA: 'x',
     ANTHROPIC_API_KEY: 'a', ANTHROPIC_AUTH_TOKEN: 'b', CLAUDE_API_KEY: 'c', CLAUDE_CODE_OAUTH_TOKEN_API_KEY: 'd', SEM_VALOR: undefined };
   const e = ambienteLivre(cheio);
@@ -35,7 +35,7 @@ test('ambienteLivre: passa tudo, menos chave de API', () => {
 });
 
 // Final review, M9: each dashboard process left a cc-gh-vazio-* in /tmp. Now it leaves on `exit`.
-test('pastaGhVazia: a mesma pasta no processo, e ela some quando o processo termina', () => {
+test('pastaGhVazia: same folder in process, and it vanishes when process ends', () => {
   const modulo = new URL('./ambiente.mjs', import.meta.url).href;
   const codigo = `const m = await import(${JSON.stringify(modulo)}); const a = m.pastaGhVazia(); if (a !== m.pastaGhVazia()) process.exit(2); console.log(a);`;
   const pasta = execFileSync(process.execPath, ['--input-type=module', '-e', codigo], { encoding: 'utf8' }).trim();
@@ -43,13 +43,13 @@ test('pastaGhVazia: a mesma pasta no processo, e ela some quando o processo term
   assert.equal(existsSync(pasta), false);
 });
 
-test('ambiente restrito não leva nada do .env, GH_TOKEN, Cloudflare nem Telegram', () => {
+test('restricted environment carries nothing of .env, GH_TOKEN, Cloudflare or Telegram', () => {
   const e = ambienteRestrito({ PATH: '/bin', GH_TOKEN: 'x', CLOUDFLARE_API_TOKEN: 'y', TELEGRAM_BOT_TOKEN: 'z', BRAIN_DB_URL: 'w', HOME: '/home/d' }, { pasta: '/r', configDir: '/c', plataforma: 'linux' });
   assert.deepEqual(Object.keys(e).sort(), ['CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_CONFIG_DIR', 'HOME', 'PATH', 'TMPDIR', 'TZ']);
   assert.deepEqual(e, { PATH: '/bin', HOME: '/r', TMPDIR: '/r/tmp', TZ: 'America/Sao_Paulo', CLAUDE_CONFIG_DIR: '/c', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' });
 });
 
-test('ambiente restrito: nenhuma chave do .env.example, idioma passa, fuso fixo, chave de API só a do provedor', () => {
+test('restricted environment: no .env.example key, language passes, fixed zone, API key only provider\'s', () => {
   const cheio = { PATH: '/bin', LANG: 'pt_BR.UTF-8', LC_ALL: 'x', TZ: 'UTC', USER: 'g', SHELL: '/bin/bash', XDG_RUNTIME_DIR: '/run/user/1000', ANTHROPIC_API_KEY: 'sk-painel', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CONFIG_DIR: '/painel' };
   for (const k of chavesDoEnvExample) cheio[k] = 'segredo';
   const e = ambienteRestrito(cheio, { pasta: '/r', plataforma: 'linux' });
@@ -61,20 +61,20 @@ test('ambiente restrito: nenhuma chave do .env.example, idioma passa, fuso fixo,
   assert.deepEqual(Object.keys(p).sort(), ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_CONFIG_DIR', 'HOME', 'LANG', 'LC_ALL', 'PATH', 'TMPDIR', 'TZ']);
 });
 
-test('ambiente restrito no Windows: Path, as do sistema, USERPROFILE e TEMP/TMP na pasta', () => {
+test('restricted environment on Windows: Path, system ones, USERPROFILE and TEMP/TMP in folder', () => {
   const win = { Path: 'C:\\Windows', SYSTEMROOT: 'C:\\Windows', SystemRoot: 'C:\\Windows', WINDIR: 'C:\\Windows', PATHEXT: '.EXE', COMSPEC: 'cmd.exe', APPDATA: 'C:\\a', LOCALAPPDATA: 'C:\\l', USERPROFILE: 'C:\\Users\\g', GH_TOKEN: 'x' };
   const e = ambienteRestrito(win, { pasta: 'C:\\r', configDir: 'C:\\c', plataforma: 'win32' });
   assert.deepEqual(Object.keys(e).sort(), ['CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_CONFIG_DIR', 'COMSPEC', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'PATHEXT', 'Path', 'SYSTEMROOT', 'SystemRoot', 'TEMP', 'TMP', 'TZ', 'USERPROFILE', 'WINDIR']);
   assert.equal(e.USERPROFILE, 'C:\\r'); assert.equal(e.HOME, 'C:\\r'); assert.equal(e.HOMEDRIVE, 'C:'); assert.equal(e.HOMEPATH, '\\r'); assert.equal(e.TEMP, 'C:\\r\\tmp'); assert.equal(e.TMP, 'C:\\r\\tmp');
 });
 
-test('ambienteDoFilho: BRAIN_WORKSPACE e o GH_CONFIG_DIR do dono não chegam à checagem', () => {
+test('ambienteDoFilho: BRAIN_WORKSPACE and owner GH_CONFIG_DIR do not reach check', () => {
   const e = ambienteDoFilho({ PATH: '/bin', BRAIN_WORKSPACE: '/dono/brain', GH_CONFIG_DIR: '/dono/gh' }, { ghConfigDir: '/vazio' });
   assert.equal(Object.hasOwn(e, 'BRAIN_WORKSPACE'), false);
   assert.equal(e.GH_CONFIG_DIR, '/vazio');
 });
 
-test('somarConfigGit: acrescenta as entradas depois das que já existem, sem sobrescrever', () => {
+test('somarConfigGit: adds entries after existing ones, without overwriting', () => {
   const vazio = somarConfigGit({ A: '1' }, [['safe.bareRepository', 'explicit']]);
   assert.deepEqual(vazio, { A: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.bareRepository', GIT_CONFIG_VALUE_0: 'explicit' });
   const com = somarConfigGit({ GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'a.b', GIT_CONFIG_VALUE_0: 'x', GIT_CONFIG_KEY_1: 'c.d', GIT_CONFIG_VALUE_1: 'y' }, [['safe.bareRepository', 'explicit']]);
@@ -89,7 +89,7 @@ test('somarConfigGit: acrescenta as entradas depois das que já existem, sem sob
 
 // Guard: every environment this module builds for `claude` carries the 400 thousand compaction. A new builder (ambienteXxx)
 // falls here by itself; if it lacks the variable, the test fails.
-test('todo construtor de ambiente do claude leva CLAUDE_CODE_AUTO_COMPACT_WINDOW da constante única', () => {
+test('every claude environment builder carries CLAUDE_CODE_AUTO_COMPACT_WINDOW from single constant', () => {
   const construtores = Object.entries(ambientes).filter(([nome, f]) => /^ambiente[A-Z]/.test(nome) && typeof f === 'function');
   assert.deepEqual(construtores.map(([n]) => n).sort(), ['ambienteDoFilho', 'ambienteLivre', 'ambienteRestrito']);
   const painel = { PATH: '/bin', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '999999' };
@@ -98,7 +98,7 @@ test('todo construtor de ambiente do claude leva CLAUDE_CODE_AUTO_COMPACT_WINDOW
   assert.equal(JANELA_DE_COMPACTACAO, 400000);
 });
 
-test('app de desktop: o bash do MinGit e o ELECTRON_RUN_AS_NODE chegam ao claude', () => {
+test('desktop app: MinGit bash and ELECTRON_RUN_AS_NODE reach claude', () => {
   const e = ambienteDoFilho({ CLAUDE_CODE_GIT_BASH_PATH: 'C:\\Revy\\bash.exe', ELECTRON_RUN_AS_NODE: '1', GH_TOKEN: 'x' }, { ghConfigDir: '/tmp/gh' });
   assert.equal(e.CLAUDE_CODE_GIT_BASH_PATH, 'C:\\Revy\\bash.exe');
   assert.equal(e.ELECTRON_RUN_AS_NODE, '1');

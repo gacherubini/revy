@@ -35,7 +35,7 @@ export const hashDa = (pasta) => {
 };
 const DO_WS = { "Skills/anotar/SKILL.md": "---\nname: anotar\n---\nversão do workspace\n" };
 
-test("SKILLS_DO_MOTOR: as quatro genéricas sem módulo, a entrevista e a promoção atrás dos módulos", () => {
+test("SKILLS_DO_MOTOR: four generic without module, interview and promotion behind modules", () => {
   assert.deepEqual(Object.keys(SKILLS_DO_MOTOR), ["anotar", "captura-aprendizado", "lembretes", "gerar-arquivo", "lint", "entrevista", "promover"]);
   assert.equal(SKILLS_DO_MOTOR.entrevista.modulo, "entrevista");
   assert.equal(SKILLS_DO_MOTOR.promover.modulo, "promocaoMemoria");
@@ -45,14 +45,14 @@ test("SKILLS_DO_MOTOR: as quatro genéricas sem módulo, a entrevista e a promo�
   assert.equal(nomeDeSkillDoMotor("extra"), false);
 });
 
-test("promover só aparece com promocaoMemoria", (t) => {
+test("promover only shows with promocaoMemoria", (t) => {
   const { raiz } = cenario(t, { motor: ["promover"] });
   assert.deepEqual(skillsDoMotor(raiz), []);
   writeFileSync(join(raiz, "config", "cliente.json"), JSON.stringify({ nome: "Teste", modulos: { promocaoMemoria: true } }));
   assert.deepEqual(skillsDoMotor(raiz), ["promover"]);
 });
 
-test("sem módulo: só as genéricas que o workspace não tem; a do workspace vale no lugar", (t) => {
+test("without module: only generic ones workspace lacks; workspace's counts instead", (t) => {
   const { raiz } = cenario(t, { workspace: DO_WS });
   assert.deepEqual(skillsDoMotor(raiz), ["lint"]);
   assert.equal(origemDaSkill(raiz, "anotar"), "workspace");
@@ -62,7 +62,7 @@ test("sem módulo: só as genéricas que o workspace não tem; a do workspace va
   assert.equal(moduloDesligado(raiz, "lint"), null);
 });
 
-test("entrevista ligada aparece; pasta do motor fora da lista ou sem SKILL.md não conta", (t) => {
+test("interview on shows; engine folder outside list or without SKILL.md does not count", (t) => {
   const { raiz, pasta } = cenario(t, { modulos: { entrevista: true }, motor: ["lint", "entrevista", "extra"] });
   mkdirSync(join(pasta, "anotar"), { recursive: true }); // without SKILL.md
   assert.deepEqual(skillsDoMotor(raiz), ["lint", "entrevista"]);
@@ -70,12 +70,12 @@ test("entrevista ligada aparece; pasta do motor fora da lista ou sem SKILL.md n�
   assert.equal(origemDaSkill(raiz, "anotar"), null);
 });
 
-test("pasta do workspace só com LOGS.md ou LEARNINGS.md não esconde a skill do motor", (t) => {
+test("workspace folder with only LOGS.md or LEARNINGS.md does not hide engine skill", (t) => {
   const { raiz } = cenario(t, { workspace: { "Skills/lint/LOGS.md": "# Log\n", "Skills/lint/LEARNINGS.md": "- x\n" } });
   assert.equal(origemDaSkill(raiz, "lint"), "motor");
 });
 
-test("arquivoDoMotor: só arquivo de skill do motor visível, nunca LOGS/LEARNINGS, nunca fora da pasta da skill", (t) => {
+test("arquivoDoMotor: only visible engine skill file, never LOGS/LEARNINGS, never outside skill folder", (t) => {
   const { raiz, pasta } = cenario(t, { workspace: DO_WS });
   writeFileSync(join(pasta, "lint", "LOGS.md"), "plantado no motor\n");
   assert.equal(arquivoDoMotor(raiz, "Skills/lint/SKILL.md"), join(pasta, "lint", "SKILL.md"));
@@ -86,7 +86,7 @@ test("arquivoDoMotor: só arquivo de skill do motor visível, nunca LOGS/LEARNIN
   }
 });
 
-test("arquivoDoMotor: link dentro da skill do motor apontando para fora é recusado", (t) => {
+test("arquivoDoMotor: link inside engine skill pointing outside refused", (t) => {
   const { raiz, pasta } = cenario(t);
   const fora = join(pasta, "..", `fora-${Date.now()}.md`); writeFileSync(fora, "segredo\n");
   t.after(() => rmSync(fora, { force: true }));
@@ -94,7 +94,7 @@ test("arquivoDoMotor: link dentro da skill do motor apontando para fora é recus
   assert.equal(arquivoDoMotor(raiz, "Skills/lint/fora.md"), null);
 });
 
-test("pasta de skill do motor que é link para fora não vale: nem visível, nem arquivo", (t) => {
+test("engine skill folder linking outside does not count: neither visible nor file", (t) => {
   const { raiz, pasta } = cenario(t, { motor: ["anotar"] });
   const fora = mkdtempSync(join(tmpdir(), "fora-skill-"));
   t.after(() => rmSync(fora, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -105,7 +105,7 @@ test("pasta de skill do motor que é link para fora não vale: nem visível, nem
   assert.equal(arquivoDoMotor(raiz, "Skills/lint/SKILL.md"), null);
 });
 
-test("itensDoMotor: nomes do motor para Skills e Skills/<nome>, sem LOGS/LEARNINGS, ponto nem link; null no resto", (t) => {
+test("itensDoMotor: engine names for Skills and Skills/<name>, without LOGS/LEARNINGS, dot or link; null elsewhere", (t) => {
   const { raiz, pasta } = cenario(t, { modulos: { entrevista: true }, workspace: { ...DO_WS, "Skills/lint/LOGS.md": "# Log\n" } });
   writeFileSync(join(pasta, "entrevista", "LOGS.md"), "plantado\n");
   writeFileSync(join(pasta, "entrevista", ".oculto"), "x\n");
@@ -117,13 +117,13 @@ test("itensDoMotor: nomes do motor para Skills e Skills/<nome>, sem LOGS/LEARNIN
   assert.equal(itensDoMotor(raiz, "Spaces"), null);
 });
 
-test("desligado e tudo no workspace: nada a juntar e índice é a mesma string (fixa)", (t) => {
+test("off and all in workspace: nothing to join and index is same string (pins)", (t) => {
   const { raiz } = cenario(t, { motor: ["anotar"], workspace: DO_WS });
   assert.equal(itensDoMotor(raiz, "Skills"), null);
   assert.equal(indiceDeSkills(raiz, TABELA), TABELA);
 });
 
-test("indiceDeSkills: linha nova logo depois da tabela, a do workspace vale, CRLF preservado, sem tabela não mexe", (t) => {
+test("indiceDeSkills: new line right after table, workspace's counts, CRLF preserved, tableless untouched", (t) => {
   const { raiz } = cenario(t, { modulos: { entrevista: true }, workspace: DO_WS });
   assert.equal(indiceDeSkills(raiz, TABELA), TABELA.replace("| `anotar` | anotar um fato |\n",
     "| `anotar` | anotar um fato |\n| `lint` | saúde da pasta |\n| `entrevista` | \"quero ensinar uma tarefa\" |\n"));
@@ -134,17 +134,17 @@ test("indiceDeSkills: linha nova logo depois da tabela, a do workspace vale, CRL
   assert.equal(indiceDeSkills(raiz, "# SKILLS.md\n\nsem tabela\n"), "# SKILLS.md\n\nsem tabela\n");
 });
 
-test("linhaNaTabela: depois da última linha da tabela, no fim de linha do arquivo; null sem tabela", () => {
+test("linhaNaTabela: after last table line, in file line ending; null without table", () => {
   assert.equal(linhaNaTabela(TABELA, "| `x` | y |"), TABELA.replace("fato |\n", "fato |\n| `x` | y |\n"));
   assert.equal(linhaNaTabela(TABELA.replaceAll("\n", "\r\n"), "| `x` | y |"), TABELA.replace("fato |\n", "fato |\n| `x` | y |\n").replaceAll("\n", "\r\n"));
   assert.equal(linhaNaTabela("# só texto\n", "| `x` | y |"), null);
 });
 
-test("workspace e motor na mesma pasta: nenhuma skill do motor à parte", () => {
+test("workspace and engine in same folder: no separate engine skill", () => {
   assert.deepEqual(skillsDoMotor(raizDoMotor()), []);
 });
 
-test("trazerDoMotor: copia a pasta, põe a linha no SKILLS.md, não mexe no motor nem no LOGS.md", (t) => {
+test("trazerDoMotor: copies folder, puts line in SKILLS.md, touches neither engine nor LOGS.md", (t) => {
   const { raiz, pasta } = cenario(t, { workspace: { "Skills/lint/LOGS.md": "# Log\nmeu\n" } });
   const antes = hashDa(pasta);
   assert.deepEqual(trazerDoMotor(raiz, "lint"), ["Skills/lint/SKILL.md", "Skills/lint/casos.json", "SKILLS.md"]);
@@ -157,14 +157,14 @@ test("trazerDoMotor: copia a pasta, põe a linha no SKILLS.md, não mexe no moto
   assert.throws(() => trazerDoMotor(raiz, "entrevista"), /não vem do motor/);
 });
 
-test("trazerDoMotor: tabela que já cita a skill não ganha outra linha", (t) => {
+test("trazerDoMotor: table already citing skill gets no other line", (t) => {
   const { raiz } = cenario(t);
   writeFileSync(join(raiz, "SKILLS.md"), TABELA.replace("|\n\nSkill", "|\n| `lint` | do workspace |\n\nSkill"));
   assert.deepEqual(trazerDoMotor(raiz, "lint"), ["Skills/lint/SKILL.md", "Skills/lint/casos.json"]);
   assert.equal(readFileSync(join(raiz, "SKILLS.md"), "utf8").match(/`lint`/g).length, 1);
 });
 
-test("trazerDoMotor: SKILLS.md em CRLF ganha a linha em CRLF", (t) => {
+test("trazerDoMotor: CRLF SKILLS.md gets CRLF line", (t) => {
   const { raiz } = cenario(t);
   writeFileSync(join(raiz, "SKILLS.md"), TABELA.replaceAll("\n", "\r\n"));
   trazerDoMotor(raiz, "lint");
@@ -173,7 +173,7 @@ test("trazerDoMotor: SKILLS.md em CRLF ganha a linha em CRLF", (t) => {
   assert.ok(!/[^\r]\n/.test(texto));
 });
 
-test("trazerDoMotor: sem tabela ou com arquivo que colidiria, recusa antes de tocar o disco", (t) => {
+test("trazerDoMotor: without table or with colliding file, refuses before touching disk", (t) => {
   const { raiz } = cenario(t, { workspace: { "Skills/lint/casos.json": "[]\n" } });
   const antes = hashDa(raiz);
   assert.throws(() => trazerDoMotor(raiz, "lint"), /Skills\/lint\/casos\.json já existe no workspace sem o SKILL\.md/);
@@ -185,7 +185,7 @@ test("trazerDoMotor: sem tabela ou com arquivo que colidiria, recusa antes de to
   assert.equal(hashDa(outro.raiz), antes2);
 });
 
-test("trazerDoMotor: cópia que falha no meio não deixa nada (nem o SKILL.md, nem a linha)", (t) => {
+test("trazerDoMotor: copy failing midway leaves nothing (neither SKILL.md nor line)", (t) => {
   const { raiz, pasta } = cenario(t, { workspace: { "Skills/lint/references": "um arquivo onde o motor tem pasta\n" } });
   mkdirSync(join(pasta, "lint", "references"), { recursive: true });
   writeFileSync(join(pasta, "lint", "references", "a.md"), "referência\n");
@@ -195,7 +195,7 @@ test("trazerDoMotor: cópia que falha no meio não deixa nada (nem o SKILL.md, n
   assert.equal(origemDaSkill(raiz, "lint"), "motor");
 });
 
-test("trazerDoMotor: escrita depois da cópia que falha desfaz a cópia e a linha", (t) => {
+test("trazerDoMotor: failing write after copy undoes copy and line", (t) => {
   const { raiz } = cenario(t);
   const antes = hashDa(raiz);
   assert.throws(() => trazerDoMotor(raiz, "lint", { depois: () => { throw new Error("falhou depois"); } }), /falhou depois/);
@@ -203,7 +203,7 @@ test("trazerDoMotor: escrita depois da cópia que falha desfaz a cópia e a linh
   assert.equal(existsSync(join(raiz, "Skills", "lint")), false);
 });
 
-test("trazerDoMotor: se a limpeza também falha, o erro original continua visível", (t) => {
+test("trazerDoMotor: if cleanup fails too, original error stays visible", (t) => {
   const { raiz } = cenario(t);
   const tabela = join(raiz, "SKILLS.md");
   // cleanup rewrites SKILLS.md: a folder named .tmp makes this rewrite fail
@@ -214,7 +214,7 @@ test("trazerDoMotor: se a limpeza também falha, o erro original continua visív
   assert.match(erro.message, /falhou depois/);
 });
 
-test("pastaSoComLog: só nome de skill do motor com LOGS.md/LEARNINGS.md", (t) => {
+test("pastaSoComLog: only engine skill name with LOGS.md/LEARNINGS.md", (t) => {
   const { raiz } = cenario(t, { workspace: { "Skills/entrevista/LOGS.md": "x\n", "Skills/outra/LOGS.md": "x\n", "Skills/lint/LOGS.md": "x\n", "Skills/lint/notas.md": "x\n" } });
   assert.equal(pastaSoComLog(raiz, "entrevista"), true);
   assert.equal(pastaSoComLog(raiz, "outra"), false);

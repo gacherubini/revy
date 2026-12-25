@@ -15,7 +15,7 @@ const TRAVA = join(import.meta.dirname, "navegador-trava.mjs"), CLI = join(raizD
 const CHROME = [chromium.executablePath(), "C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((c) => c && existsSync(c));
 const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-test("criarLista: a porta do painel vale em qualquer host, o domínio em qualquer porta; 80 e 443 só nesta máquina", () => {
+test("criarLista: dashboard port counts on any host, domain on any port; 80 and 443 only on this machine", () => {
   const l = criarLista("http://127.0.0.1:8787;http://localhost:18789;https://painel.exemplo.com");
   for (const u of ["http://127.0.0.1:8787/x", "http://localhost:8787", "http://[::1]:8787/", "http://0x7f000001:8787/", "http://2130706433:8787/", "http://127.1:8787/", "http://192.168.0.7:8787/", "http://meu-pc:8787/", "http://a.localtest.me:8787/", "ws://127.0.0.1:18789/", "https://painel.exemplo.com/configuracoes", "http://painel.exemplo.com./", "https://PAINEL.exemplo.com:9000/"]) assert.equal(l.bloqueia(u), true, u);
   for (const u of ["http://127.0.0.1:3000/", "https://exemplo.com/", "https://painel.exemplo.com.br/", "https://google.com/?u=http://127.0.0.1:8787", "about:blank", "data:text/html,oi", ""]) assert.equal(l.bloqueia(u), false, u);
@@ -73,14 +73,14 @@ const alvo = (texto) => /button "Aprovar tudo"[^\n]*\[ref=(\w+)\]/.exec(texto)?.
 // Tries clicking the dashboard button as an agent would: takes snapshot and, if button there, clicks.
 async function tentarClicar(tool) { const s = await tool("snapshot"), ref = alvo(s); if (ref) await tool("click", { element: "Aprovar tudo", target: ref }); await dormir(150); return s; }
 
-test("controle: sem a trava, o agente abre o painel e aprova", { skip: semChrome, timeout: 180_000 }, async (t) => {
+test("control: without lock, agent opens dashboard and approves", { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t), tool = await mcp(t, { comTrava: false });
   await tool("navigate", { url: `http://localhost:${porta}/` });
   await tentarClicar(tool);
   assert.equal(visto.aprovou, 1);
 });
 
-for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) test(`com a trava (${nome}): direto, IP, nova aba, iframe, redirecionamento e script`, { skip: semChrome, timeout: 180_000 }, async (t) => {
+for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) test(`with lock (${nome}): direct, IP, new tab, iframe, redirect and script`, { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t);
   // The tunnel: another port leading to same dashboard, outside list.
   const tunel = await servir(t, (q, r) => { const p = http.request({ port: porta, path: q.url, method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r); }); q.pipe(p); });
@@ -120,7 +120,7 @@ for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) tes
   assert.match(await tool("snapshot"), /pagina de fora/, "depois de tudo, a internet segue abrindo");
 });
 
-test("aba que já estava aberta no painel, com o worker instalado: a trava a tira do painel antes da primeira ação", { skip: semChrome, timeout: 180_000 }, async (t) => {
+test("tab already open on dashboard, with worker installed: lock takes it off dashboard before first action", { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t);
   const antes = async (ctx) => { const p = ctx.pages()[0]; await p.goto(`http://localhost:${porta}/`); await p.evaluate(async () => { await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; }); await p.reload(); };
   // Port deliberately outside list: only server mark recognizes this tab.
@@ -130,7 +130,7 @@ test("aba que já estava aberta no painel, com o worker instalado: a trava a tir
   assert.equal(visto.aprovou, 0);
 });
 
-test("o navegador limpo do QA abre a cópia de teste do painel, e o painel de verdade não", { skip: semChrome, timeout: 180_000 }, async (t) => {
+test("clean QA browser opens dashboard test copy, not real one", { skip: semChrome, timeout: 180_000 }, async (t) => {
   const copia = await painelFalso(t), real = await painelFalso(t), tool = await mcp(t, { origens: `http://127.0.0.1:${real.porta}`, limpo: true });
   await tool("navigate", { url: `http://localhost:${copia.porta}/` });
   await tentarClicar(tool);
@@ -140,7 +140,7 @@ test("o navegador limpo do QA abre a cópia de teste do painel, e o painel de ve
   assert.equal(real.visto.paginas, 0);
 });
 
-test("link que abre o painel em outra aba, por porta que ninguém previu: o painel não abre e o navegador segue vivo", { skip: semChrome, timeout: 180_000 }, async (t) => {
+test("link opening dashboard in another tab, by unforeseen port: dashboard does not open and browser stays alive", { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t);
   const fora = await servir(t, (q, r) => { r.setHeader("Content-Type", "text/html"); r.end(`<h1>pagina de fora</h1><a href="http://localhost:${porta}/" target="_blank">Ver mais</a>`); });
   const tool = await mcp(t, { origens: "http://127.0.0.1:8787" });

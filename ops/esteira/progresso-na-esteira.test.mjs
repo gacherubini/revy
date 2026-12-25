@@ -23,7 +23,7 @@ async function barra(banco, numero) {
 }
 const sobe = (pcts) => assert.deepEqual(pcts, [...pcts].sort((a, b) => a - b));
 
-comBanco("com memória as duas conferem ao mesmo tempo; sem memória, uma depois da outra na mesma rodada: mesmo resultado, e a frase e o tempo dizem qual é", async (t, banco) => {
+comBanco("with memory two check at once; without, one after other same round: same result, and sentence and time say which", async (t, banco) => {
   const fins = [];
   for (const recursos of [SOBRA, POUCA]) {
     const vistos = {}, portoes = { review: portao(), seguranca: portao() };
@@ -57,7 +57,7 @@ comBanco("com memória as duas conferem ao mesmo tempo; sem memória, uma depois
   assert.deepEqual(fins[0], fins[1]);
 });
 
-comBanco("a Segurança é ligada com o Review rodando: ela entra no card e a barra não volta", async (t, banco) => {
+comBanco("Security turned on with Review running: it enters card and bar does not go back", async (t, banco) => {
   let ligou = false;
   const m = montar(t, banco, { etapas: { seguranca: false }, rodar: {
     review: () => {

@@ -53,7 +53,7 @@ function montar() {
   return { base, remoto, pc };
 }
 
-test("uma rodada expira a proposta velha, refaz a cópia e sobe o commit da pessoa, como o dono", async () => {
+test("one round expires old proposal, remakes copy and pushes person commit, as owner", async () => {
   const { pc, remoto } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z");
   escrever(pc, "privado/ana/memory/2026-10-09.md", "- 2026-10-09: prefere resposta curta.\n");
@@ -77,7 +77,7 @@ test("uma rodada expira a proposta velha, refaz a cópia e sobe o commit da pess
   assert.equal(git(pc, "status", "--porcelain"), "");
 });
 
-test("proposta expirada avisa quem pediu", async () => {
+test("expired proposal warns requester", async () => {
   const { pc } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z");
   usarFila(pc, filaEmMemoria());
@@ -89,7 +89,7 @@ test("proposta expirada avisa quem pediu", async () => {
   assert.match(aviso[1], /expirou/);
 });
 
-test("rodada sem banco não tenta avisar propostas nem vira alerta", async () => {
+test("round without database does not try warning proposals nor becomes alert", async () => {
   const { pc } = montar();
   const bancoAntes = process.env.BRAIN_DB_URL;
   delete process.env.BRAIN_DB_URL;
@@ -107,7 +107,7 @@ test("rodada sem banco não tenta avisar propostas nem vira alerta", async () =>
   }
 });
 
-test("um passo que lança vira alerta de erro e os outros passos rodam", async () => {
+test("throwing step becomes error alert and other steps run", async () => {
   const { pc, remoto } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z");
   escrever(pc, "privado/ana/memory/2026-10-09.md", "- 2026-10-09: fato.\n");
@@ -125,7 +125,7 @@ test("um passo que lança vira alerta de erro e os outros passos rodam", async (
   assert.equal(git(remoto, "rev-parse", "main"), git(pc, "rev-parse", "HEAD"));
 });
 
-test("se o próprio sync lança, o resultado traz sync com status erro", async () => {
+test("if sync itself throws, result brings sync with status erro", async () => {
   const base = mkdtempSync(join(tmpdir(), "timer-sem-git-"));
   const r = await rodada({ raiz: base });
   assert.deepEqual(r.expiradas, []);
@@ -133,7 +133,7 @@ test("se o próprio sync lança, o resultado traz sync com status erro", async (
   assert.ok(r.alertas.some((a) => a.tipo === "erro" && a.detalhe.startsWith("sync: ")));
 });
 
-test("CLI: uma rodada em repo limpo sai com 0 e imprime JSON", () => {
+test("CLI: one round on clean repo exits 0 and prints JSON", () => {
   const { pc } = montar();
   const r = spawnSync("node", [SCRIPT, "--raiz", pc], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
@@ -143,7 +143,7 @@ test("CLI: uma rodada em repo limpo sai com 0 e imprime JSON", () => {
   assert.deepEqual(saida.expiradas, []);
 });
 
-test("CLI: alerta novo sai no stderr e o código é 2", () => {
+test("CLI: new alert goes to stderr and code is 2", () => {
   const { pc } = montar();
   escrever(pc, "privado/ana/memory/x.md", "tudo certo\n");
   escrever(pc, relativo.pessoas, "{ quebrado");
@@ -153,13 +153,13 @@ test("CLI: alerta novo sai no stderr e o código é 2", () => {
   assert.equal(JSON.parse(r.stdout).alertas[0].tipo, "erro");
 });
 
-test("CLI: --a-cada abaixo de 30 segundos é erro de uso", () => {
+test("CLI: --a-cada below 30 seconds is usage error", () => {
   const r = spawnSync("node", [SCRIPT, "--a-cada", "5"], { encoding: "utf8", timeout: 10_000 });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /30/);
 });
 
-test("uma rodada com cron devido chama o perguntar falso como a pessoa do cron", async () => {
+test("round with due cron calls fake perguntar as cron person", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: {} }));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "ana", horario: "0 8 * * *", pedido: "resumir as horas", enviaPara: [] }]));
@@ -174,7 +174,7 @@ test("uma rodada com cron devido chama o perguntar falso como a pessoa do cron",
   assert.deepEqual(r.crons.falhas, []);
 });
 
-test("uma rodada sem config/crons.json não chama o perguntar, mas avança o estado", async () => {
+test("round without config/crons.json does not call perguntar, but advances state", async () => {
   const { pc } = montar();
   const perguntar = async () => { throw new Error("não devia chamar"); };
   const agora = Date.parse("2026-10-12T11:00:00Z");
@@ -184,7 +184,7 @@ test("uma rodada sem config/crons.json não chama o perguntar, mas avança o est
   assert.equal(JSON.parse(readFileSync(join(pc, ".git/brain-crons-estado.json"), "utf8")).ultimaRodada, agora);
 });
 
-test("cron de pessoa fora do registro não chama o perguntar", async () => {
+test("cron of person outside registry does not call perguntar", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: { numero: "+5511999990000" } }));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "ex", horario: "0 8 * * *", pedido: "x", enviaPara: [] }]));
@@ -194,7 +194,7 @@ test("cron de pessoa fora do registro não chama o perguntar", async () => {
   assert.deepEqual(r.crons.falhas, [{ id: "c1", erro: "pessoa não cadastrada", causa: "pessoa removida" }]);
 });
 
-test("config/crons.json corrompido vira alerta de erro do passo crons", async () => {
+test("corrupted config/crons.json becomes error alert of crons step", async () => {
   const { pc } = montar();
   escrever(pc, relativo.crons, "{ quebrado");
   await rodada({ raiz: pc, agora: Date.parse("2026-10-12T10:30:00Z"), perguntar: async () => "" });
@@ -202,7 +202,7 @@ test("config/crons.json corrompido vira alerta de erro do passo crons", async ()
   assert.ok(r.alertas.some((a) => a.tipo === "erro" && a.detalhe.startsWith("crons: ")));
 });
 
-test("passo que lança vira uma linha no registro e a segunda rodada do dia não repete", async () => {
+test("throwing step becomes one registry line and second round of day does not repeat", async () => {
   const { pc } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z");
   escrever(pc, "privado/ana/memory/2026-10-09.md", "- 2026-10-09: fato.\n");
@@ -218,7 +218,7 @@ test("passo que lança vira uma linha no registro e a segunda rodada do dia não
   assert.equal(lerErros(pc, { mes: "2026-10" }).filter((e) => e.tipo === "sincronizar").length, 2);
 });
 
-test("alerta do git-sync também vai para o registro, com o tipo do alerta", async () => {
+test("git-sync alert also goes to registry, with alert type", async () => {
   const base = mkdtempSync(join(tmpdir(), "timer-sem-git-"));
   await rodada({ raiz: base, agora: Date.parse("2026-10-09T12:00:00Z") });
   assert.ok(lerErros(base, { mes: "2026-10" }).some((e) => e.origem === "timer" && e.tipo === "sync"));
@@ -230,7 +230,7 @@ test("alerta do git-sync também vai para o registro, com o tipo do alerta", asy
   assert.ok(lerErros(pc, { mes: "2026-10" }).some((e) => e.tipo === alerta.tipo && e.frase === "git " + alerta.tipo));
 });
 
-test("cron que falha vira alerta com texto fixo, sem a mensagem do erro", async () => {
+test("failing cron becomes alert with fixed text, without error message", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: {} }));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "ana", horario: "0 8 * * *", pedido: "pedido secreto", enviaPara: [] }]));
@@ -242,7 +242,7 @@ test("cron que falha vira alerta com texto fixo, sem a mensagem do erro", async 
   assert.deepEqual(lerErros(pc, { mes: "2026-10" }).filter((e) => e.tipo === "cron").map((e) => e.origem), ["cron"]);
 });
 
-test("CLI: cron que falha sai com 2 e o alerta vai ao stderr", () => {
+test("CLI: failing cron exits 2 and alert goes to stderr", () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: {} }));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "ex", horario: "* * * * *", pedido: "x", enviaPara: [] }]));
@@ -253,7 +253,7 @@ test("CLI: cron que falha sai com 2 e o alerta vai ao stderr", () => {
   assert.match(r.stderr, /^ALERTA erro: cron c1: pessoa removida$/m);
 });
 
-test("cron sem canal, nada a enviar ou resposta vazia não gera alerta", async () => {
+test("channel-less, nothing-to-send or empty-answer cron generates no alert", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: {} }));
   escrever(pc, relativo.crons, JSON.stringify(["x", "y", "z"].map((id) => ({ id, pessoa: "ana", horario: "0 8 * * *", pedido: id, enviaPara: [] }))));
@@ -265,7 +265,7 @@ test("cron sem canal, nada a enviar ou resposta vazia não gera alerta", async (
   assert.deepEqual(r.alertas, []);
 });
 
-test("orçamento gasto: os crons que não começaram rodam na rodada seguinte, uma vez só", async () => {
+test("spent budget: unstarted crons run next round, once", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: {} }));
   escrever(pc, relativo.crons, JSON.stringify(["a", "b", "c"].map((id) => ({ id, pessoa: "ana", horario: "0 8 * * *", pedido: id, enviaPara: [] }))));
@@ -284,7 +284,7 @@ test("orçamento gasto: os crons que não começaram rodam na rodada seguinte, u
   assert.deepEqual(chamadas, ["a", "b", "c"]);
 });
 
-test("alerta da rodada vai por email uma vez por dia, com chave que não depende da mensagem da exceção", async () => {
+test("round alert goes by email once a day, with key not depending on exception message", async () => {
   const { pc } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z");
   const enviados = [];
@@ -309,7 +309,7 @@ function telegramFalso(pc, { token = "T0KEN", pessoas = PESSOAS_TG } = {}) {
   return { chamadas, entregar: entregarPeloTelegram(pc, { ambiente, buscar }) };
 }
 
-test("entrega pelo Telegram: rotinas e alertas vão ao tópico, dono e o slug do dono vão ao privado", async () => {
+test("Telegram delivery: routines and alerts go to topic, dono and owner slug to private", async () => {
   const { pc } = montar();
   const { chamadas, entregar } = telegramFalso(pc);
   await entregar("rotinas", "resumo");
@@ -325,7 +325,7 @@ test("entrega pelo Telegram: rotinas e alertas vão ao tópico, dono e o slug do
   assert.match(chamadas[0].url, /\/botT0KEN\/sendMessage$/);
 });
 
-test("entrega pelo Telegram: JID de grupo, número e pessoa desconhecida são recusados sem chamar a API", async () => {
+test("Telegram delivery: group JID, number and unknown person refused without calling API", async () => {
   const { pc } = montar();
   const { chamadas, entregar } = telegramFalso(pc);
   await assert.rejects(entregar("120363000000000001@g.us", "oi"), /número de telefone/);
@@ -334,7 +334,7 @@ test("entrega pelo Telegram: JID de grupo, número e pessoa desconhecida são re
   assert.deepEqual(chamadas, []);
 });
 
-test("entrega pelo Telegram: sem token ou sem telegram do dono, falha com 'Telegram não configurado'", async () => {
+test("Telegram delivery: without token or owner telegram, fails with 'Telegram não configurado'", async () => {
   const { pc } = montar();
   const { entregar: semToken } = telegramFalso(pc, { token: "" });
   await assert.rejects(semToken("rotinas", "oi"), /Telegram não configurado/);
@@ -342,7 +342,7 @@ test("entrega pelo Telegram: sem token ou sem telegram do dono, falha com 'Teleg
   await assert.rejects(semTelegram("rotinas", "oi"), /Telegram não configurado/);
 });
 
-test("rodada: entrega do cron sem Telegram configurado vira falha 'entrega falhou' do cron, sem derrubar a rodada", async () => {
+test("round: cron delivery without configured Telegram becomes cron 'entrega falhou' failure, without taking down round", async () => {
   const { pc } = montar();
   const { entregar } = telegramFalso(pc, { token: "", pessoas: { gustavo: { dono: true, telegram: null } } });
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "gustavo", horario: "0 8 * * *", pedido: "resumo", enviaPara: ["rotinas"] }]));
@@ -351,7 +351,7 @@ test("rodada: entrega do cron sem Telegram configurado vira falha 'entrega falho
   assert.deepEqual(r.crons.falhas, [{ id: "c1", destino: "rotinas", erro: "Telegram não configurado", causa: "entrega falhou" }]);
 });
 
-test("rodada: só BRAIN_ENTREGA=telegram liga a entrega; =whatsapp não liga mais nada", async () => {
+test("round: only BRAIN_ENTREGA=telegram turns delivery on; =whatsapp turns nothing else on", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify(PESSOAS_TG));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "gustavo", horario: "0 8 * * *", pedido: "resumo", enviaPara: ["rotinas"] }]));
@@ -379,7 +379,7 @@ test("rodada: só BRAIN_ENTREGA=telegram liga a entrega; =whatsapp não liga mai
   }
 });
 
-test("rodada entrega a resposta do cron pelo enviar recebido, para enviaPara ou para quem pediu", async () => {
+test("round delivers cron answer by received enviar, to enviaPara or requester", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ ana: { numero: "+5551999990000" } }));
   escrever(pc, relativo.crons, JSON.stringify([{ id: "c1", pessoa: "ana", horario: "0 8 * * *", pedido: "resumo", enviaPara: [] }]));
@@ -402,7 +402,7 @@ function registroComExcecao(ate) {
   return { raiz, estado };
 }
 
-test("permissões: config do gateway igual à que sairia agora não é gerada de novo", async () => {
+test("permissions: gateway config equal to what would come now is not regenerated", async () => {
   const { raiz, estado } = registroComExcecao("2026-12-31");
   const agora = Date.parse("2026-10-19T15:00:00Z");
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify(montarConfig(lerPessoas(raiz), lerIntegracoes(raiz), undefined, {}, agora)));
@@ -412,7 +412,7 @@ test("permissões: config do gateway igual à que sairia agora não é gerada de
   assert.deepEqual(r, { regenerada: false, vencidas: [] });
 });
 
-test("permissões: exceção que venceu desde a última geração faz o timer gerar a config de novo e avisar", async () => {
+test("permissions: exception expired since last generation makes timer regenerate config and warn", async () => {
   const { raiz, estado } = registroComExcecao("2026-10-19");
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify(montarConfig(lerPessoas(raiz), lerIntegracoes(raiz), undefined, {}, Date.parse("2026-10-19T15:00:00Z"))));
   let geradas = 0;
@@ -421,7 +421,7 @@ test("permissões: exceção que venceu desde a última geração faz o timer ge
   assert.deepEqual(r, { regenerada: true, vencidas: [{ pessoa: "ana", tool: "linear__create_issue", ate: "2026-10-19" }] });
 });
 
-test("permissões: sem config gerada (gateway nunca subiu) não faz nada", async () => {
+test("permissions: without generated config (gateway never up) does nothing", async () => {
   const { raiz, estado } = registroComExcecao("2026-10-01");
   let geradas = 0;
   const r = await conferirPermissoes(raiz, { estado, regenerar: async () => { geradas++; } })(Date.parse("2026-10-20T15:00:00Z"));
@@ -429,7 +429,7 @@ test("permissões: sem config gerada (gateway nunca subiu) não faz nada", async
   assert.equal(r.regenerada, false);
 });
 
-test("permissões: a rodada roda o passo e devolve o resultado; regenerar que falha vira alerta", async () => {
+test("permissions: round runs step and returns result; failing regeneration becomes alert", async () => {
   const { pc } = montar();
   const r = await rodada({ raiz: pc, agora: Date.parse("2026-10-09T12:00:00Z"), permissoes: async () => ({ regenerada: true, vencidas: [] }) });
   assert.deepEqual(r.permissoes, { regenerada: true, vencidas: [] });
@@ -437,7 +437,7 @@ test("permissões: a rodada roda o passo e devolve o resultado; regenerar que fa
   assert.ok(falha.alertas.some((a) => a.detalhe === "permissoes: config inválida"));
 });
 
-test("rodada: o passo busca roda depois do sync e, se lança, vira alerta sem parar a rodada", async () => {
+test("round: search step runs after sync and, if it throws, becomes alert without stopping round", async () => {
   const { pc } = montar();
   let chamadas = 0;
   await rodada({ raiz: pc, agora: Date.parse("2026-10-12T10:30:00Z"), busca: async () => { chamadas++; } });
@@ -447,7 +447,7 @@ test("rodada: o passo busca roda depois do sync e, se lança, vira alerta sem pa
   assert.notEqual(falha.sync.status, "erro");
 });
 
-test("rodada dividida: a rápida roda rotinas, avisos e a cópia do histórico; a lenta faz o resto e marca a batida própria", async () => {
+test("split round: fast runs routines, notices and history copy; slow does rest and marks own beat", async () => {
   const { rodada } = await import("./timer.mjs");
   const { ultimaLenta } = await import("../aprovacao/crons.mjs");
   const feitos = [];
@@ -463,7 +463,7 @@ test("rodada dividida: a rápida roda rotinas, avisos e a cópia do histórico; 
   assert.equal(ultimaLenta(pc), 1000);
 });
 
-test("conferirPermissoes com pessoas ligado não regera quando nada mudou", async () => {
+test("conferirPermissoes with people on does not regenerate when nothing changed", async () => {
   const raiz = mkdtempSync(join(tmpdir(), "timer-pessoas-"));
   const estado = join(raiz, "estado");
   mkdirSync(estado);
@@ -477,7 +477,7 @@ test("conferirPermissoes com pessoas ligado não regera quando nada mudou", asyn
   assert.equal(r.regenerada, false);
 });
 
-test("permissões: o token do timesheet vem do arquivo .env, não do ambiente da largada", async () => {
+test("permissions: timesheet token comes from .env file, not launch environment", async () => {
   const raiz = mkdtempSync(join(tmpdir(), "timer-ts-"));
   const estado = join(raiz, "estado");
   mkdirSync(estado);
@@ -493,7 +493,7 @@ test("permissões: o token do timesheet vem do arquivo .env, não do ambiente da
   assert.equal(geradas, 1);
 });
 
-test("canaisDoHistorico segue o predicado a cada chamada", (t) => {
+test("canaisDoHistorico follows predicate on every call", (t) => {
   const r = mkdtempSync(join(tmpdir(), "canais-"));
   mkdirSync(join(r, "config"), { recursive: true });
   const cliente = (modulos) => writeFileSync(join(r, "config", "cliente.json"), JSON.stringify({ modulos }));
@@ -522,12 +522,12 @@ function buscarFalso() {
   return buscar;
 }
 
-test("entrega: BRAIN_ENTREGA vazia não entrega, como hoje", () => {
+test("delivery: empty BRAIN_ENTREGA delivers nothing, as today", () => {
   assert.equal(entregaDoAmbiente(raizDeEntrega({ whatsapp: true }), { ambiente: {} }), undefined);
   assert.equal(entregaDoAmbiente(raizDeEntrega({ whatsapp: true }), { ambiente: { BRAIN_ENTREGA: "email" } }), undefined);
 });
 
-test("entrega só telegram com WhatsApp ativo: igual à de hoje, bia recusada com a mesma mensagem", async () => {
+test("telegram-only delivery with WhatsApp active: same as today, bia refused with same message", async () => {
   const buscar = buscarFalso();
   const e = entregaDoAmbiente(raizDeEntrega({ whatsapp: true }), { ambiente: { BRAIN_ENTREGA: "telegram", TELEGRAM_BOT_TOKEN: "t" }, buscar });
   await assert.rejects(e("bia", "x"), /o Telegram só entrega ao dono/);
@@ -535,7 +535,7 @@ test("entrega só telegram com WhatsApp ativo: igual à de hoje, bia recusada co
   assert.equal(buscar.chamadas.length, 1);
 });
 
-test("entrega telegram,whatsapp: bia pelo WhatsApp na forma anotada; dono e rotinas pelo Telegram", async () => {
+test("telegram,whatsapp delivery: bia by WhatsApp in noted form; owner and routines by Telegram", async () => {
   const estado = mkdtempSync(join(tmpdir(), "entrega-estado-"));
   writeFileSync(join(estado, "whatsapp-numeros.json"), JSON.stringify({ "+5551900000002": "+555100000002" }));
   const buscar = buscarFalso();
@@ -546,7 +546,7 @@ test("entrega telegram,whatsapp: bia pelo WhatsApp na forma anotada; dono e roti
   assert.equal(buscar.chamadas.length, 2);
 });
 
-test("entrega whatsapp com o módulo desligado, slug sem número ou telefone cru: lança sem enviar", async () => {
+test("whatsapp delivery with module off, numberless slug or raw phone: throws without sending", async () => {
   const zaps = [];
   const amb = { BRAIN_ENTREGA: "whatsapp" };
   const enviarZap = async (d, tx) => zaps.push([d.chat, tx]);
@@ -571,21 +571,21 @@ function raizTg({ multipessoa = false, whatsapp = false } = {}) {
   return r;
 }
 const chats = (buscar) => buscar.chamadas.map((c) => c.corpo.chat_id);
-test("entrega com telegramMultipessoa desligado: lu recusada como hoje, jo vai ao privado do dono do bot (fixa)", async () => {
+test("delivery with telegramMultipessoa off: lu refused as today, jo goes to bot owner private (pins)", async () => {
   const buscar = buscarFalso();
   const e = entregaDoAmbiente(raizTg(), { ambiente: { BRAIN_ENTREGA: "telegram", TELEGRAM_BOT_TOKEN: "t" }, buscar });
   await assert.rejects(e("lu", "x"), /o Telegram só entrega ao dono/);
   await e("jo", "x");
   assert.deepEqual(chats(buscar), [990000000001]);
 });
-test("entrega ligada: lu e jo no próprio chat; dono, ana e rotinas pelo caminho de hoje; carla recusada como hoje", async () => {
+test("delivery on: lu and jo in own chat; owner, ana and routines by today's path; carla refused as today", async () => {
   const buscar = buscarFalso();
   const e = entregaDoAmbiente(raizTg({ multipessoa: true }), { ambiente: { BRAIN_ENTREGA: "telegram", TELEGRAM_BOT_TOKEN: "t" }, buscar });
   for (const d of ["lu", "jo", "ana", "dono", "rotinas"]) await e(d, "x");
   assert.deepEqual(chats(buscar), [990000000002, 990000000003, 990000000001, 990000000001, -1009900000001]);
   await assert.rejects(e("carla", "x"), /o Telegram só entrega ao dono/);
 });
-test("entrega ligada: pessoa com slug de tópico (rotinas, alertas) não captura o tópico", async () => {
+test("delivery on: person with topic slug (rotinas, alertas) does not capture topic", async () => {
   const r = raizTg({ multipessoa: true }), buscar = buscarFalso();
   const reg = JSON.parse(readFileSync(join(r, "config", "pessoas.json"), "utf8"));
   reg.rotinas = { telegram: { id: 990000000004 } }; reg.alertas = { telegram: { id: 990000000005 } };
@@ -594,19 +594,19 @@ test("entrega ligada: pessoa com slug de tópico (rotinas, alertas) não captura
   await e("rotinas", "x"); await e("alertas", "y");
   assert.deepEqual(chats(buscar), [-1009900000001, -1009900000001]);
 });
-test("entrega ligada com os dois canais: lu, que tem id e número, recebe pelo Telegram", async () => {
+test("delivery on with both channels: lu, having id and number, receives by Telegram", async () => {
   const buscar = buscarFalso(), zaps = [];
   const e = entregaDoAmbiente(raizTg({ multipessoa: true, whatsapp: true }), { ambiente: { BRAIN_ENTREGA: "telegram,whatsapp", TELEGRAM_BOT_TOKEN: "t" }, buscar, enviarZap: async (d, t) => zaps.push([d.chat, t]) });
   await e("lu", "oi");
   assert.deepEqual([chats(buscar), zaps], [[990000000002], []]);
 });
-test("entrega ligada com BRAIN_ENTREGA=whatsapp: lu segue pelo WhatsApp, como na peça 3", async () => {
+test("delivery on with BRAIN_ENTREGA=whatsapp: lu goes on by WhatsApp, as in part 3", async () => {
   const zaps = [];
   const e = entregaDoAmbiente(raizTg({ multipessoa: true, whatsapp: true }), { ambiente: { BRAIN_ENTREGA: "whatsapp" }, enviarZap: async (d, t) => zaps.push([d.chat, t]), estado: mkdtempSync(join(tmpdir(), "est-")) });
   await e("lu", "oi");
   assert.deepEqual(zaps, [["+5551900000002", "oi"]]);
 });
-test("desligar sem reiniciar: a mesma função de entrega volta a recusar lu no pedido seguinte", async () => {
+test("turning off without restart: same delivery function refuses lu again on next request", async () => {
   const r = raizTg({ multipessoa: true }), buscar = buscarFalso();
   const e = entregaDoAmbiente(r, { ambiente: { BRAIN_ENTREGA: "telegram", TELEGRAM_BOT_TOKEN: "t" }, buscar });
   await e("lu", "x");
@@ -614,7 +614,7 @@ test("desligar sem reiniciar: a mesma função de entrega volta a recusar lu no 
   await assert.rejects(e("lu", "x"), /o Telegram só entrega ao dono/);
   assert.equal(buscar.chamadas.length, 1);
 });
-test("aviso da sessão: forma de hoje ao dono; pessoa no próprio chat; chat fora do cadastro não envia", async () => {
+test("session notice: today's form to owner; person in own chat; unregistered chat does not send", async () => {
   const r = raizTg({ multipessoa: true }), buscar = buscarFalso();
   const enviar = enviarAvisoDaSessao(r, { ambiente: { TELEGRAM_BOT_TOKEN: "t" }, buscar });
   await enviar({ para: "dono", texto: "a" });
@@ -633,7 +633,7 @@ function raizComBotDoAgente({ ligado = true } = {}) {
   writeFileSync(join(r, ".env"), `TELEGRAM_BOT_TOKEN_FINANCAS=${TOKEN_FINANCAS}\n`);
   return r;
 }
-test("aviso da sessão na conversa da colaboradora com o bot do agente: sai pela conta do agente ao chat dela, nunca ao privado do dono", async () => {
+test("session notice in collaborator conversation with agent bot: goes by agent account to her chat, never owner private", async () => {
   const buscar = buscarFalso();
   const enviar = enviarAvisoDaSessao(raizComBotDoAgente(), { ambiente: { TELEGRAM_BOT_TOKEN: "999:REVY" }, buscar });
   await enviar({ canal: "telegram", pessoa: "lu", entrada: "lu--financas", chat: "990000000002", texto: "a" });
@@ -641,7 +641,7 @@ test("aviso da sessão na conversa da colaboradora com o bot do agente: sai pela
   assert.ok(buscar.chamadas[0].url.includes(`/bot${TOKEN_FINANCAS}/`));
   assert.ok(!buscar.chamadas[0].url.includes("REVY"));
 });
-test("aviso da sessão do bot do agente falha fechado: bot fora do gateway, chat de outro ou entrada de outra pessoa não enviam por nenhum bot", async () => {
+test("agent bot session notice fails closed: bot off gateway, other chat or other person entry send by no bot", async () => {
   const buscar = buscarFalso(), ambiente = { TELEGRAM_BOT_TOKEN: "999:REVY" };
   await assert.rejects(enviarAvisoDaSessao(raizComBotDoAgente({ ligado: false }), { ambiente, buscar })({ canal: "telegram", pessoa: "lu", entrada: "lu--financas", chat: "990000000002", texto: "a" }), /bot do agente desligado/);
   const enviar = enviarAvisoDaSessao(raizComBotDoAgente(), { ambiente, buscar });
@@ -649,7 +649,7 @@ test("aviso da sessão do bot do agente falha fechado: bot fora do gateway, chat
   await assert.rejects(enviar({ canal: "telegram", pessoa: "lu", entrada: "ana--financas", chat: "990000000002", texto: "c" }), /fora do cadastro/);
   assert.equal(buscar.chamadas.length, 0);
 });
-test("aviso da sessão do WhatsApp segue pelo número, como na peça 3 (fixa)", async () => {
+test("WhatsApp session notice goes on by number, as in part 3 (pins)", async () => {
   const zaps = [];
   const enviar = enviarAvisoDaSessao(raizTg({ whatsapp: true }), { ambiente: {}, enviarZap: async (d, t) => zaps.push([d.chat, t]), estado: mkdtempSync(join(tmpdir(), "est-")) });
   await enviar({ canal: "whatsapp", numero: "+5551900000002", texto: "a" });
@@ -679,7 +679,7 @@ const espiar = (extra = {}) => {
   return { n, deps };
 };
 
-test("coletaDeFontesDoTimer: restam true não marca o dia; restam false marca", async () => {
+test("coletaDeFontesDoTimer: restam true does not mark day; restam false marks", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { coletaDevida, lerFeitos } = await import("../empresa/aprendizado.mjs");
   const { pc } = montar();
@@ -692,7 +692,7 @@ test("coletaDeFontesDoTimer: restam true não marca o dia; restam false marca", 
   assert.equal(await coletaDeFontesDoTimer(pc, deps(false))(T_COLETA), null);
 });
 
-test("coletaDeFontesDoTimer: filaCheia não marca o dia e deixa uma linha no log", async (t) => {
+test("coletaDeFontesDoTimer: filaCheia does not mark day and leaves a log line", async (t) => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { coletaDevida, lerFeitos } = await import("../empresa/aprendizado.mjs");
   const { pc } = montar();
@@ -705,7 +705,7 @@ test("coletaDeFontesDoTimer: filaCheia não marca o dia e deixa uma linha no log
   assert.deepEqual(linhas.filter((l) => l.startsWith("coleta-fontes:")), ["coleta-fontes: fila cheia (10 propostas da coleta esperando), fonte não lida"]);
 });
 
-test("coletaDeFontesDoTimer: sem chave ligada não cria o cliente da Composio", async () => {
+test("coletaDeFontesDoTimer: without key on does not create Composio client", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   const { n, deps } = espiar({ coletarFontes: async () => { throw new Error("não devia rodar"); } });
@@ -713,14 +713,14 @@ test("coletaDeFontesDoTimer: sem chave ligada não cria o cliente da Composio", 
   assert.equal(n.composio, 0);
 });
 
-test("coletaDeFontesDoTimer: chave ligada com cliente nulo lança", async () => {
+test("coletaDeFontesDoTimer: key on with null client throws", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc);
   await assert.rejects(coletaDeFontesDoTimer(pc, { chamarComposio: () => null })(T_COLETA));
 });
 
-test("coletaDeFontesDoTimer: chave ligada sem conta escolhida devolve null e nada é lido", async () => {
+test("coletaDeFontesDoTimer: key on without chosen account returns null and nothing read", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { coletaDevida, lerFeitos } = await import("../empresa/aprendizado.mjs");
   const { pc } = montar();
@@ -731,7 +731,7 @@ test("coletaDeFontesDoTimer: chave ligada sem conta escolhida devolve null e nad
   assert.equal(coletaDevida(lerFeitos(pc), T_COLETA), true);
 });
 
-test("coletaDeFontesDoTimer: conta escolhida que não é da empresa é recusada", async () => {
+test("coletaDeFontesDoTimer: chosen non-company account refused", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc, { ligada: true, ligadaEm: "2026-10-01", conta: "c2" });
@@ -742,7 +742,7 @@ test("coletaDeFontesDoTimer: conta escolhida que não é da empresa é recusada"
   assert.equal(n.coletar, 0);
 });
 
-test("coletaDeFontesDoTimer: conta escolhida de outro app é recusada", async () => {
+test("coletaDeFontesDoTimer: chosen account of another app refused", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc, { ligada: true, ligadaEm: "2026-10-01", conta: "c3" });
@@ -751,7 +751,7 @@ test("coletaDeFontesDoTimer: conta escolhida de outro app é recusada", async ()
   assert.equal(n.coletar, 0);
 });
 
-test("coletaDeFontesDoTimer: com conta escolhida válida, lê só ela, nunca a primeira da lista", async () => {
+test("coletaDeFontesDoTimer: with valid chosen account, reads only it, never first of list", async () => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc, { ligada: true, ligadaEm: "2026-10-01", conta: "c2" });
@@ -761,7 +761,7 @@ test("coletaDeFontesDoTimer: com conta escolhida válida, lê só ela, nunca a p
   assert.equal(n.coletar, 1);
 });
 
-test("rodada: coleta-fontes que lança vira alerta, não marca o dia e o passo seguinte roda", async () => {
+test("round: throwing coleta-fontes becomes alert, does not mark day and next step runs", async () => {
   const { coletaDevida, lerFeitos } = await import("../empresa/aprendizado.mjs");
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
@@ -774,7 +774,7 @@ test("rodada: coleta-fontes que lança vira alerta, não marca o dia e o passo s
   assert.equal(coletaDevida(lerFeitos(pc), T_COLETA), true);
 });
 
-test("rodada lenta: sem coletaFontes ligada o passo não roda nem aparece no log; ligado, roda", async (t) => {
+test("slow round: without coletaFontes on step does not run or show in log; on, runs", async (t) => {
   const { pc } = montar();
   let chamadas = 0;
   const coletaFontes = async () => { chamadas++; return null; };
@@ -797,7 +797,7 @@ test("rodada lenta: sem coletaFontes ligada o passo não roda nem aparece no log
 
 // ---- tarefas do workspace (config/tarefas.json) no timer ----
 
-test("rodada lenta sem config/tarefas.json: nada de tarefas no resultado, no estado, no log nem nos alertas", async () => {
+test("slow round without config/tarefas.json: nothing of tasks in result, state, log or alerts", async () => {
   const { pc } = montar();
   const r = await rodada({ raiz: pc, parte: "lenta", agora: Date.parse("2026-12-05T12:00:00Z"), busca: async () => {} });
   assert.ok(!("tarefas" in r));
@@ -806,7 +806,7 @@ test("rodada lenta sem config/tarefas.json: nada de tarefas no resultado, no est
   assert.ok(!r.alertas.some((a) => /^tarefa/.test(a.detalhe)));
 });
 
-test("rodada lenta roda a tarefa devida antes do sync: o commit da rodada leva o que ela escreveu", async () => {
+test("slow round runs due task before sync: round commit takes what it wrote", async () => {
   const { pc } = montar();
   escrever(pc, "tarefas/escreve.mjs", 'import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync("Resources", { recursive: true });\nwriteFileSync("Resources/da-tarefa.md", "# Da tarefa\\n");\nconsole.log(JSON.stringify({ escritos: 1 }));\n');
   escrever(pc, "config/tarefas.json", JSON.stringify({ escreve: { arquivo: "tarefas/escreve.mjs", cada: "1h", env: [] } }));
@@ -818,7 +818,7 @@ test("rodada lenta roda a tarefa devida antes do sync: o commit da rodada leva o
   assert.equal(git(pc, "status", "--porcelain", "--", "Resources"), "");
 });
 
-test("tarefa que falha vira alerta com o nome do cliente, um por tarefa por dia, e o sync roda", async () => {
+test("failing task becomes alert with client name, one per task per day, and sync runs", async () => {
   const { pc } = montar();
   escrever(pc, "config/cliente.json", JSON.stringify({ nome: "Teste" }));
   escrever(pc, "tarefas/falha.mjs", "process.exit(3);\n");
@@ -837,7 +837,7 @@ test("tarefa que falha vira alerta com o nome do cliente, um por tarefa por dia,
   assert.deepEqual(alertasDasTarefas(pc, null), []);
 });
 
-test("coletaDeFontesDoTimer: conta recusada deixa uma linha no log por dia e não lista as contas de novo no dia", async (t) => {
+test("coletaDeFontesDoTimer: refused account leaves one log line a day and does not relist accounts that day", async (t) => {
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc, { ligada: true, ligadaEm: "2026-10-01", conta: "c2" });
@@ -860,7 +860,7 @@ function agentesNoRegistro(pc, ids) {
 }
 const gatewayFalso = (chamadas) => (cmd, args) => { chamadas.push(args[args.indexOf("--agent") + 1]); return { status: 0, stdout: JSON.stringify({ result: { payloads: [{ text: "NADA A ENVIAR" }] } }), stderr: "" }; };
 
-test("rotina com agente chama o gateway com --agent pessoa--agente; a de agente apagado chama a pessoa e avisa", async () => {
+test("routine with agent calls gateway with --agent person--agent; deleted agent's calls person and warns", async () => {
   const { pc } = montar();
   escrever(pc, relativo.pessoas, JSON.stringify({ gustavo: { dono: true } }));
   agentesNoRegistro(pc, ["financas"]);
@@ -878,7 +878,7 @@ test("rotina com agente chama o gateway com --agent pessoa--agente; a de agente 
   assert.deepEqual(avisos.map((a) => a.texto), ['A rotina "Conferir" era do agente apagado, que não existe mais. Ela rodou com a Revy.']);
 });
 
-test("permissões: agentes.json quebrado não derruba o passo; a config sai sem agentes e o erro vai para o registro", async () => {
+test("permissions: broken agentes.json does not take down step; config comes without agents and error goes to registry", async () => {
   const { raiz, estado } = registroComExcecao("2026-12-31");
   const agora = Date.parse("2026-10-19T15:00:00Z");
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify(montarConfig(lerPessoas(raiz), lerIntegracoes(raiz), undefined, {}, agora)));
@@ -891,7 +891,7 @@ test("permissões: agentes.json quebrado não derruba o passo; a config sai sem 
   assert.equal(erros.length, 1);
 });
 
-test("a rodada rápida mantém o serviço da prospecção, a lenta não; a falha vira erro do passo", async () => {
+test("fast round keeps prospecting service, slow does not; failure becomes step error", async () => {
   const { pc } = montar();
   const chamadas = [];
   await rodada({ raiz: pc, parte: "rapida", prospeccao: { manter: () => chamadas.push("rapida") } });
@@ -901,7 +901,7 @@ test("a rodada rápida mantém o serviço da prospecção, a lenta não; a falha
   assert.ok(r.alertas.some((e) => /prospeccao: sem unit/.test(e.detalhe)));
 });
 
-test("rodada rápida avisa os pedidos de colaborador vencidos; a lenta não", async () => {
+test("fast round warns expired collaborator requests; slow does not", async () => {
   const { pc } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z"), chamadas = [];
   const vencidos = async (quando) => { chamadas.push(quando); return []; };
@@ -910,7 +910,7 @@ test("rodada rápida avisa os pedidos de colaborador vencidos; a lenta não", as
   assert.deepEqual(chamadas, [agora]);
 });
 
-test("I7: a rodada rápida varre as delegações paradas de todas as pessoas, a lenta não; a falha vira erro do passo e não derruba a rodada", async () => {
+test("I7: fast round sweeps stalled delegations of all people, slow not; failure becomes step error and does not take down round", async () => {
   const { pc } = montar();
   const agora = Date.parse("2026-10-09T12:00:00Z"), chamadas = [];
   await rodada({ raiz: pc, agora, parte: "rapida", delegacoes: () => { chamadas.push("rapida"); return 0; } });
@@ -920,7 +920,7 @@ test("I7: a rodada rápida varre as delegações paradas de todas as pessoas, a 
   assert.ok(r.alertas.some((e) => /delegacoes: pasta ilegível/.test(e.detalhe)));
 });
 
-test("rodada lenta: esteira-limpeza só com o módulo desenvolvedor ligado, só na lenta e antes do sync", async () => {
+test("slow round: esteira-limpeza only with desenvolvedor module on, only on slow and before sync", async () => {
   const { pc } = montar();
   mkdirSync(join(pc, "config"), { recursive: true });
   const ordem = [];
@@ -940,7 +940,7 @@ test("rodada lenta: esteira-limpeza só com o módulo desenvolvedor ligado, só 
   assert.notEqual(lenta.sync.status, "erro");
 });
 
-test("permissões: o bot do agente vem do arquivo .env; config em uso que já tem a conta não é gerada de novo", async () => {
+test("permissions: agent bot comes from .env file; in-use config already having account not regenerated", async () => {
   const raiz = mkdtempSync(join(tmpdir(), "timer-bot-"));
   const estado = join(raiz, "estado");
   mkdirSync(estado);
@@ -965,7 +965,7 @@ test("permissões: o bot do agente vem do arquivo .env; config em uso que já te
   assert.ok(!JSON.stringify(erros).includes("AAAAAAAAAA"));
 });
 
-test("rodada: o passo rotinas-evento roda na rápida, só com o módulo ligado, e não na lenta", async () => {
+test("round: rotinas-evento step runs on fast, only with module on, not on slow", async () => {
   const { rodada } = await import("./timer.mjs");
   const pc = mkdtempSync(join(tmpdir(), "timer-evento-"));
   execFileSync("git", ["init", "-q", pc]);
@@ -984,7 +984,7 @@ test("rodada: o passo rotinas-evento roda na rápida, só com o módulo ligado, 
   assert.ok(falha.alertas.some((a) => /rotinas-evento: fonte/.test(a.detalhe)));
 });
 
-test("timer: reviews-enviar na rápida, reviews-vigia na lenta, só com o módulo", async () => {
+test("timer: reviews-enviar on fast, reviews-vigia on slow, only with module", async () => {
   const pc = mkdtempSync(join(tmpdir(), "timer-reviews-"));
   execFileSync("git", ["init", "-q", pc]);
   const chamadas = [];
@@ -1006,7 +1006,7 @@ test("timer: reviews-enviar na rápida, reviews-vigia na lenta, só com o módul
   assert.ok(falhaVigia.alertas.some((a) => /reviews-vigia: vigia/.test(a.detalhe)));
 });
 
-test("gateway que corta a rotina por tempo e avisa no stdout vira 'passou do tempo', não falha do gateway", async () => {
+test("gateway cutting routine by time and saying so on stdout becomes 'passou do tempo', not gateway failure", async () => {
   const { pc } = montar();
   const executar = () => ({ status: 1, stdout: "Request timed out before a response was generated. Please try again.", stderr: "Error: agent run failed" });
   await assert.rejects(perguntarAoGateway(pc, { executar })("gustavo", "rotina"), /^Error: passou do tempo: a rotina não terminou em 30 min$/);
@@ -1019,7 +1019,7 @@ function raizComNumeroDoAgente({ ligado = true } = {}) {
   writeFileSync(join(r, "config", "agentes.json"), JSON.stringify({ agentes: { "zq-teste": { nome: "Zq Teste", personagem: "ideias", faz: "", instrucoes: "", contas: [], ...(ligado ? { whatsapp: true } : {}) } } }));
   return r;
 }
-test("aviso da sessão no número de um agente: sai com a conta dele; fora do gateway ou entrada de outra pessoa, nada sai", async () => {
+test("session notice on agent number: goes by its account; off gateway or other person entry, nothing goes", async () => {
   const zaps = [], estado = mkdtempSync(join(tmpdir(), "est-"));
   const enviarZap = async (d, t) => zaps.push([d.chat, d.conta, t]);
   await enviarAvisoDaSessao(raizComNumeroDoAgente(), { ambiente: {}, enviarZap, estado })({ canal: "whatsapp", numero: "+5551900000002", pessoa: "lu", entrada: "lu--zq-teste", texto: "a" });
@@ -1028,7 +1028,7 @@ test("aviso da sessão no número de um agente: sai com a conta dele; fora do ga
   await assert.rejects(enviarAvisoDaSessao(raizComNumeroDoAgente(), { ambiente: {}, enviarZap, estado })({ canal: "whatsapp", numero: "+5551900000002", pessoa: "ana", entrada: "lu--zq-teste", texto: "c" }), /fora do gateway/);
   assert.equal(zaps.length, 1);
 });
-test("canaisDoHistorico: o WhatsApp entra também com só o número de um agente ligado", () => {
+test("canaisDoHistorico: WhatsApp enters also with only one agent number on", () => {
   const r = raizComNumeroDoAgente();
   writeFileSync(join(r, "config", "cliente.json"), JSON.stringify({ modulos: {} }));
   assert.deepEqual(canaisDoHistorico(r), ["telegram", "whatsapp"]);

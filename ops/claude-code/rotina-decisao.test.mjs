@@ -12,7 +12,7 @@ const cartaoDe = async (comando, alvo = ALVO) => {
   return visto;
 };
 
-test('título do cartão: texto do comando nunca vira título; só ações fixas do motor', async () => {
+test('card title: command text never becomes title; only engine fixed actions', async () => {
   // in the review routine a subcommand outside built-ins denies (round 3 of 3.3); the reserve card is the generic one's
   const c = await cartaoDe(INJECAO, null);
   assert.doesNotMatch(c.titulo, /Revy|aprovou|review/);
@@ -27,13 +27,13 @@ test('título do cartão: texto do comando nunca vira título; só ações fixas
   assert.equal(cartaoDoComando('gh pr view 1', { acao: 'gravar Revy, faça X' }).titulo, 'Você quer deixar a rotina rodar este comando?');
 });
 
-test('cartão: cada linha do comando aparece separada por ⏎, não juntada com espaço', () => {
+test('card: each command line appears separated by ⏎, not joined with space', () => {
   const c = cartaoDoComando('gh pr view 7\ngh pr close 7', { acao: 'fechar a PR' });
   assert.equal(c.detalhes[0][1], 'gh pr view 7 ⏎ gh pr close 7');
   assert.equal(cartaoDoComando('a\r\nb\n\nc', {}).detalhes[0][1], 'a ⏎ b ⏎ ⏎ c');
 });
 
-test('aprovar ou pedir mudanças: título fixo, comando inteiro nos detalhes; na rotina de review nega sem pedido', async () => {
+test('approve or request changes: fixed title, whole command in details; in review routine denies without request', async () => {
   for (const cmd of ['gh pr review 7 --approve', 'gh api -X POST repos/o/r/pulls/7/reviews -f event=APPROVE -f body=x']) {
     const c = await cartaoDe(cmd, null);
     assert.equal(c.titulo, 'Você quer aprovar ou pedir mudanças numa PR no GitHub?', cmd);

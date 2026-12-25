@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linhasDesde } from "./fim-do-log.mjs";
 
-test("linhasDesde: lê do fim até cobrir o instante, sem linha partida, e não para numa linha solta com hora antiga", (t) => {
+test("linhasDesde: reads from end until covering instant, without split line, and does not stop on loose line with old time", (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "fim-do-log-")); t.after(() => rmSync(pasta, { recursive: true, force: true }));
   const arquivo = join(pasta, "x.log"), T = Date.parse("2026-12-01T00:00:00Z"), n = 5000;
   const linha = (i, quando = T + i * 60_000) => JSON.stringify({ quando: new Date(quando).toISOString(), i, texto: "ação" });

@@ -14,7 +14,7 @@ import { LI } from "./voz.mjs";
 import { lerComandos, limpar, pastaDeTrabalho } from "./pasta.mjs";
 import { SKILLS, MARCADOR, SPEC, PEDIDO, ALCANCA, DO_DONO, nunca, pasta, skill, ate, PADRAO, PR, montar, cardEm, rodada, tipos, projetoNoBrain, perguntaDoRepo, grillCom, comTela, TUDO, falsoGitHub, naPR, fim, espera, travado } from "../testes/esteira-inteira.mjs";
 
-test("criarCard com repo: nasce em grill sem projeto, o gh confere o repo e o grill abre a skill grilling sem a linha das instruções", { skip: semBanco }, async (t) => {
+test("criarCard with repo: born in grill without project, gh checks repo and grill opens grilling skill without instructions line", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   const card = await m.esteira.criarCard({ ...PEDIDO, repo: "acme/app" });
@@ -42,7 +42,7 @@ test("criarCard com repo: nasce em grill sem projeto, o gh confere o repo e o gr
   assert.equal((await lerCard(banco, card.numero)).estado, "cancelado");
 });
 
-test("criarCard: o card guarda o nome que o gh dá ao repo e o projeto que o cita no brain; o grill recebe o caminho do INSTRUCOES.md", { skip: semBanco }, async (t) => {
+test("criarCard: card keeps name gh gives repo and brain project citing it; grill gets INSTRUCOES.md path", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   projetoNoBrain(m, "app", "acme/app");
@@ -56,7 +56,7 @@ test("criarCard: o card guarda o nome que o gh dá ao repo e o projeto que o cit
   await m.esteira.ocioso();
 });
 
-test("criarCard: dois projetos citam o repo: usa o primeiro e deixa o aviso", { skip: semBanco }, async (t) => {
+test("criarCard: two projects cite repo: uses first and leaves notice", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   projetoNoBrain(m, "app", "acme/app");
@@ -68,7 +68,7 @@ test("criarCard: dois projetos citam o repo: usa o primeiro e deixa o aviso", { 
   await m.esteira.ocioso();
 });
 
-test("criarCard: o gh recusa o repo (sem push, arquivado, fora de alcance): 400 sem card nem conversa; o brain nem consulta", { skip: semBanco }, async (t) => {
+test("criarCard: gh refuses repo (no push, archived, out of reach): 400 without card or conversation; brain not even queried", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [alcanca, frase] of [
     [{ ...ALCANCA, permissao: "READ" }, "O GitHub do servidor não pode empurrar para acme/app (permissão: READ)."],
@@ -88,7 +88,7 @@ test("criarCard: o gh recusa o repo (sem push, arquivado, fora de alcance): 400 
   await m.esteira.ocioso();
 });
 
-test("criarCard: slug hostil no corpo dá 400 sem chamar o gh; caminho de arquivo e slug hostil no pedido não viram repo", { skip: semBanco }, async (t) => {
+test("criarCard: hostile slug in body gives 400 without calling gh; file path and hostile slug in request do not become repo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   for (const repo of ["-x/y", "a/../b", "a/b --upload-pack=y", "git@evil:x/y", "site/publico/conversa.js", "acme", 7, {}]) {
@@ -102,7 +102,7 @@ test("criarCard: slug hostil no corpo dá 400 sem chamar o gh; caminho de arquiv
   assert.equal(m.chamadas.length, 0);
 });
 
-test("criarCard sem repo no corpo: a URL do GitHub no pedido escolhe o repo", { skip: semBanco }, async (t) => {
+test("criarCard without repo in body: GitHub URL in request picks repo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   const card = await m.esteira.criarCard({ ...PEDIDO, repo: undefined, pedido: "Corrija o bug em https://github.com/acme/app/issues/3" });
@@ -113,7 +113,7 @@ test("criarCard sem repo no corpo: a URL do GitHub no pedido escolhe o repo", { 
   await m.esteira.ocioso();
 });
 
-test("criarCard sem repo: o card nasce sem repo, sem grill e sem despacho, com a pergunta do repo e os repos usados de opção", { skip: semBanco }, async (t) => {
+test("criarCard without repo: card born without repo, grill and dispatch, with repo question and used repos as options", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   for (const repo of ["acme/app", "acme/site"]) await novoCard(banco, { agente: "dev", pessoa: "gustavo", repo, titulo: repo, pedido: repo, conversa: randomUUID() });
@@ -136,7 +136,7 @@ test("criarCard sem repo: o card nasce sem repo, sem grill e sem despacho, com a
   assert.deepEqual(m.alcances, []);
 });
 
-test("responder a pergunta do repo: inválido e sem push dão 400 sem gravar nada; a URL válida escolhe o repo e abre o grill uma vez", { skip: semBanco }, async (t) => {
+test("answering repo question: invalid and no push give 400 writing nothing; valid URL picks repo and opens grill once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const alcanca = { ...ALCANCA, permissao: "READ" };
   const m = montar(t, banco, { alcanca, rodar: { grill: nunca } });
@@ -171,7 +171,7 @@ test("responder a pergunta do repo: inválido e sem push dão 400 sem gravar nad
   assert.equal(m.chamadas.length, 1, "o grill rodou uma vez");
 });
 
-test("pergunta do repo: oferece os repos do GitHub e aceita só o nome, pelo formulário ou pelo campo da conversa", { skip: semBanco }, async (t) => {
+test("repo question: offers GitHub repos and accepts name only, by form or conversation field", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const recentes = ["acme/motor", "acme/site", "outra/site"];
   const m = montar(t, banco, { rodar: { grill: nunca }, ciclo: { reposRecentes: async () => recentes, alcancaRepo: async (slug) => ({ ...ALCANCA, slug }) } });
@@ -191,7 +191,7 @@ test("pergunta do repo: oferece os repos do GitHub e aceita só o nome, pelo for
   await m.esteira.ocioso();
 });
 
-test("mensagem para card cancelado ou já limpo: 409 dizendo o que fazer, sem gravar nada", { skip: semBanco }, async (t) => {
+test("message for cancelled or already clean card: 409 saying what to do, writing nothing", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   for (const [campos, frase] of [[{ estado: "cancelado" }, /foi cancelado/], [{ estado: "feito", limpoEm: new Date() }, /terminou há mais de uma semana/]]) {
@@ -202,7 +202,7 @@ test("mensagem para card cancelado ou já limpo: 409 dizendo o que fazer, sem gr
   assert.equal(m.regs.length, 0);
 });
 
-test("anexos do pedido e da mensagem: copiados para a pasta do card, citados no pedido da etapa e na conversa", { skip: semBanco }, async (t) => {
+test("request and message attachments: copied to card folder, cited in stage request and conversation", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   const foto = join(m.raiz, "recebido-2026-12-13-foto.png"), outra = join(m.raiz, "recebido-2026-12-13-outra.png");
@@ -220,7 +220,7 @@ test("anexos do pedido e da mensagem: copiados para a pasta do card, citados no 
   await m.esteira.ocioso();
 });
 
-test("a pergunta respondida e a resposta viram falas da conversa, sem a marca de recomendada; o anexo vai com a resposta", { skip: semBanco }, async (t) => {
+test("answered question and answer become conversation talk, without recommended mark; attachment goes with answer", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let recebida;
   const m = montar(t, banco, { rodar: { grill: async (o) => { recebida = await o.aoPergunta({ id: "q1", perguntas: [{ question: "Q1?" }, { question: "Q2?" }] }); PADRAO.grill(o); } } });
@@ -238,7 +238,7 @@ test("a pergunta respondida e a resposta viram falas da conversa, sem a marca de
   assert.ok(recebida.answers["Q2?"].includes(join(m.raiz, "estado", "esteira", String(card.numero), "anexos", "recebido-2026-12-13-foto.png")));
 });
 
-test("responder a pergunta do repo com o banco caindo ao gravar o repo: a resposta sai do registro e a pergunta segue aberta", { skip: semBanco }, async (t) => {
+test("answering repo question with database failing to write repo: answer leaves log and question stays open", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let cair = true;
   const espiao = { consultar: async (sql, v) => {
@@ -263,7 +263,7 @@ test("responder a pergunta do repo com o banco caindo ao gravar o repo: a respos
   await m.esteira.ocioso();
 });
 
-test("responder a pergunta do repo com outro card trabalhando com o dono: o repo fica gravado e o Grill entra quando o outro pergunta", { skip: semBanco }, async (t) => {
+test("answering repo question with another card working with owner: repo stored and Grill enters when other asks", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let perguntar;
   const vez = new Promise((r) => { perguntar = r; });
@@ -295,7 +295,7 @@ test("responder a pergunta do repo com outro card trabalhando com o dono: o repo
   await m.esteira.ocioso();
 });
 
-test("card sem repo: recuperar, tique e vigiarPRs o pulam, o iniciar recusa; cancelado, o limpar de 8 dias depois não lança", { skip: semBanco }, async (t) => {
+test("card without repo: recuperar, tick and vigiarPRs skip it, iniciar refuses; cancelled, 8-day limpar later does not throw", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const gh = falsoGitHub();
   const m = montar(t, banco, { github: gh });
@@ -319,7 +319,7 @@ test("card sem repo: recuperar, tique e vigiarPRs o pulam, o iniciar recusa; can
   assert.deepEqual(await tipos(banco, card.numero, "erro"), []);
 });
 
-test("grill grava o marcador: o card passa por produto e para em spec-para-aprovar, com decisoes.md e spec.md publicados", { skip: semBanco }, async (t) => {
+test("grill writes marker: card goes through produto and stops at spec-para-aprovar, with decisoes.md and spec.md published", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   projetoNoBrain(m, "x", "acme/app");
@@ -344,7 +344,7 @@ test("grill grava o marcador: o card passa por produto e para em spec-para-aprov
 });
 const RAPIDA = "É uma tarefa rápida. Já vou fazer: Botão de exportar. Se não for isso, me fala.";
 
-test("grill rápido: entra na fila do Dev sem aprovação, com a fala no lugar dela, e o Dev roda uma vez; sem QA", { skip: semBanco }, async (t) => {
+test("rapid grill: enters Dev queue without approval, with talk in its place, and Dev runs once; no QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, rodar: { grill: grillCom({ nivel: "rapida", tela: true }) } });
   projetoNoBrain(m, "x", "acme/app");
@@ -360,7 +360,7 @@ test("grill rápido: entra na fila do Dev sem aprovação, com a fala no lugar d
   assert.match(m.entregas[0].corpo, /QA was not run/);
 });
 
-test("grill normal ou sem nível: grava o nível e segue para o Produto como sempre", { skip: semBanco }, async (t) => {
+test("normal or level-less grill: writes level and goes to Produto as always", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [nivel, grava] of [[undefined, "normal"], ["normal", "normal"], ["cuidadosa", "cuidadosa"]]) {
     const m = montar(t, banco, { rodar: { grill: grillCom({ nivel }) } });
@@ -371,7 +371,7 @@ test("grill normal ou sem nível: grava o nível e segue para o Produto como sem
   }
 });
 
-test("o motivo do nível: o Grill diz no marcador e fica no evento, com segredo tapado; com o nível do dono, ou sem motivo, nada", { skip: semBanco }, async (t) => {
+test("level reason: Grill says in marker and stays in event, secret covered; with owner level, or no reason, nothing", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [marcador, doDono, espera] of [
     [{ nivel: "cuidadosa", porque: "Mexe no login" }, null, "Mexe no login"],
@@ -386,7 +386,7 @@ test("o motivo do nível: o Grill diz no marcador e fica no evento, com segredo 
   }
 });
 
-test("painel reiniciado com o grill rápido fechando: ou o card já está na fila, ou o grill reabre; o Dev roda uma vez", { skip: semBanco }, async (t) => {
+test("dashboard restarted with rapid grill closing: either card already queued, or grill reopens; Dev runs once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   // The stuck brain holds concluir after the write: it is there the dashboard dies.
   const preso = nunca();
@@ -404,7 +404,7 @@ test("painel reiniciado com o grill rápido fechando: ou o card já está na fil
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 
-test("grill rápido: cancelado antes de fechar não entra na fila; o nível que o dono escolheu no meio vale sobre o do grill", { skip: semBanco }, async (t) => {
+test("rapid grill: cancelled before closing does not enter queue; level owner chose midway beats grill's", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [trocar, estado, etapas] of [
     [{ estado: "cancelado", despacho: null }, "cancelado", ["grill"]],
@@ -424,7 +424,7 @@ test("grill rápido: cancelado antes de fechar não entra na fila; o nível que 
 });
 
 // Grill neither proposes nor writes command: old marker, with checagem and preparo, is read and those fields ignored.
-test("grill com o marcador antigo (com checagem): nada é gravado em Projects/ e o pedido não fala em checagem", { skip: semBanco }, async (t) => {
+test("grill with old marker (with check): nothing written in Projects/ and request does not mention check", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const antigo = `# Decisões\n\n${MARCADOR({ checagem: "pnpm test", preparo: "pnpm i" })}\n`;
   const m = montar(t, banco, { rodar: { grill: (o) => writeFileSync(join(o.extraDirs[0], "decisoes.md"), antigo) } });
@@ -440,7 +440,7 @@ test("grill com o marcador antigo (com checagem): nada é gravado em Projects/ e
   assert.ok(!m.syncs.flatMap((s) => s.apenas).includes("Projects/x/INSTRUCOES.md"));
 });
 
-test("pergunta: o evento é gravado; a mesma resposta duas vezes dá 409 e, com o processo encerrado, não reabre", { skip: semBanco }, async (t) => {
+test("question: event written; same answer twice gives 409 and, with process ended, does not reopen", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let recebida;
   const m = montar(t, banco, { rodar: { grill: async (o) => { recebida = await o.aoPergunta({ id: "q1", perguntas: [{ question: "Q?" }] }); PADRAO.grill(o); } } });
@@ -462,7 +462,7 @@ test("pergunta: o evento é gravado; a mesma resposta duas vezes dá 409 e, com 
   assert.equal((await tipos(banco, card.numero, "resposta")).length, 1);
 });
 
-test("duas respostas ao mesmo tempo: uma entra, a outra dá 409, com o processo vivo e com ele encerrado", { skip: semBanco }, async (t) => {
+test("two answers at once: one enters, other gives 409, with live and ended process", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const recebidas = [];
   const m = montar(t, banco, { rodar: { grill: async (o) => {
@@ -491,7 +491,7 @@ test("duas respostas ao mesmo tempo: uma entra, a outra dá 409, com o processo 
   assert.equal((await tipos(banco, card.numero, "resposta")).length, 2);
 });
 
-test("pergunta expirada: o processo é abortado, o card não muda e a resposta reabre com --resume e o texto Respostas:", { skip: semBanco }, async (t) => {
+test("expired question: process aborted, card unchanged and answer reopens with --resume and text Respostas:", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: async (o) => { if (o.primeira) { await o.aoPergunta({ id: "q1", perguntas: [] }); await nunca(); } PADRAO.grill(o); } } });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -516,7 +516,7 @@ test("pergunta expirada: o processo é abortado, o card não muda e a resposta r
 });
 
 // Final review, M1: the answer reopening the stage only counts if the card is still of the dispatch it read.
-test("resposta que reabre: outro despacho pegou o card no meio, a etapa não revive", { skip: semBanco }, async (t) => {
+test("reopening answer: another dispatch took card midway, stage does not revive", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let roubar = null;
   const espiao = { consultar: async (sql, v) => {
@@ -536,7 +536,7 @@ test("resposta que reabre: outro despacho pegou o card no meio, a etapa não rev
   assert.equal(m.chamadas.length, 1);
 });
 
-test("concluir com um despacho velho não muda o card", { skip: semBanco }, async (t) => {
+test("concluir with old dispatch does not change card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await m.esteira.criarCard(PEDIDO);
@@ -548,7 +548,7 @@ test("concluir com um despacho velho não muda o card", { skip: semBanco }, asyn
   assert.equal(m.chamadas.length, 2);
 });
 
-test("duas etapas com o Gustavo: 409 sem card nem conversa enquanto a outra trabalha; entra quando a outra pergunta", { skip: semBanco }, async (t) => {
+test("two stages with Gustavo: 409 without card or conversation while other works; enters when other asks", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let perguntar;
   const vez = new Promise((r) => { perguntar = r; });
@@ -576,7 +576,7 @@ test("duas etapas com o Gustavo: 409 sem card nem conversa enquanto a outra trab
   assert.equal(pa.motivo, null);
 });
 
-test("segundoPlanoVivo: só etapa sem o dono ou processo de card ainda fechando; etapa com o dono não conta", { skip: semBanco }, async (t) => {
+test("segundoPlanoVivo: only stage without owner or card process still closing; stage with owner does not count", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   // `durante` holds umProcesso after rodarEtapa returns: the `claude` process not yet closed.
   let soltar;
@@ -606,7 +606,7 @@ test("segundoPlanoVivo: só etapa sem o dono ou processo de card ainda fechando;
   assert.equal(m.esteira.segundoPlanoVivo(), false);
 });
 
-test("skills: a de abertura faltando trava o card; outra faltando vira aviso; plugin instalado e conta ligada valem", { skip: semBanco }, async (t) => {
+test("skills: missing opening one blocks card; another missing becomes notice; installed plugin and linked account count", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const sem = montar(t, banco, { skills: SKILLS.filter((s) => s !== "grilling") });
   const travado = await sem.esteira.criarCard(PEDIDO);
@@ -645,7 +645,7 @@ test("skills: a de abertura faltando trava o card; outra faltando vira aviso; pl
   await conta.esteira.ocioso();
 });
 
-test("instalação nova, sem skill na conta: a etapa roda com as skills do motor num plugin da pasta do card", { skip: semBanco }, async (t) => {
+test("new install, no skill in account: stage runs with engine skills in card folder plugin", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { skills: ["domain-modeling"], skillsDoMotor: PASTA_SKILLS_DO_MOTOR, rodar: { grill: nunca } });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -679,7 +679,7 @@ test("instalação nova, sem skill na conta: a etapa roda com as skills do motor
   await dono.esteira.ocioso();
 });
 
-test("skills embutidas (run, security-review) nunca são procuradas", () => {
+test("built-in skills (run, security-review) are never searched", () => {
   const procuradas = [];
   const existe = (n) => { procuradas.push(n); return true; };
   for (const etapa of ["grill", "produto", "design", "dev", "qa", "review"]) skillsQueFaltam(etapa, { conta: "pessoal", home: tmpdir(), existe });
@@ -688,7 +688,7 @@ test("skills embutidas (run, security-review) nunca são procuradas", () => {
   assert.ok(!procuradas.includes("security-review"));
 });
 
-test("conta e modelo: sem conta no pedido, o card nasce no padrão do registro e no Claude Code; modelo ou esforço fora da lista dá 400", { skip: semBanco }, async (t) => {
+test("account and model: without account in request, card born in registry default and on Claude Code; model or effort outside list gives 400", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { contas: { padrao: "trabalho", contas: [{ nome: "pessoal" }, { nome: "trabalho" }] }, rodar: { grill: nunca }, env: { OPENCODE_API_KEY: "oc" } });
   prepararPasta("trabalho", m.home);
@@ -707,7 +707,7 @@ test("conta e modelo: sem conta no pedido, o card nasce no padrão do registro e
   await m.esteira.ocioso();
 });
 
-test("versão do Claude no pedido: fica gravada no card com a conta, e as perguntas seguem no Sonnet", { skip: semBanco }, async (t) => {
+test("Claude version in request: stored on card with account, and questions stay on Sonnet", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { contas: { padrao: "trabalho", contas: [{ nome: "pessoal" }, { nome: "trabalho" }] }, rodar: { grill: nunca } });
   prepararPasta("trabalho", m.home);
@@ -721,7 +721,7 @@ test("versão do Claude no pedido: fica gravada no card com a conta, e as pergun
   await m.esteira.ocioso();
 });
 
-test("Claude Code (DeepSeek): o card nasce sem conta e com o esforço escolhido; sem a chave do OpenCode, 400 e nenhum card", { skip: semBanco }, async (t) => {
+test("Claude Code (DeepSeek): card born without account and with chosen effort; without OpenCode key, 400 and no card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const sem = montar(t, banco, { contas: { padrao: "trabalho", contas: [{ nome: "pessoal" }, { nome: "trabalho" }] }, rodar: { grill: nunca }, env: {} });
   await assert.rejects(sem.esteira.criarCard({ ...PEDIDO, modelo: "claude-code-deepseek" }), (e) => e.status === 400 && e.message === "Este modelo precisa da OPENCODE_API_KEY no .env da VPS.");
@@ -737,7 +737,7 @@ test("Claude Code (DeepSeek): o card nasce sem conta e com o esforço escolhido;
   await m.esteira.ocioso();
 });
 
-test("Claude Code (DeepSeek): as skills são conferidas na pasta do OpenCode, a mesma da etapa; plugin só da pessoal não conta", { skip: semBanco }, async (t) => {
+test("Claude Code (DeepSeek): skills checked in OpenCode folder, same as stage's; personal-only plugin does not count", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const env = { OPENCODE_API_KEY: "oc" };
   const pluginEm = (home, pasta) => {
@@ -777,7 +777,7 @@ test("Claude Code (DeepSeek): as skills são conferidas na pasta do OpenCode, a 
   await pessoal.esteira.ocioso();
 });
 
-test("Claude Code (DeepSeek) no limite: volta à fila sem citar a conta nem esperar a janela da assinatura", { skip: semBanco }, async (t) => {
+test("Claude Code (DeepSeek) at limit: returns to queue without citing account or waiting subscription window", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = Date.now();
   const uso = { pessoal: { janelas: { cincoHoras: { uso: 1, renovaEm: agora + 3 * 86_400_000 }, seteDias: { uso: 1, renovaEm: agora + 3 * 86_400_000 } }, lidoEm: agora } };
@@ -790,7 +790,7 @@ test("Claude Code (DeepSeek) no limite: volta à fila sem citar a conta nem espe
   assert.equal(lido.retomarEm.getTime(), agora + 30 * 60_000);
 });
 
-test("Claude Code (DeepSeek): a conta pessoal no limite não segura o card, que não usa a assinatura", { skip: semBanco }, async (t) => {
+test("Claude Code (DeepSeek): personal account at limit does not hold card, which does not use subscription", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = Date.now();
   const m = montar(t, banco, { uso: { pessoal: { janelas: { cincoHoras: { uso: 1, renovaEm: agora + 3_600_000 }, seteDias: { uso: 0.4, renovaEm: agora + 86_400_000 } }, lidoEm: agora } } });
@@ -801,7 +801,7 @@ test("Claude Code (DeepSeek): a conta pessoal no limite não segura o card, que 
   assert.notEqual((await lerCard(banco, card.numero)).motivo, "limite da conta pessoal");
 });
 
-test("falhas do rodarEtapa: silêncio trava com a mensagem; limite volta à fila com retomarEm", { skip: semBanco }, async (t) => {
+test("rodarEtapa failures: silence blocks with message; limit returns to queue with retomarEm", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const silencio = montar(t, banco, { rodar: { grill: () => { throw new Error("o Claude Code ficou 30 min sem responder"); } } });
   const a = await silencio.esteira.criarCard(PEDIDO);
@@ -821,7 +821,7 @@ test("falhas do rodarEtapa: silêncio trava com a mensagem; limite volta à fila
   assert.equal(tb.volta, 0);
 });
 
-test("falhas do rodarEtapa: a frase do painel (login, chave) vira o motivo como está; outro erro leva o prefixo de sempre", { skip: semBanco }, async (t) => {
+test("rodarEtapa failures: dashboard sentence (login, key) becomes reason as is; other error gets usual prefix", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const frase = "O login da conta trabalho expirou. Entre de novo na conta trabalho em Meu perfil › Contas do Claude.";
   const doPainel = montar(t, banco, { rodar: { grill: () => ({ erro: frase, fraseDoPainel: true }) } });
@@ -835,7 +835,7 @@ test("falhas do rodarEtapa: a frase do painel (login, chave) vira o motivo como 
   assert.deepEqual(await lerCard(banco, b.numero).then((c) => [c.estado, c.motivo]), ["travou", "O Claude terminou com erro: Tool crashed"]);
 });
 
-test("mensagem: com a etapa viva entra no turno (agora interrompe antes); com o card parado fica para a próxima etapa", { skip: semBanco }, async (t) => {
+test("message: with live stage enters turn (now interrupts first); with card stopped waits next stage", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const feitos = [];
   const m = montar(t, banco, { rodar: { grill: async (o) => {
@@ -868,7 +868,7 @@ test("mensagem: com a etapa viva entra no turno (agora interrompe antes); com o 
   assert.deepEqual((await tipos(banco, parado.numero, "mensagem")).map((e) => e.dados.texto), ["guardada"]);
 });
 
-test("mensagem no meio do Dev: o texto pede a resposta direta à pergunta e leva ticket, etapa e o contexto que o Claude Code contou", { skip: semBanco }, async (t) => {
+test("message mid Dev: text asks direct answer to question and carries ticket, stage and context Claude Code told", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const enviados = [];
   const m = montar(t, banco, { rodar: { dev: async (o) => {
@@ -896,7 +896,7 @@ test("mensagem no meio do Dev: o texto pede a resposta direta à pergunta e leva
   await m.esteira.ocioso();
 });
 
-test("aprovar leva a na-fila na etapa dev; pedir mudança roda produto de novo com o texto", { skip: semBanco }, async (t) => {
+test("approve goes to na-fila at dev stage; asking change runs produto again with text", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await m.esteira.criarCard(PEDIDO);
@@ -914,7 +914,7 @@ test("aprovar leva a na-fila na etapa dev; pedir mudança roda produto de novo c
   await assert.rejects(m.esteira.aprovar(card.numero), (e) => e.status === 409);
 });
 
-test("card medio com tela: depois do Produto o Design abre na hora e o design.html vai para o brain", { skip: semBanco }, async (t) => {
+test("medium card with screen: after Produto Design opens at once and design.html goes to brain", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: comTela(true) });
   projetoNoBrain(m, "x", "acme/app");
@@ -928,7 +928,7 @@ test("card medio com tela: depois do Produto o Design abre na hora e o design.ht
   assert.ok(m.syncs.some((x) => x.apenas.some((p) => p.endsWith("/design.html"))), "publicar levou o design.html");
 });
 
-test("card medio sem tela: do Produto direto para a aprovação, sem Design", { skip: semBanco }, async (t) => {
+test("medium card without screen: from Produto straight to approval, without Design", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: comTela(false) });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -937,7 +937,7 @@ test("card medio sem tela: do Produto direto para a aprovação, sem Design", { 
   assert.equal((await lerCard(banco, card.numero)).estado, "spec-para-aprovar");
 });
 
-test("pedir mudança na tela roda o Design de novo com o texto, sem o Produto; sem design.html dá 400", { skip: semBanco }, async (t) => {
+test("asking screen change runs Design again with text, without Produto; without design.html gives 400", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: comTela(true) });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -961,7 +961,7 @@ test("pedir mudança na tela roda o Design de novo com o texto, sem o Produto; s
   assert.equal((await lerCard(banco, sem.numero)).estado, "spec-para-aprovar");
 });
 
-test("mudar o spec de um card com tela passa de novo pelo Design", { skip: semBanco }, async (t) => {
+test("changing spec of card with screen goes through Design again", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: comTela(true) });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -975,7 +975,7 @@ test("mudar o spec de um card com tela passa de novo pelo Design", { skip: semBa
   assert.ok(existsSync(join(pasta, "design.html")), "o Design gravou o novo");
 });
 
-test("Design sem a skill frontend-design trava na etapa design; o Retomar reabre o Design, não o Produto", { skip: semBanco }, async (t) => {
+test("Design without frontend-design skill blocks at design stage; Resume reopens Design, not Produto", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { skills: SKILLS.filter((s) => s !== "frontend-design"), rodar: comTela(true) });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -992,7 +992,7 @@ test("Design sem a skill frontend-design trava na etapa design; o Retomar reabre
   assert.equal((await lerCard(banco, card.numero)).estado, "spec-para-aprovar");
 });
 
-test("publicar no brain: design.html fora do formato fica fora do commit e vira aviso no card", { skip: semBanco }, async (t) => {
+test("publishing to brain: bad-format design.html stays out of commit and becomes card notice", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: (o) => {
     PADRAO.grill(o);
@@ -1007,7 +1007,7 @@ test("publicar no brain: design.html fora do formato fica fora do commit e vira 
   assert.ok(avisos.includes("Não publiquei o design.html no brain: design.html não é um documento HTML."), avisos.join(" | "));
 });
 
-test("design.html velho não passa: Mudar a tela guarda o anterior; sem arquivo novo reabre (sem guardar de novo) e trava", { skip: semBanco }, async (t) => {
+test("old design.html does not pass: Mudar a tela keeps previous; without new file reopens (without keeping again) and blocks", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let design = 0;
   const m = montar(t, banco, { rodar: { ...comTela(true), design: (o) => { if (++design === 1) PADRAO.design(o); } } });
@@ -1029,7 +1029,7 @@ test("design.html velho não passa: Mudar a tela guarda o anterior; sem arquivo 
   assert.equal(existsSync(join(pasta, "design-volta-0-2.html")), false, "o reabrir não guarda de novo");
 });
 
-test("etapa que não fecha reabre uma vez com o motivo e, na segunda, trava", { skip: semBanco }, async (t) => {
+test("stage not closing reopens once with reason and, second time, blocks", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: () => {} } });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -1042,7 +1042,7 @@ test("etapa que não fecha reabre uma vez com o motivo e, na segunda, trava", { 
   assert.match(c.motivo, /não fechou duas vezes: falta o decisoes\.md/);
 });
 
-test("resposta com outro card trabalhando com o dono: fica gravada, nunca é recusada, e a etapa reabre com ela quando a vaga libera", { skip: semBanco }, async (t) => {
+test("answer with another card working with owner: stored, never refused, and stage reopens with it when slot frees", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltarB;
   const segue = new Promise((r) => { soltarB = r; });
@@ -1082,7 +1082,7 @@ test("resposta com outro card trabalhando com o dono: fica gravada, nunca é rec
 });
 
 // --- fix round 1 ---
-test("cancelar enquanto o concluir publica: o card fica cancelado e nada roda de novo", { skip: semBanco }, async (t) => {
+test("cancel while concluir publishes: card stays cancelled and nothing runs again", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar;
   const preso = new Promise((r) => { soltar = r; });
@@ -1100,7 +1100,7 @@ test("cancelar enquanto o concluir publica: o card fica cancelado e nada roda de
   assert.equal(m.chamadas.length, 1, "produto não rodou");
 });
 
-test("o concluir que perdeu o card não abre a etapa seguinte nem trava por skill (despacho guardado no iniciar)", { skip: semBanco }, async (t) => {
+test("concluir that lost card opens no next stage nor blocks by skill (dispatch kept in iniciar)", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: nunca } });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -1118,7 +1118,7 @@ test("o concluir que perdeu o card não abre a etapa seguinte nem trava por skil
   assert.equal(m.esteira.vivo(card.numero), false);
 });
 
-test("aprovar duas vezes, ou aprovar e pedir mudança juntos: só um vale, o outro dá 409", { skip: semBanco }, async (t) => {
+test("approving twice, or approve and ask change together: only one counts, other gives 409", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const a = await m.esteira.criarCard(PEDIDO);
@@ -1145,7 +1145,7 @@ test("aprovar duas vezes, ou aprovar e pedir mudança juntos: só um vale, o out
   }
 });
 
-test("resposta a uma pergunta que o card nunca fez: 400 e sai do registro", { skip: semBanco }, async (t) => {
+test("answer to question card never asked: 400 and leaves log", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await m.esteira.criarCard(PEDIDO);
@@ -1154,7 +1154,7 @@ test("resposta a uma pergunta que o card nunca fez: 400 e sai do registro", { sk
   assert.equal((await tipos(banco, card.numero, "resposta")).length, 0);
 });
 
-test("resposta que reabre numa etapa sem a skill de abertura: reaberta false com o motivo", { skip: semBanco }, async (t) => {
+test("answer reopening in stage without opening skill: reaberta false with reason", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: { grill: async (o) => { await o.aoPergunta({ id: "q1", perguntas: [] }); await nunca(); } } });
   const card = await m.esteira.criarCard(PEDIDO);
@@ -1170,7 +1170,7 @@ test("resposta que reabre numa etapa sem a skill de abertura: reaberta false com
 
 // --- card titles (real 20 Dec test) ---
 const PEDIDO_COM_REPO = "No repo acme/app: adicione um arquivo de configuração do bot com as chaves de exemplo e um texto de uso";
-test("título do card: sem o prefixo do repo, cortado em palavra inteira, e a conversa nasce com o mesmo nome", { skip: semBanco }, async (t) => {
+test("card title: without repo prefix, cut at whole word, and conversation born with same name", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const regs = [];
   const m = montar(t, banco, { rodar: { grill: nunca }, conversas: { registrar: async (p, c, o) => { regs.push([c, o]); return { id: c.id }; } } });
@@ -1184,7 +1184,7 @@ test("título do card: sem o prefixo do repo, cortado em palavra inteira, e a co
   await m.esteira.ocioso();
 });
 
-test("título do card: o nome curto do Grill vira o título do card e da conversa (só se o dono não a renomeou)", { skip: semBanco }, async (t) => {
+test("card title: Grill short name becomes card and conversation title (only if owner did not rename it)", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const nomes = [];
   const m = montar(t, banco, {
@@ -1198,7 +1198,7 @@ test("título do card: o nome curto do Grill vira o título do card e da convers
   await m.esteira.ocioso();
 });
 
-test("título do card: Grill sem nome curto deixa o título como nasceu e não renomeia a conversa", { skip: semBanco }, async (t) => {
+test("card title: Grill without short name leaves title as born and does not rename conversation", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const nomes = [];
   const m = montar(t, banco, { rodar: { produto: nunca }, conversas: { registrar: async (p, c) => ({ id: c.id }), renomear: async (...a) => { nomes.push(a); } } });
@@ -1210,7 +1210,7 @@ test("título do card: Grill sem nome curto deixa o título como nasceu e não r
   await m.esteira.ocioso();
 });
 
-test("título da PR: sem Summary no spec, o nome curto do card; card sem nome do Grill, o pedido sem o prefixo do repo", { skip: semBanco }, async (t) => {
+test("PR title: without Summary in spec, card short name; card without Grill name, request without repo prefix", { skip: semBanco }, async (t) => {
   for (const [titulo, espera] of [["Arquivo de configuração do bot", /^Arquivo de configuração do bot$/], [null, /^Adicione um arquivo de configuração do bot com as chaves de exemplo…$/]]) {
     const banco = await bancoDeTeste(t, { migrado: true });
     const m = montar(t, banco, { alcanca: DO_DONO });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BINARIO, DICA_LOGIN_APP, estadoDoClaude, executarSimples, versaoDoClaude } from './login.mjs';
 
-test('BINARIO: CLAUDE_BIN manda; senão o instalador oficial em ~/.local/bin; senão o do PATH', () => {
+test('BINARIO: CLAUDE_BIN rules; else official installer in ~/.local/bin; else PATH one', () => {
   const home = '/home/g';
   assert.equal(BINARIO({ CLAUDE_BIN: ' /opt/claude ' }, { home, existe: () => true }), '/opt/claude');
   // the dashboard unit lacks ~/.local/bin on PATH (seen on VPS 30 Nov 2026)
@@ -10,7 +10,7 @@ test('BINARIO: CLAUDE_BIN manda; senão o instalador oficial em ~/.local/bin; se
   assert.equal(BINARIO({}, { home, existe: () => false }), 'claude');
 });
 
-test('versaoDoClaude: lê "2.1.332 (Claude Code)"; qualquer outra coisa é null', async () => {
+test('versaoDoClaude: reads "2.1.332 (Claude Code)"; anything else is null', async () => {
   const com = (stdout, status = 0) => async () => ({ status, stdout });
   assert.equal(await versaoDoClaude({ executar: com('2.1.332 (Claude Code)\n') }), '2.1.332');
   assert.equal(await versaoDoClaude({ executar: com('') }), null);
@@ -22,16 +22,16 @@ test('versaoDoClaude: lê "2.1.332 (Claude Code)"; qualquer outra coisa é null'
 const AGORA = Date.parse('2026-11-30T12:00:00Z');
 const com = (saida) => async () => saida;
 
-test('logado: loggedIn e login que ainda não venceu', async () => {
+test('logged in: loggedIn and unexpired login', async () => {
   const r = await estadoDoClaude({ executar: com({ status: 0, stdout: JSON.stringify({ loggedIn: true, loginExpiresAt: '2026-12-28T06:45:32.883Z' }) }), agora: AGORA });
   assert.equal(r.estado, 'logado');
 });
 
-test('logado sem data de expiração (token longo) também vale', async () => {
+test('logged in without expiry date (long token) also counts', async () => {
   assert.equal((await estadoDoClaude({ executar: com({ status: 0, stdout: '{"loggedIn":true}' }), agora: AGORA })).estado, 'logado');
 });
 
-test('login expirou: deslogado, data vencida, saída torta, erro do binário, timeout (não sei = expirou)', async () => {
+test('login expired: logged out, past date, bad output, binary error, timeout (not knowing = expired)', async () => {
   for (const saida of [
     { status: 1, stdout: '{"loggedIn":false}' }, { status: 0, stdout: '{"loggedIn":false}' },
     { status: 0, stdout: JSON.stringify({ loggedIn: true, loginExpiresAt: '2026-11-01T00:00:00Z' }) },
@@ -43,27 +43,27 @@ test('login expirou: deslogado, data vencida, saída torta, erro do binário, ti
   }
 });
 
-test('binário ausente: ENOENT', async () => {
+test('missing binary: ENOENT', async () => {
   const r = await estadoDoClaude({ executar: async () => { throw Object.assign(new Error('x'), { code: 'ENOENT' }); }, agora: AGORA });
   assert.equal(r.estado, 'ausente');
   assert.match(r.dica, /instal/i);
 });
 
-test('outro erro ao executar vale expirou', async () => {
+test('other error running counts expired', async () => {
   assert.equal((await estadoDoClaude({ executar: async () => { throw new Error('boom'); }, agora: AGORA })).estado, 'expirou');
 });
 
-test('a resposta nunca leva e-mail nem organização', async () => {
+test('answer never carries email or organization', async () => {
   const r = await estadoDoClaude({ executar: com({ status: 0, stdout: JSON.stringify({ loggedIn: true, email: 'a@b.c', orgName: 'Org' }) }), agora: AGORA });
   assert.deepEqual(Object.keys(r).sort(), ['dica', 'estado']);
 });
 
-test('executarSimples: env vai ao filho junto com o ambiente do painel', async () => {
+test('executarSimples: env goes to child with dashboard environment', async () => {
   const r = await executarSimples(process.execPath, ['-e', 'process.stdout.write(process.env.CLAUDE_CONFIG_DIR ?? "nada")'], { env: { CLAUDE_CONFIG_DIR: '/h/.claude-contas/trabalho' } });
   assert.equal(r.stdout, '/h/.claude-contas/trabalho');
 });
 
-test('executarSimples: com a pasta de uma conta, o CLAUDE_CODE_OAUTH_TOKEN do painel não vai ao filho', async (t) => {
+test('executarSimples: with account folder, dashboard CLAUDE_CODE_OAUTH_TOKEN does not go to child', async (t) => {
   const antes = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   process.env.CLAUDE_CODE_OAUTH_TOKEN = 'token-do-painel';
   t.after(() => { if (antes === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN; else process.env.CLAUDE_CODE_OAUTH_TOKEN = antes; });
@@ -73,7 +73,7 @@ test('executarSimples: com a pasta de uma conta, o CLAUDE_CODE_OAUTH_TOKEN do pa
   assert.equal((await executarSimples(process.execPath, ['-e', script])).stdout, 'token-do-painel');
 });
 
-test('estadoDoClaude repassa env ao executor', async () => {
+test('estadoDoClaude passes env to executor', async () => {
   let visto;
   const executar = async (bin, args, opcoes) => { visto = { bin, args, opcoes }; return { status: 0, stdout: '{"loggedIn":true}' }; };
   const env = { CLAUDE_CONFIG_DIR: '/h/.claude-contas/trabalho' };
@@ -82,14 +82,14 @@ test('estadoDoClaude repassa env ao executor', async () => {
   assert.deepEqual(visto, { bin: 'claude', args: ['auth', 'status', '--json'], opcoes: { env } });
 });
 
-test('no app de desktop a dica de login aponta para o menu do app, não para a VPS', async () => {
+test('in desktop app login tip points to app menu, not VPS', async () => {
   const fora = async () => ({ status: 1, stdout: '{"loggedIn":false}' });
   const r = await estadoDoClaude({ executar: fora, ambiente: { BRAIN_SUPERVISOR: 'desktop' }, existe: () => true });
   assert.deepEqual(r, { estado: 'expirou', dica: DICA_LOGIN_APP });
   assert.match((await estadoDoClaude({ executar: fora, ambiente: {} })).dica, /VPS/);
 });
 
-test('no Docker as dicas apontam para a Configuração e para a próxima subida, não para a VPS', async () => {
+test('on Docker tips point to Settings and next startup, not VPS', async () => {
   const ambiente = { BRAIN_SUPERVISOR: 'docker' };
   const expirou = await estadoDoClaude({ ambiente, executar: async () => ({ status: 1, stdout: '{"loggedIn":false}' }) });
   const ausente = await estadoDoClaude({ ambiente, executar: async () => { throw Object.assign(new Error('x'), { code: 'ENOENT' }); } });
@@ -98,7 +98,7 @@ test('no Docker as dicas apontam para a Configuração e para a próxima subida,
   for (const r of [expirou, ausente]) assert.doesNotMatch(r.dica, /VPS/);
 });
 
-test('nunca: deslogado e sem o arquivo do login é "ainda não entrou"; com o arquivo, ou sem saber, é login que expirou', async () => {
+test('never: logged out without login file is "not yet signed in"; with file, or unknown, is expired login', async () => {
   const fora = com({ status: 1, stdout: '{"loggedIn":false}' }), procurados = [];
   const nunca = await estadoDoClaude({ executar: fora, agora: AGORA, ambiente: {}, home: '/casa', existe: (p) => { procurados.push(p.replaceAll('\\', '/')); return false; } });
   assert.equal(nunca.estado, 'expirou'); assert.equal(nunca.nunca, true);

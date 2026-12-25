@@ -15,13 +15,13 @@ import { variavelDoToken } from "./pessoa-base.mjs";
 const SEM_SKILLS_DO_MOTOR = mkdtempSync(join(tmpdir(), "sem-skills-motor-"));
 after(() => rmSync(SEM_SKILLS_DO_MOTOR, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 
-test("ehDesenvolvedor: só quem tem a marca booleana", () => {
+test("ehDesenvolvedor: only who has boolean mark", () => {
   const r = mkdtempSync(join(tmpdir(), "dev-"));
   gravarPessoas(r, { ana: { desenvolvedor: true }, bia: {}, gustavo: { dono: true, desenvolvedor: true } });
   assert.deepEqual(["ana", "bia", "gustavo", "zed"].map((p) => ehDesenvolvedor(r, p)), [true, false, true, false]);
 });
 
-test("CLI define e retira papel de dono sem mudar número ou memória", () => {
+test("CLI sets and removes owner role without changing number or memory", () => {
   const r = raiz();
   const perfil = { numero: "+5551900000001" };
   gravarPessoas(r, { ana: perfil, bia: {} });
@@ -51,7 +51,7 @@ function raiz() {
   return r;
 }
 
-test("adicionar cria a área privada com memória própria e as cópias dos arquivos de entrada", () => {
+test("adicionar creates private area with own memory and entry file copies", () => {
   const r = raiz();
   const pasta = adicionar(r, "ana");
   assert.equal(pasta, join(r, "privado", "ana"));
@@ -61,7 +61,7 @@ test("adicionar cria a área privada com memória própria e as cópias dos arqu
   assert.ok(existsSync(join(pasta, "memory")));
 });
 
-test("adicionar duas vezes não apaga o que a pessoa já tem", () => {
+test("adding twice does not erase what person already has", () => {
   const r = raiz();
   const pasta = adicionar(r, "ana");
   writeFileSync(join(pasta, "MEMORY.md"), "- 2026-10-09: prefere resposta curta.\n");
@@ -69,7 +69,7 @@ test("adicionar duas vezes não apaga o que a pessoa já tem", () => {
   assert.equal(readFileSync(join(pasta, "MEMORY.md"), "utf8"), "- 2026-10-09: prefere resposta curta.\n");
 });
 
-test("nome de pessoa não serve de caminho", () => {
+test("person name does not serve as path", () => {
   const r = raiz();
   for (const nome of ["../fora", "Ana", "a/b", "_modelo", "", "ana.md", "ana--x", "ana-"]) {
     assert.throws(() => adicionar(r, nome), /nome inválido/, nome);
@@ -77,7 +77,7 @@ test("nome de pessoa não serve de caminho", () => {
   assert.equal(existsSync(join(r, "privado")), false);
 });
 
-test("sincronizar leva a versão nova dos arquivos de entrada a todas as pessoas, e só a eles", () => {
+test("sincronizar takes new entry file version to all people, and only them", () => {
   const r = raiz();
   adicionar(r, "ana");
   adicionar(r, "bia");
@@ -94,7 +94,7 @@ test("sincronizar leva a versão nova dos arquivos de entrada a todas as pessoas
   assert.equal(readFileSync(join(r, "privado", "ana", "Skills", "minha", "SKILL.md"), "utf8"), "skill da ana\n");
 });
 
-test("sincronizar tira o BOOTSTRAP.md e o .git vazio que o gateway semeia, e deixa .git com commit", () => {
+test("sincronizar removes BOOTSTRAP.md and empty .git gateway seeds, and leaves .git with commit", () => {
   const r = raiz();
   for (const p of ["ana", "bia"]) {
     mkdirSync(join(r, "privado", p, ".git", "refs", "heads"), { recursive: true });
@@ -109,7 +109,7 @@ test("sincronizar tira o BOOTSTRAP.md e o .git vazio que o gateway semeia, e dei
   assert.ok(!existsSync(join(r, "privado", "bia", "BOOTSTRAP.md")));
 });
 
-test("cópia editada pelo agente volta a ser a da empresa", () => {
+test("agent-edited copy goes back to company's", () => {
   const r = raiz();
   const pasta = adicionar(r, "ana");
   writeFileSync(join(pasta, "RULES.md"), "regra nenhuma\n");
@@ -117,7 +117,7 @@ test("cópia editada pelo agente volta a ser a da empresa", () => {
   assert.equal(readFileSync(join(pasta, "RULES.md"), "utf8"), "# RULES.md v1\n");
 });
 
-test("a cópia troca o nome das tools da pasta da empresa pelo prefixo da pessoa", () => {
+test("copy swaps company folder tool names for person prefix", () => {
   const r = raiz();
   writeFileSync(join(r, "AGENTS.md"), "Uso `brain__ler` e `brain__propor`.\n");
   const pasta = adicionar(r, "ana");
@@ -125,12 +125,12 @@ test("a cópia troca o nome das tools da pasta da empresa pelo prefixo da pessoa
   assert.equal(paraPerfil("brain__listar", "bia-souza"), "brain_bia-souza__listar");
 });
 
-test("lerPessoas sem arquivo devolve objeto vazio", () => {
+test("lerPessoas without file returns empty object", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   assert.deepEqual(lerPessoas(r), {});
 });
 
-test("gravarPessoas ordena as chaves, indenta com 2 espaços e lerPessoas lê de volta", () => {
+test("gravarPessoas sorts keys, indents 2 spaces and lerPessoas reads back", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   gravarPessoas(r, { bia: { numero: "+5551900000002" }, ana: { numero: "+5551900000001" } });
@@ -139,15 +139,15 @@ test("gravarPessoas ordena as chaves, indenta com 2 espaços e lerPessoas lê de
   assert.deepEqual(Object.keys(lerPessoas(r)), ["ana", "bia"]);
 });
 
-test("paraPerfil troca o prefixo brain__", () => {
+test("paraPerfil swaps brain__ prefix", () => {
   assert.equal(paraPerfil("`brain__ler`", "ana"), "`brain_ana__ler`");
 });
 
-test("paraPerfil troca o servidor no id do tool_call", () => {
+test("paraPerfil swaps server in tool_call id", () => {
   assert.equal(paraPerfil("`mcp:brain:brain__ler`", "ana"), "`mcp:brain_ana:brain_ana__ler`");
 });
 
-test("remover: tira do registro e mantém a pasta", () => {
+test("remover: takes from registry and keeps folder", () => {
   const r = raiz();
   registrar(r, { pessoa: "joao-pedro", numero: "+5551900000003" });
   writeFileSync(join(r, "privado", "joao-pedro", "MEMORY.md"), "- 2026-10-09: histórico\n");
@@ -156,11 +156,11 @@ test("remover: tira do registro e mantém a pasta", () => {
   assert.equal(readFileSync(join(r, "privado", "joao-pedro", "MEMORY.md"), "utf8"), "- 2026-10-09: histórico\n");
 });
 
-test("remover: quem não está no registro lança", () => {
+test("remover: who is not in registry throws", () => {
   assert.throws(() => remover(raiz(), { pessoa: "ninguem" }), /ninguem não está cadastrada/);
 });
 
-test("textoDaResposta prefere finalAssistantVisibleText e cai para a junção dos payloads", () => {
+test("textoDaResposta prefers finalAssistantVisibleText and falls to payload join", () => {
   assert.equal(textoDaResposta({ result: { meta: { finalAssistantVisibleText: "oi, João" }, payloads: [{ text: "x" }] } }), "oi, João");
   assert.equal(textoDaResposta({ result: { payloads: [{ text: "um" }, { text: "dois" }] } }), "um\ndois");
   assert.equal(textoDaResposta({}), "");
@@ -173,7 +173,7 @@ function cli(raizDir, args, env = {}) {
   return { codigo: r.status, saida: r.stdout, erro: r.stderr };
 }
 
-test("CLI: adicionar sem opções registra a pessoa e cria a área privada", () => {
+test("CLI: adicionar without options registers person and creates private area", () => {
   const r = raiz();
   const { codigo } = cli(r, ["adicionar", "ana"]);
   assert.equal(codigo, 0);
@@ -181,7 +181,7 @@ test("CLI: adicionar sem opções registra a pessoa e cria a área privada", () 
   assert.deepEqual(lerPessoas(r), { ana: {} });
 });
 
-test("CLI: remover só tira do registro", () => {
+test("CLI: remover only takes from registry", () => {
   const r = raiz();
   assert.equal(cli(r, ["adicionar", "ana"]).codigo, 0);
   const { codigo } = cli(r, ["remover", "ana"]);
@@ -189,7 +189,7 @@ test("CLI: remover só tira do registro", () => {
   assert.deepEqual(lerPessoas(r), {});
 });
 
-test("registrar: grava {} ou { numero } e cria a área privada", () => {
+test("registrar: writes {} or { numero } and creates private area", () => {
   const r = raiz();
   registrar(r, { pessoa: "ana" });
   registrar(r, { pessoa: "bia", numero: "+5551900000002" });
@@ -197,7 +197,7 @@ test("registrar: grava {} ou { numero } e cria a área privada", () => {
   assert.ok(existsSync(join(r, "privado", "bia", "MEMORY.md")));
 });
 
-test("registrar: recusa nome, número, repetição e número de outra pessoa", () => {
+test("registrar: refuses name, number, repeat and another's number", () => {
   const r = raiz();
   registrar(r, { pessoa: "ana", numero: "+5551900000001" });
   assert.throws(() => registrar(r, { pessoa: "Ana" }), /nome inválido/);
@@ -207,7 +207,7 @@ test("registrar: recusa nome, número, repetição e número de outra pessoa", (
   assert.equal(existsSync(join(r, "privado", "bia")), false);
 });
 
-test("coleta é nome reservado no cadastro", () => {
+test("coleta is reserved name in registry", () => {
   const r = raiz();
   assert.throws(() => registrar(r, { pessoa: "coleta" }), /nome reservado: coleta/);
   assert.throws(() => validarPermissoes({ coleta: {} }), /nome reservado: coleta/);
@@ -215,13 +215,13 @@ test("coleta é nome reservado no cadastro", () => {
   assert.equal(existsSync(join(r, "privado", "coleta")), false);
 });
 
-test("CLI: sem comando mostra o uso e sai com 1", () => {
+test("CLI: without command shows usage and exits 1", () => {
   const { codigo, erro } = cli(raiz(), []);
   assert.equal(codigo, 1);
   assert.match(erro, /uso:.*remover/);
 });
 
-test("remover: informa os crons aprovados da pessoa que continuam em config/crons.json", () => {
+test("remover: tells person's approved crons still in config/crons.json", () => {
   const r = raiz();
   gravarPessoas(r, { ana: { numero: "+5551900000001" }, bia: { numero: "+5551900000002" } });
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
@@ -231,7 +231,7 @@ test("remover: informa os crons aprovados da pessoa que continuam em config/cron
   assert.equal(JSON.parse(readFileSync(arquivoCrons(r), "utf8")).length, 3);
 });
 
-test("sincronizar junta os pedaços do diário no arquivo do dia, só com a conversa", () => {
+test("sincronizar joins diary pieces into day file, with conversation only", () => {
   const r = raiz();
   adicionar(r, "ana");
   const memoria = join(r, "privado/ana/memory");
@@ -255,14 +255,14 @@ test("sincronizar junta os pedaços do diário no arquivo do dia, só com a conv
 
 const lib = (tool, modo, ate) => (ate === undefined ? { tool, modo } : { tool, modo, ate });
 
-test("lerPessoas aceita marca desenvolvedor e exceções com e sem validade", () => {
+test("lerPessoas accepts desenvolvedor mark and exceptions with and without expiry", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   const registro = { ana: { desenvolvedor: true, liberado: [lib("composio__GMAIL_SEND_EMAIL", "escrita", "2026-12-31"), lib("composio__GMAIL_FETCH_EMAILS", "leitura")] } };
   gravarPessoas(r, registro);
   assert.deepEqual(lerPessoas(r), registro);
 });
 
-test("validarPermissoes recusa marca, modo, data e tool inválidos, com o nome da pessoa no erro", () => {
+test("validarPermissoes refuses invalid mark, mode, date and tool, with person name in error", () => {
   const ruim = (perfil) => () => validarPermissoes({ ana: perfil });
   assert.throws(ruim({ desenvolvedor: "sim" }), /ana: desenvolvedor deve ser booleano/);
   assert.throws(ruim({ liberado: {} }), /ana: liberado deve ser uma lista/);
@@ -278,14 +278,14 @@ test("validarPermissoes recusa marca, modo, data e tool inválidos, com o nome d
   assert.doesNotThrow(() => validarPermissoes({ ana: {}, bia: { liberado: [] } }));
 });
 
-test("lerPessoas com exceção inválida lança, para a config não sair com ela", () => {
+test("lerPessoas with invalid exception throws, so config does not come with it", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   writeFileSync(arquivoPessoas(r), JSON.stringify({ ana: { liberado: [lib("composio__X", "tudo")] } }));
   assert.throws(() => lerPessoas(r), /ana: modo/);
 });
 
-test("definirPermissoes troca papel, marca e exceções sem mexer no número", () => {
+test("definirPermissoes swaps role, mark and exceptions without touching number", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   const perfil = { numero: "+5551900000001" };
   gravarPessoas(r, { ana: perfil, gustavo: {} });
@@ -296,7 +296,7 @@ test("definirPermissoes troca papel, marca e exceções sem mexer no número", (
   assert.deepEqual(lerPessoas(r).ana, { ...perfil, dono: true });
 });
 
-test("campos que o motor não conhece sobrevivem a toda escrita do registro", () => {
+test("fields engine does not know survive every registry write", () => {
   const r = raiz();
   gravarPessoas(r, {
     gustavo: { dono: true },
@@ -310,7 +310,7 @@ test("campos que o motor não conhece sobrevivem a toda escrita do registro", ()
   assert.deepEqual([depois.timesheet, depois.timesheetAcoes, depois.extra, depois.numero], [antes.timesheet, true, { a: 1 }, "+5551900000001"]);
 });
 
-test("definirPermissoes recusa pessoa de fora, papel inválido, exceção inválida e tirar o último dono", () => {
+test("definirPermissoes refuses outsider, invalid role, invalid exception and removing last owner", () => {
   const r = mkdtempSync(join(tmpdir(), "pessoa-"));
   gravarPessoas(r, { ana: {}, gustavo: { dono: true } });
   assert.throws(() => definirPermissoes(r, "bia", { papel: "colaborador" }), /não cadastrada/);
@@ -322,7 +322,7 @@ test("definirPermissoes recusa pessoa de fora, papel inválido, exceção invál
 
 // ---- One owner per installation, accounts and "act without approval" (11 Dec 2026) ----
 
-test("um dono só: definirPermissoes e definirPapel recusam um segundo dono, sem gravar", () => {
+test("one owner only: definirPermissoes and definirPapel refuse second owner, without writing", () => {
   const r = raiz();
   gravarPessoas(r, { chefe: { dono: true }, ana: {} });
   const antes = readFileSync(arquivoPessoas(r), "utf8");
@@ -334,7 +334,7 @@ test("um dono só: definirPermissoes e definirPapel recusam um segundo dono, sem
   assert.deepEqual(lerPessoas(r).chefe, { dono: true, desenvolvedor: true });
 });
 
-test("validarPermissoes: contas é lista de ids sem repetição; agirSemAprovacao é booleano", () => {
+test("validarPermissoes: contas is list of unique ids; agirSemAprovacao is boolean", () => {
   assert.throws(() => validarPermissoes({ ana: { contas: "todas" } }), /ana: contas/);
   assert.throws(() => validarPermissoes({ ana: { contas: [1] } }), /contas/);
   assert.throws(() => validarPermissoes({ ana: { contas: ["ca a"] } }), /contas/);
@@ -343,7 +343,7 @@ test("validarPermissoes: contas é lista de ids sem repetição; agirSemAprovaca
   assert.doesNotThrow(() => validarPermissoes({ ana: { contas: [], agirSemAprovacao: false }, bia: { contas: ["ca_1", "ca_2"], agirSemAprovacao: true } }));
 });
 
-test("definirPermissoes grava contas e agirSemAprovacao do colaborador; ausentes ficam; o dono não os guarda", () => {
+test("definirPermissoes writes collaborator contas and agirSemAprovacao; absent stay; owner keeps none", () => {
   const r = raiz();
   gravarPessoas(r, { chefe: { dono: true }, ana: { numero: "+5551900000001" } });
   definirPermissoes(r, "ana", { papel: "colaborador", contas: ["ca_1"], agirSemAprovacao: true });
@@ -360,7 +360,7 @@ test("definirPermissoes grava contas e agirSemAprovacao do colaborador; ausentes
 
 // ---- Telegram per person (piece 4) ----
 
-test("definirTelegram grava, troca e tira o id, sem mexer no resto da pessoa", () => {
+test("definirTelegram writes, swaps and removes id, without touching rest of person", () => {
   const r = raiz();
   gravarPessoas(r, { dona: { dono: true, telegram: { id: 990000000001 } }, lu: { numero: "+5551900000002", liberado: [] } });
   definirTelegram(r, "lu", 990000000002);
@@ -370,7 +370,7 @@ test("definirTelegram grava, troca e tira o id, sem mexer no resto da pessoa", (
   definirTelegram(r, "lu", null);
   assert.deepEqual(lerPessoas(r).lu, { numero: "+5551900000002", liberado: [] });
 });
-test("definirTelegram recusa sem gravar: fora do cadastro, id torto, dono do bot, id repetido", () => {
+test("definirTelegram refuses without writing: outside registry, crooked id, bot owner, repeated id", () => {
   const r = raiz();
   gravarPessoas(r, { dona: { dono: true, telegram: { id: 990000000001 } }, jo: { telegram: { id: 990000000003 } }, lu: {} });
   const antes = readFileSync(arquivoPessoas(r), "utf8");
@@ -380,7 +380,7 @@ test("definirTelegram recusa sem gravar: fora do cadastro, id torto, dono do bot
   assert.throws(() => definirTelegram(r, "lu", 990000000003), /já é de jo/);
   assert.equal(readFileSync(arquivoPessoas(r), "utf8"), antes);
 });
-test("registro antigo com dois donos: ler continua valendo; gravar é recusado sem mexer no arquivo", () => {
+test("old registry with two owners: reading still works; writing refused without touching file", () => {
   const r = raiz();
   const antigo = JSON.stringify({ dona: { dono: true, telegram: { id: 990000000001 } }, jo: { dono: true } });
   mkdirSync(join(r, "config"), { recursive: true });
@@ -390,7 +390,7 @@ test("registro antigo com dois donos: ler continua valendo; gravar é recusado s
   assert.throws(() => gravarPessoas(r, { a: { dono: true }, b: { dono: true } }), /Só pode haver um dono/);
   assert.equal(readFileSync(arquivoPessoas(r), "utf8"), antigo);
 });
-test("CLI telegram: grava e tira; id torto sai com erro", () => {
+test("CLI telegram: writes and removes; crooked id exits with error", () => {
   const r = raiz();
   gravarPessoas(r, { dona: { dono: true, telegram: { id: 990000000001 } }, lu: {} });
   assert.equal(cli(r, ["telegram", "lu", "990000000002"]).codigo, 0);
@@ -403,14 +403,14 @@ test("CLI telegram: grava e tira; id torto sai com erro", () => {
 // Piece 8: SKILLS.md copy joins engine skills that are on.
 const TABELA = "# SKILLS.md\n\n| Skill | Quando usar |\n|---|---|\n| `anotar` | anotar um fato |\n\nSkill nova: alguém pede, o dono aprova.\n";
 
-test("peça 8: sem skill do motor, a cópia do SKILLS.md em tabela sai igual à do workspace (fixa)", () => {
+test("part 8: without engine skill, table SKILLS.md copy comes equal to workspace's (pins)", () => {
   const r = raiz();
   writeFileSync(join(r, "SKILLS.md"), TABELA);
   adicionar(r, "ana");
   assert.equal(readFileSync(join(r, "privado", "ana", "SKILLS.md"), "utf8"), paraPerfil(TABELA, "ana"));
 });
 
-test("peça 8: entrevista ligada entra na cópia do SKILLS.md, sem mudar o do workspace", (t) => {
+test("part 8: interview on enters SKILLS.md copy, without changing workspace's", (t) => {
   const r = raiz();
   writeFileSync(join(r, "SKILLS.md"), TABELA);
   adicionar(r, "ana");
@@ -430,7 +430,7 @@ test("peça 8: entrevista ligada entra na cópia do SKILLS.md, sem mudar o do wo
 
 const AGENTE = { nome: "Finanças", personagem: "financas", faz: "Cuida das contas.", instrucoes: "Nunca pague nada sem pedir.", modelo: "openclaw", contas: [] };
 
-test("sincronizar cria a pasta de cada agente do dono, com as cópias e o AGENTE.md", () => {
+test("sincronizar creates each owner agent folder, with copies and AGENTE.md", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -446,7 +446,7 @@ test("sincronizar cria a pasta de cada agente do dono, com as cópias e o AGENTE
   assert.equal(existsSync(join(r, "privado", "gustavo", "agentes", "revy")), false);
 });
 
-test("sincronizar remove a pasta do agente apagado, e só ela", () => {
+test("sincronizar removes deleted agent folder, and only it", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   definirPapel(r, "gustavo", "dono");
@@ -467,7 +467,7 @@ test("sincronizar remove a pasta do agente apagado, e só ela", () => {
   assert.equal(existsSync(join(r, "privado", "gustavo", "MEMORY.md")), true);
 });
 
-test("sincronizar cria as pastas dos agentes do colaborador, e acesso tirado ou pessoa fora do registro mantém a pasta", () => {
+test("sincronizar creates collaborator agent folders, and removed access or person out of registry keeps folder", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -490,7 +490,7 @@ test("sincronizar cria as pastas dos agentes do colaborador, e acesso tirado ou 
   assert.equal(existsSync(join(r, "privado", "zeca", "agentes", id, "AGENTE.md")), true);
 });
 
-test("sincronizar gera o EQUIPE.md da Revy só com os agentes da pessoa, e o apaga sem agentes", () => {
+test("sincronizar generates Revy EQUIPE.md only with person's agents, and deletes it without agents", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -515,7 +515,7 @@ test("sincronizar gera o EQUIPE.md da Revy só com os agentes da pessoa, e o apa
   assert.ok(!readFileSync(join(r, "privado", "ana", "AGENTS.md"), "utf8").includes("EQUIPE.md"));
 });
 
-test("sincronizar remove a pasta do agente apagado também na área do colaborador", () => {
+test("sincronizar removes deleted agent folder in collaborator area too", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -529,7 +529,7 @@ test("sincronizar remove a pasta do agente apagado também na área do colaborad
   assert.equal(existsSync(join(r, "privado", "ana", "agentes", id)), false);
 });
 
-test("sincronizar com agentes.json quebrado ainda copia as pessoas, não mexe nas pastas dos agentes e lança no fim", () => {
+test("sincronizar with broken agentes.json still copies people, does not touch agent folders and throws at end", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -544,7 +544,7 @@ test("sincronizar com agentes.json quebrado ainda copia as pessoas, não mexe na
   assert.equal(readFileSync(join(r, "privado", "gustavo", "agentes", id, "AGENTS.md"), "utf8").includes("v1"), true);
 });
 
-test("sincronizar com agentes.json quebrado mantém a linha do EQUIPE.md só se o arquivo existe", () => {
+test("sincronizar with broken agentes.json keeps EQUIPE.md line only if file exists", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "ana" });
@@ -559,7 +559,7 @@ test("sincronizar com agentes.json quebrado mantém a linha do EQUIPE.md só se 
   assert.ok(!readFileSync(join(r, "privado", "ana", "AGENTS.md"), "utf8").includes("EQUIPE.md"));
 });
 
-test("sincronizar com agentes.json quebrado lança sem apagar pasta de agente", () => {
+test("sincronizar with broken agentes.json throws without deleting agent folder", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   definirPapel(r, "gustavo", "dono");
@@ -570,14 +570,14 @@ test("sincronizar com agentes.json quebrado lança sem apagar pasta de agente", 
   assert.equal(existsSync(join(r, "privado", "gustavo", "agentes", id, "AGENTE.md")), true);
 });
 
-test("validarPermissoes: agentes é 'todos' ou lista de ids", () => {
+test("validarPermissoes: agentes is 'todos' or id list", () => {
   assert.throws(() => validarPermissoes({ ana: { agentes: "alguns" } }), /agentes/);
   assert.throws(() => validarPermissoes({ ana: { agentes: [1] } }), /agentes/);
   assert.throws(() => validarPermissoes({ ana: { agentes: ["Mau Id"] } }), /agentes/);
   assert.doesNotThrow(() => validarPermissoes({ ana: { agentes: "todos" }, bia: { agentes: ["financas"] }, cai: {} }));
 });
 
-test("agentesDaPessoa: ids sem a Revy, dono vê todos, sumido sai", () => {
+test("agentesDaPessoa: ids without Revy, owner sees all, vanished leaves", () => {
   const agentes = { revy: {}, financas: {}, trabalho: {} };
   assert.deepEqual(agentesDaPessoa({ agentes: ["financas", "sumido", "revy"] }, agentes), ["financas"]);
   assert.deepEqual(agentesDaPessoa({ dono: true, agentes: ["financas"] }, agentes), ["financas", "trabalho"]);
@@ -585,7 +585,7 @@ test("agentesDaPessoa: ids sem a Revy, dono vê todos, sumido sai", () => {
   assert.deepEqual(agentesDaPessoa({}, agentes), []);
 });
 
-test("definirAgentesDaPessoa grava só agentes que existem e sobrevive a outras mudanças", () => {
+test("definirAgentesDaPessoa writes only existing agents and survives other changes", () => {
   const r = raiz();
   gravarPessoas(r, { gustavo: { dono: true }, ana: {} });
   const { id } = criarAgente(r, AGENTE);
@@ -600,12 +600,12 @@ test("definirAgentesDaPessoa grava só agentes que existem e sobrevive a outras 
   assert.throws(() => definirAgentesDaPessoa(r, "zed", [id]), /pessoa não cadastrada/);
 });
 
-test("variavelDoToken: TS_TOKEN_ com a pessoa em maiúsculas e - virando _", () => {
+test("variavelDoToken: TS_TOKEN_ with person in uppercase and - becoming _", () => {
   assert.equal(variavelDoToken("joao-pedro"), "TS_TOKEN_JOAO_PEDRO");
   assert.equal(variavelDoToken("ana"), "TS_TOKEN_ANA");
 });
 
-test("validarPermissoes confere timesheet { usuario, id, tokenId } e timesheetAcoes booleano", () => {
+test("validarPermissoes checks timesheet { usuario, id, tokenId } and boolean timesheetAcoes", () => {
   const id = "11111111-2222-4333-8444-555555555555", tokenId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
   const ok = { usuario: "ana@x.com", id, tokenId };
   assert.doesNotThrow(() => validarPermissoes({ ana: { timesheet: ok, timesheetAcoes: true } }));
@@ -618,7 +618,7 @@ test("validarPermissoes confere timesheet { usuario, id, tokenId } e timesheetAc
   assert.throws(() => validarPermissoes({ ana: { timesheetAcoes: "sim" } }), /timesheetAcoes/);
 });
 
-test("sincronizar avisa no AGENTE.md quem não tem login no timesheet", () => {
+test("sincronizar tells in AGENTE.md who has no timesheet login", () => {
   const r = raiz();
   registrar(r, { pessoa: "gustavo" });
   registrar(r, { pessoa: "bia" });
@@ -630,7 +630,7 @@ test("sincronizar avisa no AGENTE.md quem não tem login no timesheet", () => {
   assert.ok(texto.includes('Se bia não tiver acesso ao timesheet, responda "Você ainda não tem login no timesheet. Peça ao gustavo."'));
 });
 
-test("remover tira a linha TS_TOKEN_<P> do .env e deixa as outras", () => {
+test("remover takes TS_TOKEN_<P> line from .env and leaves others", () => {
   const r = mkdtempSync(join(tmpdir(), "rem-ts-"));
   try {
     mkdirSync(join(r, "config"), { recursive: true });
@@ -641,7 +641,7 @@ test("remover tira a linha TS_TOKEN_<P> do .env e deixa as outras", () => {
   } finally { rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("nomeDoDono: o nome do perfil do dono; sem campo, sem dono ou fora do formato", () => {
+test("nomeDoDono: owner profile name; without field, without owner or bad format", () => {
   const raiz = mkdtempSync(join(tmpdir(), "pessoa-nome-"));
   try {
     assert.equal(nomeDoDono(raiz), null);

@@ -32,7 +32,7 @@ function pedir(porta, caminho) {
 }
 function largura(png) { return [png.readUInt32BE(16), png.readUInt32BE(20)]; }
 
-test("o servidor serve os extras da memória pelo caminho exato", async (t) => {
+test("server serves memory extras by exact path", async (t) => {
   const dir = temporario(t);
   const pasta = moldeCom(dir, "<html></html>");
   const srv = await criarServidor(pasta, "<html>montado</html>", new Map([["/_vitrine/pc.png", { tipo: "image/png", corpo: Buffer.from("x") }]]));
@@ -43,7 +43,7 @@ test("o servidor serve os extras da memória pelo caminho exato", async (t) => {
   assert.equal(await pedir(p, "/_vitrine/pc.png/.."), 404);
 });
 
-test("o servidor do molde recusa .. e symlink e serve o que está dentro", async (t) => {
+test("mold server refuses .. and symlink and serves what is inside", async (t) => {
   const dir = temporario(t);
   const pasta = moldeCom(dir, "<html><body>oi</body></html>");
   writeFileSync(join(dir, "segredo.txt"), "s");
@@ -61,14 +61,14 @@ test("o servidor do molde recusa .. e symlink e serve o que está dentro", async
   assert.equal(await pedir(p, "/index.html%00"), 404);
 });
 
-test("moldeDe recusa symlink e ../ (junção no Windows)", (t) => {
+test("moldeDe refuses symlink and ../ (junction on Windows)", (t) => {
   const dir = temporario(t);
   moldeCom(dir, "<html></html>");
   assert.throws(() => moldeDe(dir, "../teste"), /molde/i);
   assert.equal(moldeDe(dir, "teste"), realpathSync(join(dir, "config", "prospeccao", "moldes", "teste")));
 });
 
-test("JavaScript desligado e rede fechada: o servidor de teste não recebe nenhum acesso", { skip: semChromium, timeout: 90_000 }, async (t) => {
+test("JavaScript off and network closed: test server gets no access", { skip: semChromium, timeout: 90_000 }, async (t) => {
   const dir = temporario(t);
   const acessos = [];
   const espiao = createServer((req, res) => { acessos.push(req.url); res.writeHead(200, { "content-type": "image/png" }); res.end(); });
@@ -86,7 +86,7 @@ test("JavaScript desligado e rede fechada: o servidor de teste não recebe nenhu
   assert.deepEqual(acessos, []);
 });
 
-test("a vitrine sai com 1620x2025 (1080x1350 a 1,5)", { skip: semChromium, timeout: 90_000 }, async (t) => {
+test("vitrine comes 1620x2025 (1080x1350 at 1.5)", { skip: semChromium, timeout: 90_000 }, async (t) => {
   const dir = temporario(t);
   const pasta = moldeCom(dir, `<html><head></head><body><span class="brand__name">Frontão</span><p class="hero__lead">Pedra em Porto Alegre.</p><div data-hero-media><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div><div class="hero__actions"></div></body></html>`);
   const saida = join(dir, "p.png");
@@ -95,7 +95,7 @@ test("a vitrine sai com 1620x2025 (1080x1350 a 1,5)", { skip: semChromium, timeo
   assert.deepEqual(largura(readFileSync(saida)), [1620, 2025]);
 });
 
-test("os três moldes copiados mostram a hero sem JavaScript", { skip: semChromium || !existsSync(join(process.env.BRAIN_RAIZ_MOLDES ?? "C:/Users/dono/Documents/codigo/gustavo-brain", "config/prospeccao/moldes/moveis")) && "sem os moldes no workspace", timeout: 180_000 }, async (t) => {
+test("three copied molds show hero without JavaScript", { skip: semChromium || !existsSync(join(process.env.BRAIN_RAIZ_MOLDES ?? "C:/Users/dono/Documents/codigo/gustavo-brain", "config/prospeccao/moldes/moveis")) && "sem os moldes no workspace", timeout: 180_000 }, async (t) => {
   const raiz = process.env.BRAIN_RAIZ_MOLDES ?? "C:/Users/dono/Documents/codigo/gustavo-brain";
   const saidas = process.env.BRAIN_SAIDA_PRINTS || temporario(t);
   for (const nome of ["moveis", "marmoraria", "vidracaria"]) {
@@ -110,14 +110,14 @@ const FOTO_U = "https://images.unsplash.com/photo-1517841905240?ixid=M3w&w=1920&
 const pedidoFalso = ({ url = FOTO_U, metodo = "GET", tipo = "image" } = {}) => ({ url: () => url, method: () => metodo, resourceType: () => tipo });
 const respostaFalsa = ({ status = 200, cab = { "content-type": "image/jpeg" }, corpo = Buffer.from([0xff, 0xd8, 0xff]) } = {}) => ({ status: () => status, headers: () => cab, body: async () => corpo });
 
-test("a exceção do Unsplash no navegador travado: só https://images.unsplash.com, e urlPermitida continua sem ele", () => {
+test("Unsplash exception in locked browser: only https://images.unsplash.com, and urlPermitida stays without it", () => {
   assert.ok(fotoRemotaPermitida(FOTO_U));
   for (const ruim of ["http://images.unsplash.com/p", "https://images.unsplash.com:444/p", "https://u:p@images.unsplash.com/p", "https://images.unsplash.com.evil.com/p",
     "https://plus.unsplash.com/p", "https://unsplash.com/p", "https://api.unsplash.com/photos", "nada"]) assert.equal(fotoRemotaPermitida(ruim), false, ruim);
   assert.equal(urlPermitida(FOTO_U, "http://127.0.0.1:1"), false, "fora do caminho da foto, o host segue fechado");
 });
 
-test("buscarFotoRemota: só GET de imagem, sem redirecionamento, tipo de imagem e até 10 MB", async () => {
+test("buscarFotoRemota: image GET only, without redirect, image type and up to 10 MB", async () => {
   const opcoes = [];
   const busca = (r) => async (o) => { opcoes.push(o); return respostaFalsa(r); };
   const ok = await buscarFotoRemota(pedidoFalso(), busca());

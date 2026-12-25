@@ -28,13 +28,13 @@ async function cdpFalso(t, caminho = "/devtools/browser/abc-123") {
 }
 const gravarPorta = (perfil, porta, caminho) => { mkdirSync(perfil, { recursive: true }); writeFileSync(join(perfil, "DevToolsActivePort"), `${porta}\n${caminho}`); };
 
-test("noApp: só com BRAIN_SUPERVISOR=desktop (o app põe isto em todo serviço)", () => {
+test("noApp: only with BRAIN_SUPERVISOR=desktop (app puts this on every service)", () => {
   assert.equal(noApp({ BRAIN_SUPERVISOR: "desktop" }), true);
   assert.equal(noApp({}), false);
   assert.equal(noApp({ BRAIN_SUPERVISOR: "systemd" }), false);
 });
 
-test("argsDoChromium: perfil persistente, CDP só em loopback e porta escolhida pelo Chromium; com janela e sem bandeira de automação", () => {
+test("argsDoChromium: persistent profile, CDP loopback only and port picked by Chromium; with window and without automation flag", () => {
   const a = argsDoChromium("C:\\dados\\navegador-perfil");
   assert.ok(a.includes("--user-data-dir=C:\\dados\\navegador-perfil"));
   assert.ok(a.includes("--remote-debugging-port=0"));
@@ -43,7 +43,7 @@ test("argsDoChromium: perfil persistente, CDP só em loopback e porta escolhida 
   assert.deepEqual(argsDoCdp("http://127.0.0.1:5000").slice(0, 2), ["--cdp-endpoint", "http://127.0.0.1:5000"]);
 });
 
-test("portaAtiva: lê porta e caminho de DevToolsActivePort; arquivo ausente ou estranho é null", (t) => {
+test("portaAtiva: reads port and path from DevToolsActivePort; missing or odd file is null", (t) => {
   const p = pasta(t);
   assert.equal(portaAtiva(p), null);
   gravarPorta(p, 51234, "/devtools/browser/0f-ab");
@@ -54,7 +54,7 @@ test("portaAtiva: lê porta e caminho de DevToolsActivePort; arquivo ausente ou 
   }
 });
 
-test("chromiumVivo: só o Chromium deste perfil (porta e websocket do arquivo); outro programa na porta não conta", async (t) => {
+test("chromiumVivo: only Chromium of this profile (port and websocket of file); other program on port does not count", async (t) => {
   const p = pasta(t);
   const { porta, caminho } = await cdpFalso(t);
   assert.equal(await chromiumVivo(p), null);
@@ -68,7 +68,7 @@ test("chromiumVivo: só o Chromium deste perfil (porta e websocket do arquivo); 
   assert.equal(await chromiumVivo(p), null);
 });
 
-test("chromiumInstalado: precisa do executável e do marcador do Playwright na pasta chromium-<versão>", (t) => {
+test("chromiumInstalado: needs executable and Playwright marker in chromium-<version> folder", (t) => {
   const p = pasta(t), dir = join(p, "chromium-1247"), exe = join(dir, "chrome-win64", "chrome.exe");
   assert.equal(chromiumInstalado(exe), false);
   mkdirSync(join(dir, "chrome-win64"), { recursive: true });
@@ -78,7 +78,7 @@ test("chromiumInstalado: precisa do executável e do marcador do Playwright na p
   assert.equal(chromiumInstalado(exe), true);
 });
 
-test("baixarChromium: só o Chromium com janela, destacado, com o ambiente dado; falha traz a última linha da saída", async (t) => {
+test("baixarChromium: only windowed Chromium, detached, with given environment; failure carries last output line", async (t) => {
   const p = pasta(t);
   const chamadas = [];
   const gerar = (cmd, args, op) => {
@@ -97,7 +97,7 @@ test("baixarChromium: só o Chromium com janela, destacado, com o ambiente dado;
   assert.equal(chamadas[0].op.env, env);
 });
 
-test("garantir: Chromium de pé não baixa nem abre", async (t) => {
+test("garantir: running Chromium downloads and opens nothing", async (t) => {
   const p = pasta(t), { porta, caminho } = await cdpFalso(t);
   gravarPorta(p, porta, caminho);
   let baixou = 0, abriu = 0;
@@ -106,7 +106,7 @@ test("garantir: Chromium de pé não baixa nem abre", async (t) => {
   assert.deepEqual([baixou, abriu], [0, 0]);
 });
 
-test("garantir: sem Chromium baixa uma vez, abre com o perfil e espera a porta nova", async (t) => {
+test("garantir: without Chromium downloads once, opens with profile and waits new port", async (t) => {
   const p = pasta(t), { porta, caminho } = await cdpFalso(t);
   let instalado = false, baixou = 0;
   const abertos = [];
@@ -121,7 +121,7 @@ test("garantir: sem Chromium baixa uma vez, abre com o perfil e espera a porta n
   assert.deepEqual(abertos, [["exe", p]]);
 });
 
-test("garantir: download demorado avisa e segue um só; download que falhou tenta de novo na próxima", async (t) => {
+test("garantir: slow download warns and runs once; failed download retries next time", async (t) => {
   const p = pasta(t);
   let baixou = 0, terminar;
   const garantir = criarGarantia({ perfil: p, executavel: "exe", instalado: () => false, esperaDownload: 20, log: () => {}, abrir: () => {},
@@ -137,13 +137,13 @@ test("garantir: download demorado avisa e segue um só; download que falhou tent
   terminar({ ok: true });
 });
 
-test("garantir: Chromium que não sobe vira a frase de não abriu", async (t) => {
+test("garantir: Chromium not starting becomes did-not-open sentence", async (t) => {
   const p = pasta(t);
   const garantir = criarGarantia({ perfil: p, executavel: "exe", instalado: () => true, baixar: async () => ({ ok: true }), abrir: () => {}, esperaAbrir: 60, intervalo: 10 });
   await assert.rejects(garantir(), { message: AVISO_NAO_ABRIU });
 });
 
-test("porteiro: só /json/version com Host de loopback; devolve o websocket do Chromium", async (t) => {
+test("porteiro: only /json/version with loopback Host; returns Chromium websocket", async (t) => {
   const porteiro = await iniciarPorteiro({ garantir: async () => ({ webSocketDebuggerUrl: "ws://127.0.0.1:9/devtools/browser/x" }) });
   t.after(() => porteiro.fechar());
   const r = await fetch(`${porteiro.url}/json/version/`);
@@ -156,7 +156,7 @@ test("porteiro: só /json/version com Host de loopback; devolve o websocket do C
   assert.equal(await comHost(`localhost:${porteiro.porta}`), 200);
 });
 
-test("porteiro com falha: a frase chega no erro do Playwright (o que o agente lê)", async (t) => {
+test("porteiro failing: sentence reaches Playwright error (what agent reads)", async (t) => {
   const porteiro = await iniciarPorteiro({ garantir: async () => { throw new Error(AVISO_BAIXANDO); } });
   t.after(() => porteiro.fechar());
   const { chromium } = await import("playwright-core");

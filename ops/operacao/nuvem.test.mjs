@@ -10,7 +10,7 @@ const CHAVES = { chave: "AKIAIOSFODNN7EXAMPLE", segredo: "wJalrXUtnFEMI/K7MDENG/
 const QUANDO = Date.parse("2013-05-24T00:00:00Z");
 
 // AWS documentation examples ("Signature Calculations for the Authorization Header", S3).
-test("assina como os exemplos da AWS: GET com Range e listagem com query", () => {
+test("signs like AWS examples: GET with Range and listing with query", () => {
   const get = assinar({ ...CHAVES, metodo: "GET", url: new URL("https://examplebucket.s3.amazonaws.com/test.txt"), cabecalhos: { range: "bytes=0-9" }, hashCorpo: VAZIO, agora: QUANDO });
   assert.match(get.authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
   const lista = assinar({ ...CHAVES, metodo: "GET", url: new URL("https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J"), hashCorpo: VAZIO, agora: QUANDO });
@@ -18,7 +18,7 @@ test("assina como os exemplos da AWS: GET com Range e listagem com query", () =>
   assert.equal(get["x-amz-date"], "20130524T000000Z");
 });
 
-test("config vem do ambiente: sem as quatro variáveis é null, região padrão auto, endpoint sem barra no fim", () => {
+test("config from environment: without four variables null, default region auto, endpoint without trailing slash", () => {
   assert.equal(configDaNuvem({}), null);
   assert.equal(configDaNuvem({ BACKUP_S3_ENDPOINT: "https://x", BACKUP_S3_BUCKET: "b", BACKUP_S3_CHAVE: "k" }), null);
   assert.deepEqual(configDaNuvem({ BACKUP_S3_ENDPOINT: " https://fly.storage.tigris.dev/ ", BACKUP_S3_BUCKET: "brain-backup", BACKUP_S3_CHAVE: "k", BACKUP_S3_SEGREDO: "s" }), {
@@ -51,7 +51,7 @@ function s3Falso({ falharPut = false, tamanhoErrado = false } = {}) {
   return { objetos, pedidos, buscar };
 }
 
-test("envia o arquivo com o nome dele, assinado, e confere o tamanho que ficou lá", async () => {
+test("uploads file with its name, signed, and checks size that landed", async () => {
   const pasta = mkdtempSync(join(tmpdir(), "nuvem-"));
   const arquivo = join(pasta, "openclaw-vanusa-2026-10-26.tgz");
   writeFileSync(arquivo, "conteudo-do-backup");
@@ -63,7 +63,7 @@ test("envia o arquivo com o nome dele, assinado, e confere o tamanho que ficou l
   assert.ok(s3.pedidos.every((p) => p.auth.startsWith("AWS4-HMAC-SHA256 Credential=k/")));
 });
 
-test("envio recusado ou com tamanho diferente vira falha com causa fixa, sem segredo na mensagem", async () => {
+test("refused upload or different size becomes failure with fixed cause, no secret in message", async () => {
   const pasta = mkdtempSync(join(tmpdir(), "nuvem-"));
   const arquivo = join(pasta, "openclaw-vanusa-2026-10-26.tgz");
   writeFileSync(arquivo, "x");
@@ -72,7 +72,7 @@ test("envio recusado ou com tamanho diferente vira falha com causa fixa, sem seg
   await assert.rejects(enviarArquivo(CFG, arquivo, { buscar: async () => { throw new Error("ENOTFOUND s3.exemplo"); } }), { message: "nuvem fora do alcance" });
 });
 
-test("listar devolve as chaves do prefixo; podar apaga só as mais velhas além das que ficam", async () => {
+test("listar returns prefix keys; podar deletes only oldest beyond those kept", async () => {
   const s3 = s3Falso();
   for (const d of ["2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23"]) s3.objetos.set(`openclaw-vanusa-${d}.tgz`, Buffer.from("x"));
   s3.objetos.set("openclaw-outro-2026-10-01.tgz", Buffer.from("x"));
@@ -84,14 +84,14 @@ test("listar devolve as chaves do prefixo; podar apaga só as mais velhas além 
   await apagarObjeto(CFG, "nao-existe.tgz", { buscar: s3.buscar });
 });
 
-test("podar reconhece o backup cifrado (.tgz.gbb) junto do .tgz antigo", async () => {
+test("podar recognizes encrypted backup (.tgz.gbb) along old .tgz", async () => {
   const s3 = s3Falso();
   for (const n of ["2026-10-20.tgz", "2026-10-21.tgz.gbb", "2026-10-22.tgz.gbb", "2026-10-23.tgz.gbb"]) s3.objetos.set(`openclaw-vanusa-${n}`, Buffer.from("x"));
   assert.equal(await podarNuvem(CFG, "vanusa", 2, { buscar: s3.buscar }), 2);
   assert.deepEqual([...s3.objetos.keys()].sort(), ["openclaw-vanusa-2026-10-22.tgz.gbb", "openclaw-vanusa-2026-10-23.tgz.gbb"]);
 });
 
-test("podar com o perfil padrão (vazio) acha openclaw-AAAA-MM-DD, sem o traço duplo", async () => {
+test("podar with default (empty) profile finds openclaw-AAAA-MM-DD, without double dash", async () => {
   const s3 = s3Falso();
   for (const n of ["2026-10-20.tgz", "2026-10-21.tgz.gbb", "2026-10-22.tgz.gbb", "2026-10-23.tgz.gbb"]) s3.objetos.set(`openclaw-${n}`, Buffer.from("x"));
   s3.objetos.set("openclaw-vanusa-2026-10-01.tgz.gbb", Buffer.from("x"));

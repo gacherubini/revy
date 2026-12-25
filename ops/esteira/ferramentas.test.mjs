@@ -7,7 +7,7 @@ import { falhaSoDaBase } from "./base.mjs";
 import { rodarChecagem } from "./checagem.mjs";
 import { ambienteDasFerramentas, fraseDoAviso, linhasDosTestes, naoServeAqui, tirarAtalhosDeInstalacao } from "./ferramentas.mjs";
 
-test("versão que não serve: aviso só quando o comando é daquela linguagem", () => {
+test("unsuitable version: notice only when command is that language", () => {
   const r = (comando, saida) => naoServeAqui({ ok: false, comando, saida });
   assert.deepEqual(r("go test ./...", "go: go.mod requires go >= 1.99 (running go 1.22)"), { lingua: "Go", ferramenta: "Go", versao: true });
   assert.deepEqual(r("uv run --no-sync python -m pytest", "error: No interpreter found for Python >=3.99"), { lingua: "Python", ferramenta: "Python", versao: true });
@@ -16,7 +16,7 @@ test("versão que não serve: aviso só quando o comando é daquela linguagem", 
   assert.equal(r("go test ./...", "--- FAIL: TestX"), null);
   assert.equal(naoServeAqui({ ok: true, comando: "go test", saida: "requires go >= 1.99 (running go 1)" }), null);
 });
-test("falha que a base já tinha também é reconhecida em pytest, go, cargo, vitest e jest; o que nem carregou, não", () => {
+test("failure base already had also recognized in pytest, go, cargo, vitest and jest; what did not even load, no", () => {
   const f = (saida) => ({ ok: false, saida });
   for (const [velha, nova, quebrou] of [
     ["FAILED tests/test_a.py::test_soma[1-2] - assert 1 == 2", "FAILED tests/test_a.py::test_outra", "ERROR tests/test_b.py - ImportError: x"],
@@ -30,14 +30,14 @@ test("falha que a base já tinha também é reconhecida em pytest, go, cargo, vi
     assert.equal(falhaSoDaBase(f(`${velha}\n${quebrou}`), f(`${velha}\n${quebrou}`)), false, quebrou);
   }
 });
-test("o que o dono e a PR leem", () => {
+test("what owner and PR read", () => {
   assert.equal(fraseDoAviso({ lingua: "Go", ferramenta: "Go" }), "Não consegui rodar os testes de Go: Go não está instalado aqui.");
   assert.equal(fraseDoAviso({ lingua: null, ferramenta: "make" }), "Não consegui rodar os testes: make não está instalado aqui.");
   assert.deepEqual(linhasDosTestes({ comando: "npm test", avisos: [{ lingua: "Go", ferramenta: "Go" }] }), ["`npm test` passed", "", "The Go tests were not run: Go is not installed on this machine."]);
   assert.deepEqual(linhasDosTestes({ comando: "npm test", pulados: 7 }), ["`npm test` passed (7 skipped)"]);
   assert.deepEqual(linhasDosTestes({ nadaLigado: true, comando: null }), ["No test covers what changed; no check was run."]);
 });
-test("o ambiente leva os lugares das linguagens, nunca um segredo; e chega ao comando", async (t) => {
+test("environment carries language places, never a secret; and reaches command", async (t) => {
   const e = ambienteDasFerramentas({ JAVA_HOME: "/j", GH_TOKEN: "x", DATABASE_URL: "x", CARGO_REGISTRY_TOKEN: "x" });
   assert.equal(e.JAVA_HOME, "/j"); assert.equal(e.GOTOOLCHAIN, "local");
   for (const k of ["GH_TOKEN", "DATABASE_URL", "CARGO_REGISTRY_TOKEN"]) assert.ok(!(k in e), k);
@@ -46,7 +46,7 @@ test("o ambiente leva os lugares das linguagens, nunca um segredo; e chega ao co
   const r = await rodarChecagem({ cwd, checagem: 'node -e "console.log(process.env.UV_PYTHON_DOWNLOADS, process.env.SEGREDO_FALSO_TOKEN)"' });
   assert.match(r.saida, /never undefined/);
 });
-test("atalho de node_modules ou .venv numa subpasta sai; o alvo fica", (t) => {
+test("node_modules or .venv shortcut in subfolder leaves; target stays", (t) => {
   const base = mkdtempSync(join(tmpdir(), "ferr-")); t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const alvo = join(base, "motor"), web = join(base, "card", "apps", "web");
   mkdirSync(alvo); writeFileSync(join(alvo, "x"), ""); mkdirSync(web, { recursive: true });

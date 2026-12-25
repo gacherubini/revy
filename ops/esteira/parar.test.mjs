@@ -83,7 +83,7 @@ async function cardNoDev(m, banco) {
   return mudar(banco, c.numero, { estado: "na-fila", etapa: "dev", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false });
 }
 
-test("Parar no Dev: corta a etapa, o card fica parado esperando você (não cancelado), sem aviso de Travou; a mensagem segue na mesma sessão", { skip: semBanco }, async (t) => {
+test("Stop in Dev: cuts stage, card stays stopped waiting you (not cancelled), without Travou notice; message goes same session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -121,7 +121,7 @@ test("Parar no Dev: corta a etapa, o card fica parado esperando você (não canc
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar no Grill (etapa com o dono): o card para, e a mensagem reabre a etapa na hora, na mesma sessão", { skip: semBanco }, async (t) => {
+test("Stop in Grill (owner stage): card stops, and message reopens stage at once, same session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "acme/app", pedido: "Botão de exportar\nNa tela de relatórios." });
@@ -139,7 +139,7 @@ test("Parar no Grill (etapa com o dono): o card para, e a mensagem reabre a etap
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com nada rodando (PR pronta) ou em card que terminou: 409, e nada muda", { skip: semBanco }, async (t) => {
+test("Stop with nothing running (PR ready) or finished card: 409, nothing changes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -151,7 +151,7 @@ test("Parar com nada rodando (PR pronta) ou em card que terminou: 409, e nada mu
   await assert.rejects(m.esteira.parar(999999), (e) => e.status === 404);
 });
 
-test("Retomar de um card travado de verdade (não parado) começa a etapa do zero, como antes", { skip: semBanco }, async (t) => {
+test("Resume of really blocked card (not stopped) starts stage from zero, as before", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -184,7 +184,7 @@ async function nosTestes(m, banco, testes) {
   return { card, pid: Number(readFileSync(testes.pid, "utf8")) };
 }
 
-test("Parar nos testes do servidor: a árvore do teste morre, o card fica parado esperando você; a mensagem retoma o Dev na mesma sessão", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Stop in server tests: test tree dies, card stays stopped waiting you; message resumes Dev same session", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -209,7 +209,7 @@ test("Parar nos testes do servidor: a árvore do teste morre, o card fica parado
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Mensagem nos testes do servidor: um agente responde já, dizendo o que roda e que dá para parar; sem a linha \"Li.\"", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("message in server tests: an agent answers at once, saying what runs and can be stopped; without \"Li.\" line", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -231,7 +231,7 @@ test("Mensagem nos testes do servidor: um agente responde já, dizendo o que rod
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Esc com a mensagem cinza nos testes do servidor: corta os testes e a resposta só de leitura; a mensagem reabre o Dev, que a lê", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Esc with grey message in server tests: cuts tests and read-only answer; message reopens Dev, which reads it", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -251,7 +251,7 @@ test("Esc com a mensagem cinza nos testes do servidor: corta os testes e a respo
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Esc com texto escrito nos testes do servidor: a mensagem entra e o que roda para, como o Esc com ela esperando", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Esc with typed text in server tests: message enters and running stops, like Esc with it waiting", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -264,7 +264,7 @@ test("Esc com texto escrito nos testes do servidor: a mensagem entra e o que rod
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com a PR abrindo: o gh termina (um passo só), o card para; o Retomar abre a PR de novo e ela fica pronta", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Stop with PR opening: gh finishes (one step only), card stops; Resume opens PR again and it gets ready", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null, entregas = 0;
   const m2 = montar(t, banco, { ciclo: {
@@ -287,7 +287,7 @@ test("Parar com a PR abrindo: o gh termina (um passo só), o card para; o Retoma
   assert.equal(c.estado, "pr-pronta"); assert.equal(c.pr, "https://github.com/gustavocardoso/x/pull/9"); assert.equal(entregas, 2);
 });
 
-test("Parar com o card na fila: ele não começa; a mensagem o solta", { skip: semBanco }, async (t) => {
+test("Stop with card queued: it does not start; message releases it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -302,7 +302,7 @@ test("Parar com o card na fila: ele não começa; a mensagem o solta", { skip: s
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar a etapa que respondia a mensagem do dono: o tique não responde por conta própria; a próxima mensagem leva a que ficou", { skip: semBanco }, async (t) => {
+test("Stop stage answering owner message: tick does not answer on own; next message carries the remaining", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -324,7 +324,7 @@ test("Parar a etapa que respondia a mensagem do dono: o tique não responde por 
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com um turno só de resposta (card travado): o turno para, não vira linha nem resposta, e não volta sozinho", { skip: semBanco }, async (t) => {
+test("Stop with answer-only turn (blocked card): turn stops, becomes no line or answer, and does not return alone", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -344,7 +344,7 @@ test("Parar com um turno só de resposta (card travado): o turno para, não vira
   assert.equal(m.processos.length, 1);
 });
 
-test("Parar indo para a main: o envio é um passo só; o Parar espera ele acabar e diz isso", { skip: semBanco, timeout: 30_000 }, async (t) => {
+test("Stop going to main: send is single step; Stop waits it end and says so", { skip: semBanco, timeout: 30_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null;
   const m = montar(t, banco, { ciclo: {

@@ -53,19 +53,19 @@ function conversasFalsas() {
   };
 }
 
-test("título e primeira mensagem: o nome da rotina e o dia em SP; o pedido marcado como da rotina", () => {
+test("title and first message: routine name and SP day; request marked as routine's", () => {
   assert.equal(tituloDaRotina(CRON, T), "Rotina: Prospecção da manhã — 17/12");
   assert.equal(tituloDaRotina({ ...CRON, nome: undefined, pedido: "x".repeat(80) }, T), `Rotina: ${"x".repeat(49)}… — 17/12`);
   assert.deepEqual(falaDaRotina(CRON, T), { role: "user", texto: CRON.pedido, rotina: { id: CRON.id, nome: "Prospecção da manhã", titulo: "Rotina: Prospecção da manhã — 17/12" }, quando: T });
 });
 
-test("o título da conversa da rotina sai no idioma de quem é a rotina, com o dia na ordem dele", (t) => {
+test("routine conversation title comes in routine person language, with day in its order", (t) => {
   idiomaDeTeste(t, { instalacao: "pt", dono: "ana", perfis: { ana: "en" } });
   assert.equal(tituloDaRotina({ ...CRON, pessoa: "ana" }, T), "Routine: Prospecção da manhã — 12/17");
   assert.equal(tituloDaRotina({ ...CRON, pessoa: "rui" }, T), "Rotina: Prospecção da manhã — 17/12");
 });
 
-test("rodaNoPainel: só agente de Prospecção com o módulo ligado", (t) => {
+test("rodaNoPainel: only Prospecting agent with module on", (t) => {
   const r = raiz(t);
   assert.equal(rodaNoPainel(r, CRON), true);
   assert.equal(rodaNoPainel(r, { ...CRON, agente: "financas" }), false);
@@ -73,7 +73,7 @@ test("rodaNoPainel: só agente de Prospecção com o módulo ligado", (t) => {
   assert.equal(rodaNoPainel(raiz(t, { modulo: false }), CRON), false);
 });
 
-test("rodaNoPainel: todo agente cujo chat roda no Claude Code (esteira, prospecção ligada), a mesma regra do chat", (t) => {
+test("rodaNoPainel: every agent whose chat runs on Claude Code (pipeline, prospecting on), same rule as chat", (t) => {
   for (const modulo of [true, false]) {
     const r = raiz(t, { modulo });
     for (const agente of ["prospeccao", "financas", DEV]) {
@@ -87,7 +87,7 @@ test("rodaNoPainel: todo agente cujo chat roda no Claude Code (esteira, prospec�
 
 // Developer routine bug (19 Dec 2026): routine ran on gateway and dashboard continuation went to Claude Code,
 // which opened another session without history. Routine must run on same engine as agent chat, same conversation.
-test("rotina de agente de esteira: não passa pelo gateway; roda no Claude Code na conversa que o chat continua", async (t) => {
+test("pipeline agent routine: does not go through gateway; runs on Claude Code in conversation chat continues", async (t) => {
   const crons = [{ ...CRON, id: "zq-rotina-1", nome: "Revisar PRs", agente: DEV, pedido: "Revise as PRs abertas" }];
   const p = painel(t, { crons });
   const perguntas = [];
@@ -103,7 +103,7 @@ test("rotina de agente de esteira: não passa pelo gateway; roda no Claude Code 
   assert.deepEqual(c.mensagens.map((m) => m.role), ["user", "assistant"]);
 });
 
-test("painel: rotina de projeto leva a nota do projeto, como no gateway; projeto que sumiu roda sem ela", async (t) => {
+test("dashboard: project routine carries project note, as on gateway; vanished project runs without", async (t) => {
   const p = painel(t, { crons: [{ ...CRON, agente: DEV, projeto: "obra" }] });
   mkdirSync(join(p.r, "Projects", "obra"), { recursive: true });
   writeFileSync(join(p.r, "Projects", "obra", "projeto.json"), JSON.stringify({ nome: "Obra" }));
@@ -113,7 +113,7 @@ test("painel: rotina de projeto leva a nota do projeto, como no gateway; projeto
   assert.ok(p.pedidos[0].texto.startsWith(PREAMBULO) && p.pedidos[0].texto.endsWith(CRON.pedido));
 });
 
-test("timer: abre a conversa com o pedido, o modelo do bloco e o título, e põe o item na fila", async (t) => {
+test("timer: opens conversation with request, block model and title, and queues item", async (t) => {
   const r = raiz(t), conversas = conversasFalsas(), fila = filaEmMemoria();
   const chat = chatDasRotinas({ raiz: r, conversas, fila, novoId: () => ID });
   assert.equal(await chat.enfileirar(CRON, { agora: T }), ID);
@@ -124,7 +124,7 @@ test("timer: abre a conversa com o pedido, o modelo do bloco e o título, e põe
   assert.deepEqual([item.item, item.dados.conversa], [`horario@${T}`, ID]);
 });
 
-test("registrar: rotina da Revy grava conversa sem agente", async (t) => {
+test("registrar: Revy routine writes agentless conversation", async (t) => {
   const r = raiz(t);
   const chamadas = [];
   const conversas = { registrar: async (pessoa, entrada, opcoes) => { chamadas.push([pessoa, entrada, opcoes]); return { id: entrada.id }; } };
@@ -138,7 +138,7 @@ test("registrar: rotina da Revy grava conversa sem agente", async (t) => {
   assert.deepEqual(entrada.mensagens, [falaDaRotina(revy, T), { role: "assistant", texto: "feito", quando: T }]);
 });
 
-test("timer: Claude (assinatura) leva a conta do bloco, ou a padrão da prospecção", async (t) => {
+test("timer: Claude (subscription) carries block account, or prospecting default", async (t) => {
   const conversas = conversasFalsas();
   await chatDasRotinas({ raiz: raiz(t, { bloco: { modelo: "claude-code" } }), conversas, fila: filaEmMemoria(), novoId: () => ID }).enfileirar(CRON, { agora: T });
   assert.equal(conversas.todas.get(ID).contaClaude, "pessoal1");
@@ -153,7 +153,7 @@ function painel(t, { enviarClaude, enviar = async () => {}, env = {}, estado, ta
   return { r, conversas, registros, fila, pedidos, entregues, executor, chat, andar: (ms) => { relogio += ms; } };
 }
 
-test("painel: roda o pedido no Claude Code na conversa da rotina, grava a resposta, entrega com o link e marca feito", async (t) => {
+test("dashboard: runs request on Claude Code in routine conversation, writes answer, delivers with link and marks done", async (t) => {
   const p = painel(t);
   assert.equal(await p.executor.tique(), "vazio");
   await p.chat.enfileirar(CRON, { agora: T });
@@ -167,7 +167,7 @@ test("painel: roda o pedido no Claude Code na conversa da rotina, grava a respos
   assert.ok(readFileSync(arquivoCronsLog(p.r), "utf8").includes(`"conversa":"${ID}"`));
 });
 
-test("painel: a rotina do chat das tarefas leva o soLe dela e as ferramentas de tarefa que o painel der", async (t) => {
+test("dashboard: tasks chat routine carries its soLe and task tools dashboard gives", async (t) => {
   const pedidas = [], p = painel(t, { tarefas: (o) => { pedidas.push(o); return { tarefas: "as da rotina" }; }, crons: [{ ...CRON, soLe: true }] });
   await p.chat.enfileirar(CRON, { agora: T });
   assert.equal(await p.executor.tique(), "feito");
@@ -175,7 +175,7 @@ test("painel: a rotina do chat das tarefas leva o soLe dela e as ferramentas de 
   assert.deepEqual([pedidas[0].pedido, pedidas[0].conversa, pedidas[0].agente], [CRON.pedido, ID, CRON.agente]);
 });
 
-test("painel: agente ocupado (409) tenta de novo em 2 min sem gastar tentativa; depois de 1 h desiste e diz na conversa", async (t) => {
+test("dashboard: busy agent (409) retries in 2 min without spending attempt; after 1 h gives up and says in conversation", async (t) => {
   const p = painel(t, { enviarClaude: () => { throw Object.assign(new Error("ocupado"), { status: 409 }); } });
   await p.chat.enfileirar(CRON, { agora: T });
   assert.equal(await p.executor.tique(), "adiada");
@@ -191,7 +191,7 @@ test("painel: agente ocupado (409) tenta de novo em 2 min sem gastar tentativa; 
   assert.deepEqual(p.entregues, []);
 });
 
-test("painel: limite da conta falha na hora, com a frase, e a rotina desligada não roda", async (t) => {
+test("dashboard: account limit fails at once, with sentence, and disabled routine does not run", async (t) => {
   const p = painel(t, { enviarClaude: () => { throw Object.assign(new Error("limite"), { status: 429 }); } });
   await p.chat.enfileirar(CRON, { agora: T });
   assert.equal(await p.executor.tique(), "falhou");
@@ -205,7 +205,7 @@ test("painel: limite da conta falha na hora, com a frase, e a rotina desligada n
 const DO_DEV = { ...CRON, agente: DEV };
 const comLogin = (estado, enviarClaude, env = { OPENCODE_API_KEY: "chave" }) => (t) => painel(t, { crons: [DO_DEV], env, estado: async () => ({ estado, dica: "" }), enviarClaude });
 
-test("painel: sem Claude logado e com a chave do DeepSeek, a rotina roda no DeepSeek e a conversa segue nele", async (t) => {
+test("dashboard: without logged Claude and with DeepSeek key, routine runs on DeepSeek and conversation follows it", async (t) => {
   for (const estado of ["ausente", "expirou"]) {
     const p = comLogin(estado)(t);
     await p.chat.enfileirar(DO_DEV, { agora: T });
@@ -215,7 +215,7 @@ test("painel: sem Claude logado e com a chave do DeepSeek, a rotina roda no Deep
   }
 });
 
-test("painel: com o Claude logado ou sem a chave, a rotina não troca de modelo", async (t) => {
+test("dashboard: with Claude logged or without key, routine does not swap model", async (t) => {
   for (const p of [comLogin("logado")(t), comLogin("ausente", undefined, {})(t)]) {
     await p.chat.enfileirar(DO_DEV, { agora: T });
     await p.executor.tique();
@@ -223,14 +223,14 @@ test("painel: com o Claude logado ou sem a chave, a rotina não troca de modelo"
   }
 });
 
-test("painel: com o Claude escolhido na ficha da Prospecção, a rotina não troca de modelo", async (t) => {
+test("dashboard: with Claude chosen in Prospecting record, routine does not swap model", async (t) => {
   const escolhido = painel(t, { bloco: { modelo: "claude-code" }, env: { OPENCODE_API_KEY: "chave" }, estado: async () => ({ estado: "ausente", dica: "" }) });
   await escolhido.chat.enfileirar(CRON, { agora: T });
   await escolhido.executor.tique();
   assert.equal(escolhido.pedidos[0].modelo, "claude-code");
 });
 
-test("painel: erro que não passa sozinho (Claude não instalado, sem login) falha na hora; conversa ocupada espera", async (t) => {
+test("dashboard: error not passing alone (Claude not installed, no login) fails at once; busy conversation waits", async (t) => {
   const falha = (extra) => () => { throw Object.assign(new Error("O binário claude não está instalado na VPS."), { status: 503, ...extra }); };
   const fixo = comLogin("ausente", falha({ fixo: true }), {})(t);
   await fixo.chat.enfileirar(DO_DEV, { agora: T });
@@ -241,7 +241,7 @@ test("painel: erro que não passa sozinho (Claude não instalado, sem login) fal
   assert.equal(await passa.executor.tique(), "adiada");
 });
 
-test("painel: o agente saiu com a rotina na fila: a conversa ganha a resposta de que não rodou, sem chamar ninguém", async (t) => {
+test("dashboard: agent left with routine queued: conversation gets answer that it did not run, calling nobody", async (t) => {
   const p = painel(t, { crons: [DO_DEV] });
   await p.chat.enfileirar(DO_DEV, { agora: T });
   // Deleting the agent moves routine to Revy, off: dashboard no longer takes item.
@@ -252,7 +252,7 @@ test("painel: o agente saiu com a rotina na fila: a conversa ganha a resposta de
   assert.equal(await p.executor.tique(), "vazio");
 });
 
-test("painel reiniciado no meio: o item volta à fila e roda de novo; na terceira vez desiste", async (t) => {
+test("dashboard restarted midway: item returns to queue and runs again; third time gives up", async (t) => {
   const p = painel(t);
   await p.chat.enfileirar(CRON, { agora: T });
   const prox = await p.fila.proximo([CRON.id], T);
@@ -264,7 +264,7 @@ test("painel reiniciado no meio: o item volta à fila e roda de novo; na terceir
   assert.equal(p.pedidos.length, 0);
 });
 
-test("banco de verdade: a conversa da rotina nasce com o título, aparece primeiro no histórico do agente e continua com o dono", { skip: semBanco }, async (t) => {
+test("real database: routine conversation born with title, shows first in agent history and continues with owner", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conversas = criarConversas(async () => banco), fila = filaNoBanco(async () => banco), r = raiz(t);
   await conversas.registrar("gustavo", { id: "33333333-3333-4333-8333-333333333333", agente: "prospeccao", mensagens: [{ role: "user", texto: "oi" }] });
@@ -283,7 +283,7 @@ test("banco de verdade: a conversa da rotina nasce com o título, aparece primei
   assert.equal((await fila.ultimas(CRON.id, 1))[0].estado, "feito");
 });
 
-test("painel: a rotina que não terminou diz isso na conversa no idioma da pessoa dela", async (t) => {
+test("dashboard: unfinished routine says so in conversation in its person language", async (t) => {
   idiomaDeTeste(t, { perfis: { [CRON.pessoa]: "en" } });
   const p = painel(t, { enviarClaude: () => { throw Object.assign(new Error("busy"), { status: 409 }); } });
   await p.chat.enfileirar(CRON, { agora: T });

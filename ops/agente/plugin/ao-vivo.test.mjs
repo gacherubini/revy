@@ -53,7 +53,7 @@ const CTX = { sessionId: "sessao-viva", sessionKey: "agent:zq-novo-3:explicit:se
 const escreveu = (texto, runId = "r1") => ["evento", { runId, stream: "assistant", data: { text: texto, delta: "" } }];
 const forma = (eventos) => eventos.filter((e) => e.tipo !== "pensamento").map((e) => [e.tipo, e.fase ?? null]);
 
-test("gateway: o texto cresce em `parcial` antes do fim; o de antes da tool vira texto entre passos uma vez; a resposta não sobra depois do fim", (t) => {
+test("gateway: text grows in `parcial` before end; pre-tool one becomes between-steps text once; answer does not remain after end", (t) => {
   const tool = { toolName: "read", toolCallId: "c1", params: { path: "USER.md" }, durationMs: 40 };
   const comTool = { lastAssistant: { content: [{ type: "text", text: "Vou ler o USER.md." }, { type: "toolCall" }] } };
   const final = { lastAssistant: { content: [{ type: "text", text: "Pronto: li o USER.md e está tudo certo." }] }, usage: { input: 10, output: 5 } };
@@ -85,12 +85,12 @@ test("gateway: o texto cresce em `parcial` antes do fim; o de antes da tool vira
   assert.deepEqual(parcial(lidas.fim), [], "depois do fim não sobra parcial");
 });
 
-test("gateway: evento de outra sessão (o run que este plugin não conhece) não vira parcial aqui", (t) => {
+test("gateway: event of another session (run this plugin does not know) does not become partial here", (t) => {
   const lidas = rodar(t, [["llm_input", CTX], escreveu("de outro run", "r-outro"), ["ler", "depois"]]);
   assert.deepEqual(lidas.depois.filter((e) => e.tipo === "parcial"), []);
 });
 
-test("criarParciais: grava no máximo um parcial por intervalo, sempre o acumulado, e nada depois de encerrar até abrir de novo", () => {
+test("criarParciais: writes at most one partial per interval, always accumulated, and nothing after closing until reopening", () => {
   let agora = 0;
   const gravados = [];
   const p = criarParciais({ gravar: (s, e) => gravados.push([s, e.texto]), agora: () => agora, intervalo: 150 });
@@ -108,7 +108,7 @@ test("criarParciais: grava no máximo um parcial por intervalo, sempre o acumula
 const pensou = (texto, runId = "r1") => ["evento", { runId, stream: "thinking", data: { text: texto, delta: "" } }];
 const parciais = (eventos) => eventos.filter((e) => e.tipo === "parcial").map((e) => [e.texto, e.pensamento ?? null]);
 
-test("gateway: modelo que pensa (DeepSeek, Ember) mostra o raciocínio ao vivo e o texto cru que o stream remendado entrega", (t) => {
+test("gateway: thinking model (DeepSeek, Ember) shows live reasoning and raw text patched stream delivers", (t) => {
   const tool = { toolName: "read", toolCallId: "c1", params: { path: "NOTA.md" }, durationMs: 40 };
   const lidas = rodar(t, [
     ["llm_input", CTX],
@@ -133,7 +133,7 @@ test("gateway: modelo que pensa (DeepSeek, Ember) mostra o raciocínio ao vivo e
   assert.deepEqual(parciais(lidas.semPensar), [], "sem raciocínio na chamada, o texto cru não aparece");
 });
 
-test("voz: sessão da chave da conversa com outro id (talk.client.create) grava passos e parcial na conversa; Telegram e id igual ficam como estavam", (t) => {
+test("voice: session of conversation key with other id (talk.client.create) writes steps and partial in conversation; Telegram and equal id stay as were", (t) => {
   const conversa = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
   const voz = { sessionId: "9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c", sessionKey: `agent:ana--zq-voz-9:explicit:${conversa}`, agentId: "ana--zq-voz-9", runId: "rv" };
   const zap = { sessionId: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", sessionKey: "agent:ana--zq-voz-9:telegram:direct:1000000001", agentId: "ana--zq-voz-9", runId: "rz" };

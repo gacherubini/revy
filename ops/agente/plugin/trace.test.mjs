@@ -12,7 +12,7 @@ import { raizDoMotor } from "../../comum/raizes.mjs";
 
 const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agente", "plugin", "index.js")).href;
 
-test("turno no gateway: inicio, modelo por volta, desde no fim da tool, resumo e fim, nessa ordem", (t) => {
+test("gateway turn: inicio, model per round, desde at tool end, summary and fim, in this order", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "plugin-trace-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const p of ["config", "estado", "estado-perfil"]) mkdirSync(join(ws, p), { recursive: true });
@@ -52,7 +52,7 @@ test("turno no gateway: inicio, modelo por volta, desde no fim da tool, resumo e
 
 // "hi" to DeepSeek (opencode-go) from an agent existing only here: without tool, the reply brings no usage and llm_output
 // brings the attempt's. The turn goes with the measured call, summary and end, nothing by agent or model name.
-test("oi sem ferramenta, agente novo: inicio, a chamada com tempo e tokens do llm_output, resumo e fim", (t) => {
+test("hi without tool, new agent: inicio, call with llm_output time and tokens, summary and fim", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "plugin-trace-oi-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const p of ["config", "estado", "estado-perfil"]) mkdirSync(join(ws, p), { recursive: true });
@@ -108,7 +108,7 @@ function rodarPlugin(t, passos, { espera = 300, comPensamento = false } = {}) {
 }
 const CTX = { sessionId: "sessao-ordem", sessionKey: "agent:revy:explicit:sessao-ordem", agentId: "revy", runId: "r1" };
 
-test("ordem da 2026.9.6: agent_end antes do llm_output; a chamada fecha com o tempo e os tokens, e o resumo e o fim vêm depois dela", (t) => {
+test("2026.9.6 order: agent_end before llm_output; call closes with time and tokens, and summary and fim come after it", (t) => {
   const saida = { lastAssistant: { content: [{ type: "thinking", thinking: "The user sent teste" }, { type: "text", text: "Oi!" }], usage: { input: 3, output: 25, cacheRead: 15000, cacheWrite: 10 } }, usage: { input: 3, output: 25, cacheRead: 15000, cacheWrite: 10 } };
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["agent_end", CTX, { success: true, messages: [] }], ["llm_output", CTX, saida]]);
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null]]);
@@ -118,7 +118,7 @@ test("ordem da 2026.9.6: agent_end antes do llm_output; a chamada fecha com o te
   assert.deepEqual([eventos[3].chamadas, eventos[3].entrada, eventos[3].cacheLido], [1, 3, 15000]);
 });
 
-test("agent_end sem llm_output depois (tentativa com erro): o relógio fecha a chamada com o usage da última resposta e grava o fim", (t) => {
+test("agent_end without llm_output after (errored attempt): clock closes call with last answer usage and writes fim", (t) => {
   const mensagens = [{ role: "user", content: "teste" }, { role: "assistant", content: [{ type: "text", text: "Oi" }], usage: { input: 7, output: 9 } }];
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["agent_end", CTX, { success: false, messages: mensagens }]], { espera: 2200 });
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null]]);
@@ -126,21 +126,21 @@ test("agent_end sem llm_output depois (tentativa com erro): o relógio fecha a c
   assert.equal(eventos[4].ok, false);
 });
 
-test("turno seguinte antes do relógio: o anterior fecha primeiro, cada um com o seu fim", (t) => {
+test("next turn before clock: previous closes first, each with its own fim", (t) => {
   const outro = { ...CTX, runId: "r2" };
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["agent_end", CTX, { success: true, messages: [] }], ["llm_input", outro], ["llm_output", outro, { lastAssistant: { usage: { input: 1, output: 2 } } }], ["agent_end", outro, { success: true, messages: [] }]]);
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null], ["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null]]);
 });
 
 // DeepSeek High/Max reasoning: chat stops reading on `fim`, so the thought must go out before.
-test("ordem da VPS com pensamento: o pensamento é gravado depois do fim da chamada e antes do resumo e do fim", (t) => {
+test("VPS order with thinking: thought is written after call end and before summary and fim", (t) => {
   const saida = { lastAssistant: { content: [{ type: "thinking", thinking: "Pensando no pedido" }, { type: "text", text: "Oi!" }] }, usage: { input: 3, output: 25 } };
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["agent_end", CTX, { success: true, messages: [] }], ["llm_output", CTX, saida]], { comPensamento: true });
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["pensamento", null], ["resumo", null], ["fim", null]]);
   assert.equal(eventos[3].texto, "Pensando no pedido");
 });
 
-test("chamada com tool: pensamento e texto entre passos gravados, e o turno ainda não fecha", (t) => {
+test("call with tool: thought and between-steps text written, and turn does not close yet", (t) => {
   const comTool = { lastAssistant: { content: [{ type: "thinking", thinking: "Preciso ler" }, { type: "text", text: "Vou ler." }, { type: "toolCall" }] } };
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["llm_output", CTX, comTool]], { comPensamento: true });
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["pensamento", null], ["texto", null]]);

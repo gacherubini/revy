@@ -50,7 +50,7 @@ function montar(t, { arquivos = { "app.js": APP }, opcoes = {} } = {}) {
 const ate = (a, slug, ...estados) => espera(() => { const s = a.situacao(slug); return estados.includes(s.estado) && s; });
 const pedir = async (a, caminho = "/") => (await fetch(`http://127.0.0.1:${a.alvo().porta}${caminho}`)).json();
 
-test("abre na porta que o painel escolheu, guarda os dados entre as aberturas e só prepara de novo quando o código muda", { timeout: 120_000 }, async (t) => {
+test("opens on port dashboard chose, keeps data between opens and only prepares again when code changes", { timeout: 120_000 }, async (t) => {
   const m = montar(t), loja = m.repo("acme/loja"); m.receita("acme/loja");
   const a = m.novo({ portasFora: () => [8788], env: { ...process.env, BRAIN_DB_URL: "postgres://segredo", GITHUB_TOKEN: "x", CLAUDE_CONFIG_DIR: "/x", NODE_ENV: "production" } });
   assert.deepEqual(a.situacao("acme/loja"), { estado: "pronto" }); assert.equal(a.alvo(), null);
@@ -74,7 +74,7 @@ test("abre na porta que o painel escolheu, guarda os dados entre as aberturas e 
   rmSync(loja.origem, { recursive: true, force: true }); await a.abrir({ repo: "acme/loja", numero: 2 }); await ate(a, "acme/loja", "aberto"); assert.equal((await pedir(a)).versao, "V2");
 });
 
-test("as falhas dizem o motivo, a saída fica guardada sem segredo, e a que é do computador não vai ao Desenvolvedor", { timeout: 180_000 }, async (t) => {
+test("failures say reason, output stored without secret, and computer one does not go to Developer", { timeout: 180_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja");
   const a = m.novo({ limites: { ligar: 3000, erroSeguido: 500, preparar: 1500 }, segredos: () => ["segredo-bem-comprido"] });
   const falha = async (r) => { m.receita("acme/loja", { ...RECEITA, preparo: "", ...r }); await a.abrir({ repo: "acme/loja", numero: 1 }); const s = await ate(a, "acme/loja", "erro", "aberto"); assert.equal(a.alvo(), null); return s; };
@@ -95,7 +95,7 @@ test("as falhas dizem o motivo, a saída fica guardada sem segredo, e a que é d
   await assert.rejects(a.abrir({ repo: "acme/sem-receita", numero: 1 }), { status: 409 });
 });
 
-test("o app que cai depois de aberto vira erro; Cancelar no meio não vira", { timeout: 120_000 }, async (t) => {
+test("app falling after open becomes error; Cancel midway does not", { timeout: 120_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); const a = m.novo();
   m.receita("acme/loja", { ...RECEITA, preparo: "", comando: "node -e \"const s=require('http').createServer((q,r)=>{r.end('oi');if(q.url==='/cai')setTimeout(()=>process.exit(1),50)}).listen({porta},'127.0.0.1')\"" });
   await a.abrir({ repo: "acme/loja", numero: 1 }); await ate(a, "acme/loja", "aberto"); await fetch(`http://127.0.0.1:${a.alvo().porta}/cai`);
@@ -105,7 +105,7 @@ test("o app que cai depois de aberto vira erro; Cancelar no meio não vira", { t
   assert.ok(Date.now() - ini < 15_000); assert.deepEqual(a.situacao("acme/loja"), { estado: "pronto" });
 });
 
-test("um app por vez: abrir outro fecha o primeiro; sem pedido por 30 minutos, fecha sozinho", { timeout: 120_000 }, async (t) => {
+test("one app at a time: opening another closes first; without request for 30 minutes, closes alone", { timeout: 120_000 }, async (t) => {
   const m = montar(t); for (const r of ["acme/loja", "acme/blog"]) { m.repo(r); m.receita(r, { ...RECEITA, preparo: "" }); }
   let agora = Date.now(); const a = m.novo({ agora: () => agora, limites: { parado: 200 } });
   await a.abrir({ repo: "acme/loja", numero: 1 }); await ate(a, "acme/loja", "aberto"); const antes = a.alvo();
@@ -117,7 +117,7 @@ test("um app por vez: abrir outro fecha o primeiro; sem pedido por 30 minutos, f
   agora += 1000; await espera(() => !a.alvo()); await espera(async () => !(await escuta(porta))); assert.equal(a.situacao("acme/blog").estado, "pronto");
 });
 
-test("script que troca de processo com exec, e que solta um ajudante: nada fica vivo depois do Parar", { timeout: 60_000 }, async (t) => {
+test("script that switches process with exec, and spawns helper: nothing stays alive after Stop", { timeout: 60_000 }, async (t) => {
   const AJUDANTE = "require('node:http').createServer((q, r) => r.end('ajudo')).listen(Number(process.argv[2]) + 1, '127.0.0.1');";
   const m = montar(t, { arquivos: { "app.js": APP, "ajudante.js": AJUDANTE, "rodar.sh": "#!/usr/bin/env bash\nset -e\nnode ajudante.js $1 &\nexec node app.js $1\n" } }); m.repo("acme/loja"); const a = m.novo();
   m.receita("acme/loja", { ...RECEITA, preparo: "", comando: "bash ./rodar.sh {porta}" }); await a.abrir({ repo: "acme/loja", numero: 1 }); await ate(a, "acme/loja", "aberto");
@@ -126,7 +126,7 @@ test("script que troca de processo com exec, e que solta um ajudante: nada fica 
 
 // The address playing the network: another of the own computer, so the test opens no port outward. macOS only has 127.0.0.1.
 const REDE = () => ({ lo: [{ address: "127.0.0.1", internal: true }], rede: [{ address: "127.0.0.5", internal: false }] }), semOutro = process.platform === "darwin";
-test("app que atende também na rede não abre, e o Desenvolvedor recebe o porquê", { skip: semOutro, timeout: 60_000 }, async (t) => {
+test("app also serving on network does not open, and Developer gets why", { skip: semOutro, timeout: 60_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); const a = m.novo({ interfaces: REDE }), app = (hosts) => `node -e "for (const h of ${hosts}) require('http').createServer((q,r)=>r.end('oi')).listen({porta},h)"`;
   m.receita("acme/loja", { ...RECEITA, preparo: "", comando: app("['127.0.0.1','127.0.0.5']") }); await a.abrir({ repo: "acme/loja", numero: 1 });
   assert.deepEqual(await ate(a, "acme/loja", "aberto", "erro"), { estado: "erro", motivo: "naRede", arrumar: true }); assert.equal(a.alvo(), null); assert.match(a.erroDe("acme/loja").saida, /só em 127\.0\.0\.1/);
@@ -134,14 +134,14 @@ test("app que atende também na rede não abre, e o Desenvolvedor recebe o porqu
   const { porta } = a.alvo(); assert.equal(await atendeNaRede(porta, () => ({ lo: [{ address: "127.0.0.1", internal: true }] })), false, "o endereço interno não conta"); assert.equal(await atendeNaRede(porta), false, "as redes de verdade deste computador");
 });
 
-test("só está aberto quando responde ao Host com que vai ser visto", { timeout: 60_000 }, async (t) => {
+test("only open when it answers to Host it will be seen with", { timeout: 60_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); const a = m.novo({ limites: { erroSeguido: 500 } });
   m.receita("acme/loja", { ...RECEITA, preparo: "", comando: "node -e \"require('http').createServer((q,r)=>r.writeHead(q.headers.host==='127.0.0.1:8788'?200:500).end()).listen({porta},'127.0.0.1')\"" });
   await a.abrir({ repo: "acme/loja", numero: 1, nome: "127.0.0.1:8788" }); assert.equal((await ate(a, "acme/loja", "aberto", "erro")).estado, "aberto");
   await a.abrir({ repo: "acme/loja", numero: 2, nome: "localhost:8788" }); assert.equal((await ate(a, "acme/loja", "aberto", "erro")).motivo, "erro500");
 });
 
-test("app que escreve sem parar espera pelo painel, e a saída que fica é a do fim", { timeout: 60_000 }, async (t) => {
+test("app writing endlessly waits for dashboard, and kept output is the end", { timeout: 60_000 }, async (t) => {
   // The child writes; the app counts, by a file, how much it managed.
   const FALA = "const fs = require('node:fs'), b = Buffer.alloc(65536, 120); let n = 0; for (;;) { try { n += fs.writeSync(1, b); } catch { continue; } fs.writeFileSync('dados.txt', String(n)); }";
   const m = montar(t, { arquivos: { "fala.js": FALA, "app.js": "const fs = require('node:fs'); require('node:child_process').spawn(process.execPath, ['fala.js'], { stdio: ['ignore', 'inherit', 'inherit'] }); require('node:http').createServer((q, r) => r.end(fs.readFileSync('dados.txt', 'utf8'))).listen(process.argv[2], '127.0.0.1');" } }); m.repo("acme/fala"); const a = m.novo();
@@ -151,7 +151,7 @@ test("app que escreve sem parar espera pelo painel, e a saída que fica é a do 
   assert.ok(porSegundo > 0, "não travou"); assert.ok(porSegundo < 10e6, `${Math.round(porSegundo / 1e6)} MB por segundo`); await a.parar();
 });
 
-test("Windows: o taskkill só vai a quem ainda está vivo", { skip: process.platform !== "win32", timeout: 60_000 }, async (t) => {
+test("Windows: taskkill only goes to who is still alive", { skip: process.platform !== "win32", timeout: 60_000 }, async (t) => {
   // Preparation already exited when the dashboard cleans its leftovers: the pid may be another program's.
   const m = montar(t), mortos = []; m.repo("acme/loja"); m.receita("acme/loja", RECEITA);
   const a = m.novo({ matarPids: async (pids) => { mortos.push(...pids); for (const p of pids) try { execFileSync("taskkill", ["/PID", String(p), "/T", "/F"], { stdio: "ignore" }); } catch { /* fell with the group */ } } });
@@ -159,7 +159,7 @@ test("Windows: o taskkill só vai a quem ainda está vivo", { skip: process.plat
   const { porta } = a.alvo(); await a.parar(); assert.equal(await escuta(porta), false);
 });
 
-test("index.html solto: o painel serve a pasta, sem o .git", { timeout: 60_000 }, async (t) => {
+test("loose index.html: dashboard serves folder, without .git", { timeout: 60_000 }, async (t) => {
   const m = montar(t), arquivos = { "index.html": "<h1>oi</h1>", "a.css": "a{}" }; m.repo("acme/site", arquivos); const a = m.novo();
   m.receita("acme/site", { estatico: true, detectada: true }); await a.abrir({ repo: "acme/site", numero: 1 }); await ate(a, "acme/site", "aberto");
   const ir = async (c) => { const r = await fetch(`http://127.0.0.1:${a.alvo().porta}${c}`); return [r.status, await r.text(), r.headers.get("content-type")]; };
@@ -171,7 +171,7 @@ test("index.html solto: o painel serve a pasta, sem o .git", { timeout: 60_000 }
   assert.equal(a.situacao("acme/site").estado, "aberto");
 });
 
-test("o painel que caiu deixou o app vivo: a subida seguinte o fecha, e não toca em processo de outro", { timeout: 120_000 }, async (t) => {
+test("fallen dashboard left app alive: next startup closes it, and does not touch another's process", { timeout: 120_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); m.receita("acme/loja", { ...RECEITA, preparo: "" });
   // Another process plays the dashboard that died: opens the app and exits without closing anything.
   const url = (f) => JSON.stringify(new URL(f, import.meta.url).href), codigo = join(m.raiz, "painel.mjs");

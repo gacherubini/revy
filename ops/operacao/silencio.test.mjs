@@ -9,7 +9,7 @@ import { criarPush } from "./push.mjs";
 const pasta = async (t, fuso) => { const r = await mkdtemp(join(tmpdir(), "silencio-")); t.after(() => rm(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(r, "config")); await writeFile(join(r, "config", "cliente.json"), JSON.stringify({ fuso })); return r; };
 const UTC = (h) => Date.UTC(2026, 11, 23, h, 30);
 
-test("o intervalo vale no fuso da casa e atravessa a meia-noite, só para quem ligou", async (t) => {
+test("interval counts in house timezone and crosses midnight, only for who turned it on", async (t) => {
   const raiz = await pasta(t, "America/Sao_Paulo"); // UTC-3
   assert.equal(emSilencio(raiz, "ana", UTC(5)), false);
   gravarSilencio(raiz, "ana", { ligado: true, de: 22, ate: 7 });
@@ -19,7 +19,7 @@ test("o intervalo vale no fuso da casa e atravessa a meia-noite, só para quem l
   assert.equal(lerSilencio(raiz, "ana").de, 22);
 });
 
-test("no silêncio o push não sai e o app do computador não recebe; o aviso fica guardado", async (t) => {
+test("in silence push does not go and computer app does not receive; notice stays stored", async (t) => {
   const raiz = await pasta(t, "Etc/UTC");
   gravarSilencio(raiz, "ana", { ligado: true, de: 22, ate: 7 });
   const sqls = [], enviados = [];

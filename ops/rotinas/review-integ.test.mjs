@@ -36,7 +36,7 @@ function rodarHook(command, comando, env) {
   });
 }
 
-test("PR com review pedido, de ponta a ponta", { timeout: 120_000 }, async (t) => {
+test("PR with requested review, end to end", { timeout: 120_000 }, async (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "i3-raiz-")), reposDir = mkdtempSync(join(tmpdir(), "i3-repos-"));
   t.after(() => { for (const p of [raiz, reposDir]) rmSync(p, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); });
   mkdirSync(join(raiz, "config"), { recursive: true });

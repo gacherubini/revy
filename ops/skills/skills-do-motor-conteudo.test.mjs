@@ -12,7 +12,7 @@ const PROIBIDO = /vanusa|gustavo|timesheet|\bVOID\b|pasta da empresa|revyagent|p
 // Skills only existing in some workspace: engine one cannot tell to open them.
 const SO_EM_WORKSPACE = /`(github-write|resumo-repos|ensino|fechamento-mes|quem-nao-apontou|financeiro|rotina-trabalho)`/;
 
-test("Skills/ do motor tem exatamente as pastas de SKILLS_DO_MOTOR, sem link nem arquivo solto", () => {
+test("engine Skills/ has exactly SKILLS_DO_MOTOR folders, without link or loose file", () => {
   const itens = readdirSync(PASTA).sort();
   assert.deepEqual(itens, Object.keys(SKILLS_DO_MOTOR).sort());
   for (const n of itens) assert.ok(lstatSync(join(PASTA, n)).isDirectory() && !lstatSync(join(PASTA, n)).isSymbolicLink(), n);
@@ -21,7 +21,7 @@ test("Skills/ do motor tem exatamente as pastas de SKILLS_DO_MOTOR, sem link nem
 for (const nome of Object.keys(SKILLS_DO_MOTOR)) {
   // Extra file only with name here, and same text rules.
   const extras = { "gerar-arquivo": ["apresentacao.md"] }[nome] ?? [];
-  test(`${nome}: contrato, só SKILL.md e casos.json, LF, sem nome de cliente`, () => {
+  test(`${nome}: contract, only SKILL.md and casos.json, LF, no client name`, () => {
     const arquivos = readdirSync(join(PASTA, nome)).sort();
     assert.deepEqual(arquivos, ["SKILL.md", "casos.json", ...extras].sort());
     for (const a of SO_DO_WORKSPACE) assert.ok(!arquivos.includes(a));
@@ -38,7 +38,7 @@ for (const nome of Object.keys(SKILLS_DO_MOTOR)) {
   });
 }
 
-test("entrevista: convite por lembrete de uma vez para a pessoa, sem tool whatsapp", () => {
+test("entrevista: invitation by one-time reminder to person, without whatsapp tool", () => {
   const t = readFileSync(join(PASTA, "entrevista", "SKILL.md"), "utf8");
   const tools = /^tools:\s*(.+)$/m.exec(t)[1].split(",").map((s) => s.trim());
   assert.deepEqual(tools.sort(), ["area-privada", "brain"]);

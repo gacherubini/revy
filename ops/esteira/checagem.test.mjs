@@ -13,28 +13,28 @@ import { reiniciarSondaSystemd } from "../claude-code/execucao.mjs";
 const cwd = mkdtempSync(join(tmpdir(), "checagem-"));
 test.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 
-test("checagem que passa", async () => {
+test("passing check", async () => {
   assert.equal((await rodarChecagem({ cwd, checagem: 'node -e "process.exit(0)"' })).ok, true);
 });
-test("checagem que falha traz a saída", async () => {
+test("failing check brings output", async () => {
   const r = await rodarChecagem({ cwd, checagem: 'node -e "console.log(\'quebrou\');process.exit(1)"' });
   assert.equal(r.ok, false);
   assert.match(r.saida, /quebrou/);
   assert.match(r.assinatura, /^[0-9a-f]{12}$/);
 });
-test("preparo que falha impede a checagem", async () => {
+test("failing preparation blocks check", async () => {
   const r = await rodarChecagem({ cwd, preparo: 'node -e "console.log(\'preparo\');process.exit(2)"', checagem: 'node -e "console.log(\'checou\')"' });
   assert.equal(r.ok, false);
   assert.doesNotMatch(r.saida, /checou/);
 });
-test("Python sem o ensurepip (Ubuntu e Debian sem python3-venv): o ambiente sai pelo venv-sem-pip.py; outra falha não muda o preparo", () => {
+test("Python without ensurepip (Ubuntu and Debian without python3-venv): environment comes by venv-sem-pip.py; another failure does not change prepare", () => {
   const falta = "The virtual environment was not created successfully because ensurepip is not\navailable.";
   assert.match(preparoSemEnsurepip("python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt", falta), /^python3 '[^']*venv-sem-pip\.py' \.venv && \.venv\/bin\/python -m pip install -r requirements\.txt$/);
   assert.match(preparoSemEnsurepip("python3 -m venv --system-site-packages .venv && .venv/bin/python -m pip install pytest", falta), /venv-sem-pip\.py' --system-site-packages \.venv && /);
   assert.equal(preparoSemEnsurepip("python3 -m venv .venv && x", "No matching distribution found"), null);
   assert.equal(preparoSemEnsurepip("uv sync", falta), null);
 });
-test("Python sem o ensurepip: o preparo de novo que também falha devolve a primeira saída, que diz o que instalar", { skip: process.platform === "win32" }, async () => {
+test("Python without ensurepip: retried prepare that also fails returns first output, which says what to install", { skip: process.platform === "win32" }, async () => {
   const bin = mkdtempSync(join(tmpdir(), "bin-"));
   writeFileSync(join(bin, "python3"), '#!/bin/sh\ncase "$1" in -m) echo "ensurepip is not available"; exit 1;; *) echo "sem internet"; exit 1;; esac\n', { mode: 0o755 });
   const r = await rodarChecagem({ cwd, preparo: "python3 -m venv .venv && true", checagem: "true", ambiente: { PATH: `${bin}:${process.env.PATH}` } });
@@ -43,7 +43,7 @@ test("Python sem o ensurepip: o preparo de novo que também falha devolve a prim
   assert.match(r.saida, /ensurepip is not available/);
   assert.doesNotMatch(r.saida, /sem internet/);
 });
-test("comando que trava: mata a árvore e dá tempo esgotado", async (t) => {
+test("hanging command: kills tree and gives time out", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "chec-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const arq = join(dir, "pid.txt");
@@ -59,7 +59,7 @@ test("comando que trava: mata a árvore e dá tempo esgotado", async (t) => {
   await new Promise((ok) => setTimeout(ok, 200));
   assert.throws(() => process.kill(pid, 0));
 });
-test("checagem abortada pelo sinal: mata a árvore e volta como interrompida", async (t) => {
+test("check aborted by signal: kills tree and returns as interrupted", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "chec-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const arq = join(dir, "pid.txt");
@@ -80,11 +80,11 @@ test("checagem abortada pelo sinal: mata a árvore e volta como interrompida", a
   assert.throws(() => process.kill(pid, 0));
   assert.equal((await rodarChecagem({ cwd, checagem: 'node -e "0"', sinal: AbortSignal.abort() })).saida, "checagem interrompida");
 });
-test("assinatura ignora números", () => {
+test("signature ignores numbers", () => {
   assert.equal(assinaturaDaFalha("falhou em 12ms"), assinaturaDaFalha("falhou em 47ms"));
   assert.notEqual(assinaturaDaFalha("falhou em 12ms"), assinaturaDaFalha("outra coisa"));
 });
-test("checagemDoBrain embrulha o portão", async () => {
+test("checagemDoBrain wraps the gate", async () => {
   assert.deepEqual(await checagemDoBrain({ cwd, portao: async () => ({ ok: true }) }), { ok: true, saida: "", assinatura: "" });
   const r = await checagemDoBrain({ cwd, portao: async () => ({ ok: false, erro: "lint falhou:\nlinha 3" }) });
   assert.equal(r.ok, false);
@@ -92,7 +92,7 @@ test("checagemDoBrain embrulha o portão", async () => {
   assert.equal(r.assinatura, assinaturaDaFalha(r.saida));
 });
 
-test("checagemDoBrain com o Parar: o sinal chega ao portão e o parado volta como checagem interrompida", async () => {
+test("checagemDoBrain with Stop: signal reaches gate and stopped returns as interrupted check", async () => {
   const parar = new AbortController();
   let visto = null;
   const r = await checagemDoBrain({ cwd, sinal: parar.signal, portao: async (o) => { visto = o.sinal; return { ok: false, parado: true, erro: "parado pelo dono" }; } });
@@ -100,7 +100,7 @@ test("checagemDoBrain com o Parar: o sinal chega ao portão e o parado volta com
   assert.equal(r.interrompida, true); assert.equal(r.ok, false);
 });
 
-test("node_modules por atalho: o preparo não esvazia o alvo", async (t) => {
+test("node_modules by shortcut: prepare does not empty target", async (t) => {
   const base = mkdtempSync(join(tmpdir(), "atalho-")); t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const motor = join(base, "motor"), cwd = join(base, "card");
   mkdirSync(join(motor, "node_modules", "pg"), { recursive: true }); mkdirSync(cwd);
@@ -115,14 +115,14 @@ test("node_modules por atalho: o preparo não esvazia o alvo", async (t) => {
   assert.equal(existsSync(join(cwd, "node_modules", "novo")), true);
 });
 
-test("coletorDeFalhas guarda só as linhas de falha, com a linha partida entre pedaços", () => {
+test("coletorDeFalhas keeps only failure lines, with line split between chunks", () => {
   const c = coletorDeFalhas();
   c.escrever("✔ passa (1ms)\n  ✖ que");
   c.escrever("bra (2ms)\ntest at ops/a.test.mjs:3:1\nlixo\nℹ fail 1");
   assert.equal(c.texto(), "  ✖ quebra (2ms)\ntest at ops/a.test.mjs:3:1\nℹ fail 1");
 });
 
-test("checagem vermelha com saída longa: as linhasDeFalha guardam a falha do começo que a saída cortou", async () => {
+test("red check with long output: linhasDeFalha keep start failure output cut", async () => {
   const script = "console.log('not ok 1 - primeira'); console.log('x'.repeat(20000)); console.log('not ok 2 - ultima'); process.exit(1)";
   const r = await rodarChecagem({ cwd, checagem: `node -e "${script}"` });
   assert.equal(r.ok, false);
@@ -130,7 +130,7 @@ test("checagem vermelha com saída longa: as linhasDeFalha guardam a falha do co
   assert.equal(r.linhasDeFalha, "not ok 1 - primeira\nnot ok 2 - ultima");
 });
 
-test("banco: só o de teste chega, só a quem o recebe e só ao comando dos testes; o de verdade e os outros segredos, nunca; a senha não sai na saída", async (t) => {
+test("database: only test one arrives, only to who receives and only to test command; real and other secrets never; password not in output", async (t) => {
   const banco = "postgres://u:senhadoteste@127.0.0.1:5432/brain_teste";
   const antes = { ...process.env };
   t.after(() => { for (const k of ["BRAIN_DB_URL", "BRAIN_DB_URL_TESTE", "GH_TOKEN"]) if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; });
@@ -143,7 +143,7 @@ test("banco: só o de teste chega, só a quem o recebe e só ao comando dos test
   assert.match((await rodarChecagem({ cwd, checagem: mostrar(1) })).saida, /\[nada,nada,nada\]/, "sem `banco`, nem os testes");
 });
 
-test("bancoDaChecagem: só com o código do card falando da variável; apontando para o banco de verdade, ou sem dar para comparar, não vai", (t) => {
+test("bancoDaChecagem: only with card code mentioning variable; pointing to real database, or unable to compare, does not go", (t) => {
   const url = "postgres://t:s@127.0.0.1:5432/brain_teste", dir = mkdtempSync(join(tmpdir(), "chec-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const git = (...a) => assert.equal(spawnSync("git", a, { cwd: dir }).status, 0);
@@ -161,7 +161,7 @@ test("bancoDaChecagem: só com o código do card falando da variável; apontando
   assert.equal(bancoDaChecagem(dir, { env: { BRAIN_DB_URL_TESTE: url } }), url);
 });
 
-test("testes pulados: a conta do resumo de cada ferramenta, e a checagem verde a leva", async () => {
+test("skipped tests: each tool summary count, and green check carries it", async () => {
   assert.equal(testesPulados("ℹ tests 578\nℹ pass 216\nℹ skipped 362\n"), 362);
   assert.equal(testesPulados("# skipped 2\n...\n# skipped 3\n"), 5, "um resumo por `node --test`");
   assert.equal(testesPulados("# skipped 0\npulei 9 skipped rows"), 0);
@@ -174,7 +174,7 @@ test("testes pulados: a conta do resumo de cada ferramenta, e a checagem verde a
   assert.ok(!("pulados" in (await rodarChecagem({ cwd, checagem: "node -e 0" }))));
 });
 
-test("a marca da checagem: o shell líder guarda o id na linha de comando, e o código e a saída do comando passam iguais", async () => {
+test("check mark: leader shell keeps id on command line, and command code and output pass equal", async () => {
   assert.equal(comandoComMarca("npm test", "abc-1", "linux"), ": revy-checagem abc-1\n{ npm test\n}\nexit $?");
   assert.equal(comandoComMarca("npm test", "abc-1", "win32"), "npm test");
   assert.equal(comandoComMarca("npm test", null, "linux"), "npm test");
@@ -185,7 +185,7 @@ test("a marca da checagem: o shell líder guarda o id na linha de comando, e o c
   assert.equal(pids.length, 2); assert.ok(pids.every(Number.isInteger));
 });
 
-test("teste que passa e deixa um servidor vivo: a checagem acaba com o código do comando, sem esperar o teto", async (t) => {
+test("test passing and leaving a server alive: check ends with command code, without waiting cap", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "chec-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   writeFileSync(join(dir, "servidor.mjs"), 'import { writeFileSync } from "node:fs"; writeFileSync("pid.txt", String(process.pid)); setTimeout(() => process.exit(0), 15000);');
@@ -203,7 +203,7 @@ test("teste que passa e deixa um servidor vivo: a checagem acaba com o código d
   }
 });
 
-test("tempo esgotado: a saída diz onde o teste estava, e a assinatura segue a mesma", async () => {
+test("time out: output says where test was, and signature stays same", async () => {
   const r = await rodarChecagem({ cwd, tempoMs: 1500, checagem: "node -e \"console.log('rodando o teste da agenda');setTimeout(()=>{},30000)\"" });
   assert.equal(r.assinatura, "tempo esgotado");
   assert.match(r.saida, /rodando o teste da agenda[\s\S]*tempo esgotado$/);
@@ -222,7 +222,7 @@ function noScope(t, rodar) {
   return { paradas, comandos, escopo: { teto: "2500M", plataforma: "linux", temSystemdRun: true, envPainel: { XDG_RUNTIME_DIR: "/run/user/1" }, sondar: () => ({ ok: true }), spawn } };
 }
 
-test("no Linux com systemd: preparo e checagem saem num scope próprio, sem pid no card, e o scope é parado no fim", async (t) => {
+test("on Linux with systemd: prepare and check go in own scope, no pid on card, and scope stopped at end", async (t) => {
   const m = noScope(t, (f) => { f.stdout.emit("data", "ok 1 - a\n"); f.emit("exit", 0); f.emit("close", 0); });
   const pids = [];
   const r = await rodarChecagem({ cwd, preparo: "npm ci", checagem: "npm test && echo fim", escopo: m.escopo, marca: "abc", aoProcesso: (p) => pids.push(p) });
@@ -231,7 +231,7 @@ test("no Linux com systemd: preparo e checagem saem num scope próprio, sem pid 
   assert.equal(m.paradas.length, 2); assert.match(m.paradas[0], /^--user stop brain-claude-checagem-\S+\.scope$/);
 });
 
-test("no scope: tempo esgotado e Parar param o scope", async (t) => {
+test("in scope: time out and Stop stop scope", async (t) => {
   const lento = noScope(t, () => {});
   assert.equal((await rodarChecagem({ cwd, checagem: "npm test", tempoMs: 50, escopo: lento.escopo })).assinatura, "tempo esgotado");
   assert.equal(lento.paradas.length, 1);
@@ -241,7 +241,7 @@ test("no scope: tempo esgotado e Parar param o scope", async (t) => {
   assert.equal((await p).interrompida, true); assert.equal(parado.paradas.length, 1);
 });
 
-test("no scope: morte por falta de memória volta em palavras, não como teste que falhou", async (t) => {
+test("in scope: death by out of memory returns in words, not as failed test", async (t) => {
   const m = noScope(t, (f, args) => { f.stdout.emit("data", "not ok 1 - a\n"); f.stderr.emit("data", `${args.find((a) => a.includes("oom_kill")).match(/echo (\S+)/)[1]}\n`); f.emit("exit", 1); f.emit("close", 1); });
   const r = await rodarChecagem({ cwd, checagem: "npm test", escopo: m.escopo });
   assert.equal(r.ok, false); assert.equal(r.semMemoria, true);

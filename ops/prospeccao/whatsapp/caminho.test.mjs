@@ -25,7 +25,7 @@ function montar(t) {
 
 const recusa = (fn) => assert.throws(fn, (e) => e.code === FORA)
 
-test('soEmPrints aceita arquivo dentro de prints (ler e gravar, absoluto e relativo ao cwd)', (t) => {
+test('soEmPrints accepts file inside prints (read and write, absolute and cwd-relative)', (t) => {
   const { dados } = montar(t)
   const real = realpathSync.native(dados)
   assert.equal(soEmPrints(join(dados, 'msg', 'oi.txt'), { pasta: dados }), join(real, 'msg', 'oi.txt'))
@@ -35,7 +35,7 @@ test('soEmPrints aceita arquivo dentro de prints (ler e gravar, absoluto e relat
   assert.equal(soEmPrints(join(dados, 'msg', 'sub', 'novo.json'), { pasta: dados, gravar: true }), join(real, 'msg', 'sub', 'novo.json'))
 })
 
-test('soEmPrints recusa fora de prints: relativo com .., absoluto, pasta vizinha, a própria dados', (t) => {
+test('soEmPrints refuses outside prints: relative with .., absolute, neighbor folder, dados itself', (t) => {
   const { raiz, dados } = montar(t)
   for (const gravar of [false, true]) {
     recusa(() => soEmPrints(join(dados, '..', '..', 'fora', 'segredo'), { pasta: dados, gravar }))
@@ -48,7 +48,7 @@ test('soEmPrints recusa fora de prints: relativo com .., absoluto, pasta vizinha
   }
 })
 
-test('soEmPrints recusa as pastas de sessão e perfil dentro de prints', (t) => {
+test('soEmPrints refuses session and profile folders inside prints', (t) => {
   const { dados } = montar(t)
   for (const p of ['wa-sessao', 'perfil-chrome', 'perfil-instagram']) {
     for (const gravar of [false, true]) {
@@ -59,7 +59,7 @@ test('soEmPrints recusa as pastas de sessão e perfil dentro de prints', (t) => 
   }
 })
 
-test('soEmPrints segue links: um link dentro de prints que aponta para fora é recusado', (t) => {
+test('soEmPrints follows links: link inside prints pointing outside refused', (t) => {
   const { raiz, dados } = montar(t)
   // junction: on Windows needs no privilege; on Linux becomes common folder link.
   symlinkSync(join(raiz, 'fora'), join(dados, 'atalho'), 'junction')
@@ -75,7 +75,7 @@ test('soEmPrints segue links: um link dentro de prints que aponta para fora é r
   }
 })
 
-test('soEmPrints recusa link de arquivo para fora e link quebrado (quando o sistema deixa criar)', (t) => {
+test('soEmPrints refuses file link outward and broken link (when system lets create)', (t) => {
   const { raiz, dados } = montar(t)
   try {
     symlinkSync(join(raiz, 'fora', 'segredo'), join(dados, 'msg', 'link.txt'), 'file')
@@ -90,7 +90,7 @@ test('soEmPrints recusa link de arquivo para fora e link quebrado (quando o sist
   }
 })
 
-test('soEmPrints com prints que não existe recusa tudo', (t) => {
+test('soEmPrints with nonexistent prints refuses all', (t) => {
   const { raiz } = montar(t)
   recusa(() => soEmPrints(join(raiz, 'nada', 'x.txt'), { pasta: join(raiz, 'nada') }))
 })

@@ -55,7 +55,7 @@ function arvore() {
 const ler = (raiz, rel) => readFileSync(join(raiz, rel), 'utf8');
 const importar = (raiz, rel) => import(pathToFileURL(join(raiz, rel)).href);
 
-test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora', async () => {
+test('moving b.mjs takes test along and recalculates inside and outside imports', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -95,7 +95,7 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('mover dois arquivos que se importam mutuamente de uma vez', async () => {
+test('moving two files importing each other at once', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -116,7 +116,7 @@ test('mover dois arquivos que se importam mutuamente de uma vez', async () => {
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('dry-run não muda nada e mostra as linhas alteradas', async () => {
+test('dry-run changes nothing and shows altered lines', async () => {
   const raiz = arvore();
   try {
     const antes = Object.keys(ARQUIVOS).map((r) => ler(raiz, r));
@@ -132,7 +132,7 @@ test('dry-run não muda nada e mostra as linhas alteradas', async () => {
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('URL absoluta do navegador não é tocada, mas é listada quando o nome bate', async () => {
+test('absolute browser URL is not touched, but listed when name matches', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -145,7 +145,7 @@ test('URL absoluta do navegador não é tocada, mas é listada quando o nome bat
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('recusa destino existente e origem inexistente', async () => {
+test('refuses existing destination and missing source', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');

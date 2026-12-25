@@ -20,21 +20,21 @@ import { anotarLeitura, ROTULO_LER } from "./rastro.mjs";
 const pessoas = { caio: { nome: "Caio", dono: true }, dora: { nome: "Dora", agentes: ["recados"] } };
 const regra = (agentes, p, a) => conexoesDaEntrada({ pessoas, agentes, donas: {}, diretas: [], p, a });
 
-test('"todas" da Revy não inclui o WhatsApp; só a marca de propósito', () => {
+test('Revy "todas" does not include WhatsApp; only the deliberate mark', () => {
   const revy = { contas: "todas", semContas: [] };
   assert.equal(regra({ revy, recados: { contas: [] } }, "caio", "revy").whatsapp, false);
   assert.equal(regra({ revy: { ...revy, maisContas: ["whatsapp"] } }, "caio", "revy").whatsapp, true);
   assert.equal(regra({ revy: { ...revy, maisContas: ["whatsapp"], semContas: [] } }, "caio", "revy").timesheet, true);
 });
 
-test("colaborador nunca recebe, nem com o agente marcado, nem na Revy dele", () => {
+test("collaborator never gets it, not with marked agent, nor on own Revy", () => {
   const agentes = { revy: { contas: "todas", maisContas: ["whatsapp"] }, recados: { contas: ["whatsapp"] } };
   assert.equal(regra(agentes, "caio", "recados").whatsapp, true);
   assert.equal(regra(agentes, "dora", "recados").whatsapp, false);
   assert.equal(regra(agentes, "dora", "revy").whatsapp, false);
 });
 
-test("marcar a conta: só nos agentes pedidos, a Revy em maisContas, e salvar a Revy sem dizer não apaga a marca", () => {
+test("marking account: only on asked agents, Revy in maisContas, and saving Revy without saying does not erase mark", () => {
   const raiz = mkdtempSync(join(tmpdir(), "wpp-marca-"));
   mkdirSync(join(raiz, "config"));
   writeFileSync(join(raiz, "config", "agentes.json"), JSON.stringify({ agentes: { recados: { nome: "Recados", personagem: "agenda", faz: "", instrucoes: "", contas: ["navegador"] }, vendas: { nome: "Vendas", personagem: "vendas", faz: "", instrucoes: "", contas: [] } } }));
@@ -51,7 +51,7 @@ test("marcar a conta: só nos agentes pedidos, a Revy em maisContas, e salvar a 
   assert.throws(() => marcarConta(raiz, "whatsapp", ["sumiu"]), { status: 404 });
 });
 
-test("config do gateway: o servidor da pessoa só no allow da entrada marcada; todo o resto nega", () => {
+test("gateway config: person server only in allow of marked entry; everything else denies", () => {
   const agentes = { revy: { contas: "todas" }, recados: { nome: "Recados", personagem: "agenda", contas: ["whatsapp"] }, __donas: {}, __migrado: true };
   const c = montarConfig(pessoas, {}, undefined, {}, Date.now(), false, {}, [], {}, false, true, agentes, [], [], { comWhatsapp: ["caio", "dora"] });
   assert.deepEqual(Object.keys(c.mcp.servers).filter((s) => s.startsWith("whatsapp")), ["whatsapp_caio"]);
@@ -67,7 +67,7 @@ test("config do gateway: o servidor da pessoa só no allow da entrada marcada; t
   assert.equal(Object.keys(sem.mcp.servers).some((s) => s.startsWith("whatsapp")), false);
 });
 
-test("Claude Code: o servidor só vai para a entrada marcada, com a pessoa fixada", () => {
+test("Claude Code: server only goes to marked entry, with person pinned", () => {
   const raiz = mkdtempSync(join(tmpdir(), "wpp-cc-"));
   mkdirSync(join(raiz, "config"));
   writeFileSync(join(raiz, "config", "pessoas.json"), JSON.stringify(pessoas));
@@ -79,7 +79,7 @@ test("Claude Code: o servidor só vai para a entrada marcada, com a pessoa fixad
   assert.equal(mcpDaEntrada({ raiz, pessoa: "dora", agente: "recados", env: {} }).servidores.whatsapp, undefined);
 });
 
-test("passos: a tool aparece, o pedido e a conversa lida não", () => {
+test("steps: tool shows, request and read conversation do not", () => {
   const ev = { toolName: "whatsapp_caio__ler_conversa", toolCallId: "t1", params: { conversa: "Ana" }, result: { content: [{ type: "text", text: "senha 4321" }] } };
   const inicio = eventoDeTool("inicio", ev), fim = eventoDeTool("fim", ev);
   assert.equal(inicio.rotulo, ROTULO_LER);
@@ -91,7 +91,7 @@ test("passos: a tool aparece, o pedido e a conversa lida não", () => {
   assert.equal(saida[0].rotulo, ROTULO_LER);
 });
 
-test("reflexão da noite e busca geral pulam o que o agente leu do WhatsApp", { skip: semBanco }, async (t) => {
+test("night reflection and general search skip what agent read from WhatsApp", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), agora = Date.now();
   const conversa = async (pessoa, mensagens, criada = agora - 3_600_000) => {
     const id = randomUUID();
@@ -114,7 +114,7 @@ test("reflexão da noite e busca geral pulam o que o agente leu do WhatsApp", { 
   assert.match(texto, /pedido 4321|lembra do 4321/);
 });
 
-test("dois donos no registro: a marca na Revy ou num agente vale só para o dono do WhatsApp, nunca abre o do outro", () => {
+test("two owners in registry: mark on Revy or agent counts only for WhatsApp owner, never opens other's", () => {
   const donos = { ana: { nome: "Ana", dono: true }, caio: { nome: "Caio", dono: true } };
   const agentes = { revy: { contas: "todas", maisContas: ["whatsapp"] }, recados: { contas: ["whatsapp"] } };
   const de = (p, a) => conexoesDaEntrada({ pessoas: donos, agentes, donas: {}, diretas: [], p, a }).whatsapp;

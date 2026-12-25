@@ -68,7 +68,7 @@ function montar(t, { crons = [cron()], modulo = true, rodar, esteira = null, por
 const naFila = (m, itens = [item()], rotina = "r1", quando = T0) => m.fila.registrar(rotina, itens, { estado: "fila", agora: quando });
 const estadoDo = async (m, id = "acme/app#7", rotina = "r1") => (await m.fila.ultimas(rotina, 50)).find((l) => l.item === id) ?? null;
 
-test("um por vez: tique com execução viva não começa outra", async (t) => {
+test("one at a time: tick with live run does not start another", async (t) => {
   let soltar;
   const preso = new Promise((r) => { soltar = r; });
   const m = montar(t, { rodar: async () => { await preso; return { texto: "ok" }; } });
@@ -90,7 +90,7 @@ test("um por vez: tique com execução viva não começa outra", async (t) => {
   assert.equal(m.chamadas.length, 2, "o próximo tique pega o seguinte");
 });
 
-test("módulo desligado: o tique não faz nada", async (t) => {
+test("module off: tick does nothing", async (t) => {
   const m = montar(t, { modulo: false });
   await naFila(m);
   await m.ex.tique();
@@ -98,7 +98,7 @@ test("módulo desligado: o tique não faz nada", async (t) => {
   assert.deepEqual(m.comandos, []);
 });
 
-test("esteira em segundo plano: espera, e avisa uma vez depois de 1 h", async (t) => {
+test("background pipeline: waits, and warns once after 1 h", async (t) => {
   let ocupada = true;
   const m = montar(t, { esteira: { segundoPlanoVivo: () => ocupada } });
   await naFila(m, [item()], "r1", T0);
@@ -121,14 +121,14 @@ test("esteira em segundo plano: espera, e avisa uma vez depois de 1 h", async (t
   assert.equal(m.chamadas.length, 1, "esteira livre: roda");
 });
 
-test("sem esteira (módulo desenvolvedor desligado): não espera", async (t) => {
+test("without pipeline (desenvolvedor module off): does not wait", async (t) => {
   const m = montar(t, { esteira: null });
   await naFila(m);
   await m.ex.tique();
   assert.equal(m.chamadas.length, 1);
 });
 
-test("conta no limite: adia até renovar e diz quando volta, uma vez", async (t) => {
+test("account at limit: postpones until renewal and says when it returns, once", async (t) => {
   const m = montar(t);
   const limites = (renovaEm) => {
     mkdirSync(join(m.raiz, "estado", "claude-code"), { recursive: true });
@@ -156,7 +156,7 @@ test("conta no limite: adia até renovar e diz quando volta, uma vez", async (t)
   assert.equal(m.chamadas.length, 1);
 });
 
-test("rodou: texto final mascarado vai ao dono, item feito, worktree removida", async (t) => {
+test("ran: masked final text goes to owner, item done, worktree removed", async (t) => {
   let durante = null;
   const m = montar(t, { rodar: async (o) => {
     durante = { base: existsSync(o.cwd), cabeca: existsSync(o.extraDirs[0]) };
@@ -200,7 +200,7 @@ test("rodou: texto final mascarado vai ao dono, item feito, worktree removida", 
   assert.equal(m.ex.vivo(), false);
 });
 
-test("rodou: texto longo é cortado; NADA A ENVIAR e vazio não saem", async (t) => {
+test("ran: long text cut; NADA A ENVIAR and empty do not go", async (t) => {
   let resposta = "x".repeat(MAX_TEXTO_AO_DONO + 500);
   const m = montar(t, { rodar: async () => ({ texto: resposta }) });
   await naFila(m, [item(1), item(2), item(3)]);
@@ -220,7 +220,7 @@ test("rodou: texto longo é cortado; NADA A ENVIAR e vazio não saem", async (t)
   ]);
 });
 
-test("rodou, mas o Telegram falhou: item falhou com 'entrega falhou'", async (t) => {
+test("ran, but Telegram failed: item failed with 'entrega falhou'", async (t) => {
   const m = montar(t);
   await naFila(m);
   // swaps enviarAoDono for a failing one
@@ -233,7 +233,7 @@ test("rodou, mas o Telegram falhou: item falhou com 'entrega falhou'", async (t)
   assert.equal(l.motivo, "entrega falhou");
 });
 
-test("pedido do hook aberto durante a execução vai ao Telegram", async (t) => {
+test("hook request opened during run goes to Telegram", async (t) => {
   const registroAntes = [];
   let doHook = null;
   const m = montar(t, { rodar: async (o) => {
@@ -265,7 +265,7 @@ test("pedido do hook aberto durante a execução vai ao Telegram", async (t) => 
   assert.equal((await m.registro.ler(registroAntes[0].id)).estado, "pendente", "de outra sessão: o fim desta não o vence");
 });
 
-test("falha: item falhou com motivo curto e o dono sabe", async (t) => {
+test("failure: item failed with short reason and owner knows", async (t) => {
   const m = montar(t, { rodar: async () => { throw new Error(`o claude saiu com código 1 ${"y".repeat(400)}`); } });
   await naFila(m);
   await m.ex.tique();
@@ -282,7 +282,7 @@ test("falha: item falhou com motivo curto e o dono sabe", async (t) => {
   assert.equal(m.ex.vivo(), false);
 });
 
-test("falha: o Claude Code terminou com erro e o token não vai na mensagem", async (t) => {
+test("failure: Claude Code ended with error and token does not go in message", async (t) => {
   const m = montar(t, { rodar: async () => ({ texto: "", erro: `deu ruim com ${TOKEN}` }) });
   await naFila(m);
   await m.ex.tique();
@@ -293,7 +293,7 @@ test("falha: o Claude Code terminou com erro e o token não vai na mensagem", as
   assert.ok(!readFileSync(arquivoCronsLog(m.raiz), "utf8").includes(TOKEN));
 });
 
-test("limite no meio da execução: volta à fila até renovar, sem falhar", async (t) => {
+test("limit mid run: back to queue until renewal, without failing", async (t) => {
   const m = montar(t, { rodar: async () => { throw Object.assign(new Error("limite"), { limite: true }); } });
   await naFila(m);
   await m.ex.tique();
@@ -304,7 +304,7 @@ test("limite no meio da execução: volta à fila até renovar, sem falhar", asy
   assert.deepEqual(m.pastas(), { bases: [], cabecas: [] });
 });
 
-test("item que parou várias vezes no meio falha sem rodar", async (t) => {
+test("item stopped midway several times fails without running", async (t) => {
   const m = montar(t);
   await naFila(m);
   for (let i = 0; i < MAX_TENTATIVAS; i++) { await m.fila.tomar("r1", "acme/app#7", T0); await m.fila.devolverRodando({ rotinas: ["r1"] }); }
@@ -315,7 +315,7 @@ test("item que parou várias vezes no meio falha sem rodar", async (t) => {
   assert.match(l.motivo, /parou 3 vezes/);
 });
 
-test("recuperar devolve rodando para a fila", async (t) => {
+test("recuperar returns rodando to queue", async (t) => {
   const m = montar(t, { crons: [cron(), cron({ id: "r2", executor: undefined })] });
   await naFila(m, [item(1)], "r1");
   await naFila(m, [item(2)], "r2");
@@ -341,7 +341,7 @@ test("recuperar devolve rodando para a fila", async (t) => {
   assert.ok(existsSync(alheia));
 });
 
-test("banco falhou ao gravar o fim: o tique não cai, o item fica rodando e o recuperar da próxima subida o devolve", async (t) => {
+test("database failed writing end: tick does not fall, item stays running and next startup recuperar returns it", async (t) => {
   const m = montar(t);
   await naFila(m);
   const concluir = m.fila.concluir;
@@ -356,7 +356,7 @@ test("banco falhou ao gravar o fim: o tique não cai, o item fica rodando e o re
   assert.equal((await m.fila.proximo(["r1"], T0)).item, "acme/app#7");
 });
 
-test("token intercalado com invisíveis não se remonta no motivo, no log nem no aviso", async (t) => {
+test("token interleaved with invisibles does not reassemble in reason, log or notice", async (t) => {
   const escondido = TOKEN.split("").join("\u200b");
   const m = montar(t, { rodar: async () => { throw new Error(`falhou: ${escondido}`); } });
   await naFila(m);
@@ -369,7 +369,7 @@ test("token intercalado com invisíveis não se remonta no motivo, no log nem no
   assert.ok(!m.enviados[0].texto.replace(/\u200b/g, "").includes(TOKEN));
 });
 
-test("texto final: invisíveis e bidi saem antes da máscara", async (t) => {
+test("final text: invisibles and bidi leave before mask", async (t) => {
   const m = montar(t, { rodar: async () => ({ texto: `ok ${TOKEN.split("").join("\u2060")} \u202Efim` }) });
   await naFila(m);
   await m.ex.tique();
@@ -378,7 +378,7 @@ test("texto final: invisíveis e bidi saem antes da máscara", async (t) => {
   assert.ok(m.enviados[0].texto.includes(MASCARA));
 });
 
-test("banco falhou ao adiar pelo limite: o tique não cai, o log diz, nada roda", async (t) => {
+test("database failed postponing for limit: tick does not fall, log says, nothing runs", async (t) => {
   const m = montar(t);
   mkdirSync(join(m.raiz, "estado", "claude-code"), { recursive: true });
   writeFileSync(join(m.raiz, "estado", "claude-code", "limites.json"), JSON.stringify({ pessoal: { janelas: { cincoHoras: { uso: 1, renovaEm: T0 + 3600_000 } }, lidoEm: T0 } }));
@@ -396,7 +396,7 @@ test("banco falhou ao adiar pelo limite: o tique não cai, o log diz, nada roda"
   assert.equal(m.log().find((l) => /fim do item/.test(l.erro ?? ""))?.erro, "não gravei o fim do item na fila");
 });
 
-test("deploy no meio: o recuperar vence o pedido do hook da execução morta e o sim do Telegram decide o da nova", async (t) => {
+test("deploy midway: recuperar expires hook request of dead run and Telegram yes decides new one's", async (t) => {
   const m = montar(t);
   const abrir = (sessao, comando, extra = {}) => conferir(m.registro, { agente: "dono1", chave: `claude-code:${sessao}`, sessao, toolName: "github__comando", params: { comando, sessao, cron: "r1" }, canal: "claude-code", cron: "r1",
     sim: { titulo: "Você quer fechar a PR no GitHub?", onde: "GitHub · rotina", detalhes: [["Comando", comando]] }, ...extra }, T0).then((r) => r.aprovacao);
@@ -419,7 +419,7 @@ test("deploy no meio: o recuperar vence o pedido do hook da execução morta e o
   assert.equal((await alvoDoSim(m.registro, "dono1", "agent:dono1:telegram:direct:1", T0 + 60_000 + SIM_DO_HOOK_MS, "sim"))?.id, novo.id);
 });
 
-test("tique ocioso apaga sobras com mais de 1 h", async (t) => {
+test("idle tick deletes leftovers over 1 h old", async (t) => {
   const m = montar(t);
   const sobra = join(m.raiz, "estado", "rotinas", "11111111-2222-4333-8444-555555555555");
   mkdirSync(sobra, { recursive: true });
@@ -431,7 +431,7 @@ test("tique ocioso apaga sobras com mais de 1 h", async (t) => {
   assert.ok(!existsSync(sobra));
 });
 
-test("rotina deixou de ser do dono ou conta sumiu: falha sem rodar", async (t) => {
+test("routine stopped being owner's or account vanished: fails without running", async (t) => {
   for (const [nome, c] of [["não é do dono", cron({ pessoa: "colab" })], ["conta sumiu", cron({ executor: { tipo: "claude-code", conta: "trabalho", repo: "acme/app" } })]]) {
     const m = montar(t, { crons: [c] });
     await naFila(m);
@@ -449,7 +449,7 @@ test("rotina deixou de ser do dono ou conta sumiu: falha sem rodar", async (t) =
   assert.equal(m.chamadas[0].conta, "trabalho");
 });
 
-test("porEntrega: preparar escolhe a base e o alvo, pedido e depois no lugar do genérico", async (t) => {
+test("porEntrega: preparar picks base and target, request and then in place of generic", async (t) => {
   const vistos = [];
   const porEntrega = {
     review: {
@@ -481,7 +481,7 @@ test("porEntrega: preparar escolhe a base e o alvo, pedido e depois no lugar do 
   assert.deepEqual(m.pastas(), { bases: [], cabecas: [] });
 });
 
-test("porEntrega: pular conclui sem rodar; entrega desconhecida falha", async (t) => {
+test("porEntrega: pular completes without running; unknown delivery fails", async (t) => {
   const porEntrega = { review: { preparar: async () => ({ pular: { estado: "feito", motivo: "PR fechada" } }), pedido: async () => "x", depois: async () => {} } };
   const m = montar(t, { crons: [cron({ entrega: "review" })], porEntrega });
   await naFila(m);
@@ -500,7 +500,7 @@ test("porEntrega: pular conclui sem rodar; entrega desconhecida falha", async (t
   assert.equal((await estadoDo(n)).estado, "falhou");
 });
 
-test("entrega review com gatilho que não é de PR: item falha sem rodar nem clonar", async (t) => {
+test("review delivery with non-PR trigger: item fails without running or cloning", async (t) => {
   for (const gatilho of [{ tipo: "github", alvo: "issues", consulta: "is:open" }, { tipo: "composio", toolkit: "GMAIL", tool: "GMAIL_FETCH_EMAILS", args: {}, lista: "m", campoId: "id", resumo: [], conta: "c1" }]) {
     const m = montar(t, { crons: [cron({ entrega: "review", gatilho })] });
     await naFila(m);
@@ -513,7 +513,7 @@ test("entrega review com gatilho que não é de PR: item falha sem rodar nem clo
   }
 });
 
-test("sem porEntrega dado, a entrega review é a do review.mjs", async (t) => {
+test("without given porEntrega, review delivery is review.mjs's", async (t) => {
   const m = montar(t, { crons: [cron({ entrega: "review" })] });
   await naFila(m);
   await m.ex.tique();
@@ -523,7 +523,7 @@ test("sem porEntrega dado, a entrega review é a do review.mjs", async (t) => {
   assert.doesNotMatch(m.log()[0].erro, /entrega desconhecida/);
 });
 
-test("porEntrega: o token já mascara o aviso do preparar; pular com aviso loga entregue; anotar grava no item antes de rodar", async (t) => {
+test("porEntrega: token already masks preparar notice; pular with notice logs delivered; anotar writes in item before running", async (t) => {
   const porEntrega = { review: {
     preparar: async (ctx) => { await ctx.enviarAoDono(`adotado: ${TOKEN}`); return { pular: { estado: "feito", motivo: "rascunho da execução anterior", entregue: true } }; },
     pedido: async () => "x", depois: async () => {},
@@ -555,7 +555,7 @@ test("porEntrega: o token já mascara o aviso do preparar; pular com aviso loga 
   assert.equal((await estadoDo(o)).estado, "falhou");
 });
 
-test("repo só leitura (repos.soLeitura): clone sem push e busca pelo caminho conferido; fora da lista, fetch comum", async (t) => {
+test("read-only repo (repos.soLeitura): clone without push and fetch by checked path; outside list, common fetch", async (t) => {
   for (const [repos, soLeitura] of [[{ soLeitura: ["acme/app"] }, true], [null, false]]) {
     const m = montar(t, { repos });
     await naFila(m);
@@ -571,7 +571,7 @@ test("repo só leitura (repos.soLeitura): clone sem push e busca pelo caminho co
   }
 });
 
-test("com o dono em inglês, o aviso da rotina que não rodou sai inteiro em inglês", async (t) => {
+test("with owner in English, notice of routine that did not run comes whole in English", async (t) => {
   idiomaDeTeste(t, { perfis: { rui: "en" } });
   const m = montar(t, { rodar: async () => { throw new Error("o gh do servidor não está logado"); } });
   await naFila(m);

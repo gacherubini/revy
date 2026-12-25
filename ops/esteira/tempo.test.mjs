@@ -32,7 +32,7 @@ const varios = (n, o = {}) => perfis(Array.from({ length: n }, (_, i) => histori
 function sorteio(semente) { let a = semente; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const logNormal = (r, mediana, s) => mediana * Math.exp(s * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()));
 
-test("o perfil soma por etapa, separa o conserto, inclui a checagem e tira a espera do dono e a fila", () => {
+test("profile sums per stage, separates fix, includes check and removes owner wait and queue", () => {
   const p = perfilDoCard(card(), [
     ev("etapa", 0, { etapa: "grill" }), ev("pergunta", 2, { id: "p" }), ev("resposta", 22, { id: "p" }), gasto("grill", 25, 25), // 20 min are the owner's
     ev("aprovado", 200), ev("etapa", 300, { etapa: "dev" }), gasto("dev", 310, 10), ev("checagem", 316, { ok: true }), ev("entregas", 316, { de: 0, ate: 1, total: 1 }),
@@ -46,7 +46,7 @@ test("o perfil soma por etapa, separa o conserto, inclui a checagem e tira a esp
   assert.equal(perfilDoCard(card(), [ev("pr", 0)]), null, "sem gasto não há o que aprender");
 });
 
-test("o trabalho entre dois instantes: só o que acabou neles, por etapa, com a checagem e sem a espera do dono; card aberto também vale", () => {
+test("work between two instants: only what ended within, per stage, with check and without owner wait; open card counts too", () => {
   const eventos = [ev("etapa", 0, { etapa: "grill" }), ev("pergunta", 2, { id: "p" }), ev("resposta", 22, { id: "p" }), gasto("grill", 25, 25), ev("etapa", 30, { etapa: "dev" }), gasto("dev", 40, 10), ev("checagem", 46), gasto("resposta", 47, 1), gasto("dev", 90, 5)];
   const entre = (a, b) => trabalhoPorEtapa(eventos, { de: em(a).getTime(), ate: em(b).getTime() });
   assert.deepEqual(entre(0, 100), { grill: 5 * MIN, dev: 21 * MIN });
@@ -54,7 +54,7 @@ test("o trabalho entre dois instantes: só o que acabou neles, por etapa, com a 
   assert.deepEqual(entre(100, 200), {});
 });
 
-test("pouco histórico: não inventa minutos, diz curta, media ou longa; card sem nível decidido, nada", () => {
+test("little history: invents no minutes, says short, medium or long; card without decided level, nothing", () => {
   const ver = (c, partes = null, historico = varios(MINIMO_DE_PARECIDOS - 1)) => tempoDoCard({ card: card(c), eventos: [], ligadas: LIGADAS, partes, historico, agora: T0 });
   assert.deepEqual(ver({ nivel: "rapida" }), { tipo: "tamanho", tamanho: "curta" });
   assert.deepEqual(ver({}, 3), { tipo: "tamanho", tamanho: "media" });
@@ -66,7 +66,7 @@ test("pouco histórico: não inventa minutos, diz curta, media ou longa; card se
   for (const estado of ["pr-pronta", "conferir", "feito", "cancelado", "travou"]) assert.equal(ver({ estado }), null, estado);
 });
 
-test("com histórico: faixa em minutos que encolhe com o trabalho feito; a fila e a espera do dono não contam", () => {
+test("with history: range in minutes shrinking with work done; queue and owner wait do not count", () => {
   const historico = varios(12);
   const ver = (c, eventos, agora) => tempoDoCard({ card: card(c), eventos, ligadas: LIGADAS, partes: 2, historico, agora: +em(agora) });
   const inicio = [ev("etapa", 0, { etapa: "dev" })];
@@ -82,7 +82,7 @@ test("com histórico: faixa em minutos que encolhe com o trabalho feito; a fila 
   assert.ok(ver({}, inicio, 8).max <= a.max, "o que já passou desconta");
 });
 
-test("passou da faixa: ela se ajusta e nunca chega a zero", () => {
+test("past range: it adjusts and never reaches zero", () => {
   const historico = varios(12);
   const ver = (min) => tempoDoCard({ card: card({ etapa: "review" }), eventos: [ev("etapa", 0, { etapa: "review" })], ligadas: LIGADAS, partes: 2, historico, agora: +em(min) });
   assert.ok(ver(3).min >= 1);
@@ -90,7 +90,7 @@ test("passou da faixa: ela se ajusta e nunca chega a zero", () => {
   assert.ok(ver(200).max > ver(60).max);
 });
 
-test("devolvido: o que falta é um conserto e as conferências de novo; duas etapas juntas contam a mais longa", () => {
+test("returned: what is left is a fix and checks again; two stages together count longest", () => {
   const historico = varios(12, { conserto: 6 });
   const eventos = [ev("etapa", 0, { etapa: "review" }), gasto("review", 4, 4), ev("volta", 4, { origem: "review" }), ev("etapa", 4, { etapa: "dev" })];
   const r = tempoDoCard({ card: card({ subcard: 1 }), eventos, ligadas: LIGADAS, partes: 2, historico, agora: +em(4) });
@@ -100,7 +100,7 @@ test("devolvido: o que falta é um conserto e as conferências de novo; duas eta
   assert.ok(x.max < r.max, JSON.stringify(x));
 });
 
-test("revisão de verdade: juntas contam a mais longa; uma depois da outra soma as duas, e o tempo de uma não desconta da outra", () => {
+test("real review: together count longest; one after other sum both, and time of one not deducted from other", () => {
   const ligadas = { ...LIGADAS, seguranca: true }, historico = varios(12).map((p) => ({ ...p, ms: { ...p.ms, review: 10 * MIN, seguranca: 10 * MIN, qa: 8 * MIN } }));
   const ver = (eventos, agora, etapa = "review") => tempoDoCard({ card: card({ etapa }), eventos, ligadas, partes: 2, historico, agora: +em(agora) });
   const juntas = [ev("etapa", 0, { etapa: "review", despacho: "a" }), ev("etapa", 0, { etapa: "seguranca", despacho: "a" })];
@@ -113,14 +113,14 @@ test("revisão de verdade: juntas contam a mais longa; uma depois da outra soma 
   assert.deepEqual([ver(umaFechou, 6).min, ver(umaFechou, 6).max], [10, 15], "a Segurança já rodou 6: 4 + 8 + 1 = 13");
 });
 
-test("parecidos: nível obrigatório; repo, modelo e tamanho só apertam enquanto sobra gente", () => {
+test("similar: level required; repo, model and size only narrow while enough remain", () => {
   const h = [...varios(8), ...varios(8, { repo: "x/y" }), ...varios(3, { modelo: "outro" }), ...varios(9, { nivel: "rapida" })];
   assert.equal(parecidos(h, { nivel: "normal", repo: "a/b", modelo: "claude-code", partes: 2 }).length, 8);
   assert.equal(parecidos(h, { nivel: "normal", repo: "novo/repo", modelo: "claude-code", partes: 2 }).length, 16);
   assert.equal(parecidos(h, { nivel: "cuidadosa" }).length, 0);
 });
 
-test("pesos: os iniciais sem histórico; a mediana com ele; só vale o que terminou antes de o card nascer", () => {
+test("weights: initial without history; median with it; only what ended before card was born counts", () => {
   assert.deepEqual(pesosDe([], { nivel: "normal" }), PESOS);
   const h = varios(9);
   assert.equal(pesosDe(h, { nivel: "normal", antesDe: em(10_000) }).dev, 24 * MIN);
@@ -128,7 +128,7 @@ test("pesos: os iniciais sem histórico; a mediana com ele; só vale o que termi
   assert.deepEqual(pesosDe(h, { nivel: "normal", antesDe: em(-1) }), PESOS);
 });
 
-test("medir-tempo.mjs: só lê, numa transação que o banco recusa se escrever", { skip: semBanco }, async (t) => {
+test("medir-tempo.mjs: only reads, in transaction database refuses writes to", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (let i = 0; i < 9; i++) {
     const { eventos } = historia({ inicio: i * 1000, devs: [8 + i, 8] });
@@ -142,7 +142,7 @@ test("medir-tempo.mjs: só lê, numa transação que o banco recusa se escrever"
   await assert.rejects(soLeitura(banco, (q) => q.consultar("delete from esteira_eventos")), /read-only/);
 });
 
-test("honestidade: deixando um de fora, a faixa acerta perto dos 80% prometidos", () => {
+test("honesty: leaving one out, range hits near promised 80%", () => {
   const r = sorteio(7);
   const lista = Array.from({ length: 80 }, (_, i) => historia({
     numero: i + 1, inicio: i * 5000, repo: r() < 0.5 ? "a/b" : "c/d", grill: logNormal(r, 4, 0.4), produto: logNormal(r, 5, 0.4),

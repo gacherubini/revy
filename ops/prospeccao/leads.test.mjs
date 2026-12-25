@@ -28,7 +28,7 @@ async function conversaCom(b, leadId, mensagens, { agente = "vendas" } = {}) {
 const envio = (b, { agente = "vendas", canal = "whatsapp", tipo, estado = "enviado", data }) =>
   b.consultar("insert into prospeccao_envios (agente, canal, tipo, estado, data) values ($1, $2, $3, $4, $5)", [agente, canal, tipo, estado, data]);
 
-test("lead único por place_id e por telefone; duplicata migrada fica com a marca", { skip: semBanco }, async (t) => {
+test("lead unique by place_id and phone; migrated duplicate keeps mark", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   assert.ok(await inserirLead(b, lead({ placeId: "p-1", telefone: "+5551999990001" })));
   assert.equal(await inserirLead(b, lead({ placeId: "p-1" })), null);
@@ -36,13 +36,13 @@ test("lead único por place_id e por telefone; duplicata migrada fica com a marc
   assert.ok(await inserirLead(b, lead({ placeId: "p-3", telefone: "+5551999990001", telefoneRepetido: true })));
 });
 
-test("lead único por usuário do Instagram, sem diferença de caixa", { skip: semBanco }, async (t) => {
+test("lead unique by Instagram user, case-insensitive", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   assert.ok(await inserirLead(b, lead({ canal: "instagram", instagram: "Loja.Teste" })));
   assert.equal(await inserirLead(b, lead({ canal: "instagram", instagram: "loja.teste" })), null);
 });
 
-test("inserirLead em conflito não aborta a transação em volta", { skip: semBanco }, async (t) => {
+test("conflicting inserirLead does not abort surrounding transaction", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await b.transacao(async (q) => {
     const tx = { consultar: q };
@@ -53,7 +53,7 @@ test("inserirLead em conflito não aborta a transação em volta", { skip: semBa
   assert.equal((await listarLeads(b, { agente: "vendas" })).length, 2);
 });
 
-test("lerLead devolve camelCase, chave do telefone, padrões e datas como string ISO", { skip: semBanco }, async (t) => {
+test("lerLead returns camelCase, phone key, defaults and dates as ISO string", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead({
     placeId: "p-1", telefone: "+5551999990001", nota: 4.7, avaliacoes: 31,
@@ -81,7 +81,7 @@ test("lerLead devolve camelCase, chave do telefone, padrões e datas como string
   assert.equal(await lerLead(b, 99999), null);
 });
 
-test("listarLeads filtra por agente, nicho, canal e etapas", { skip: semBanco }, async (t) => {
+test("listarLeads filters by agent, niche, channel and stages", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await inserirLead(b, lead({ nicho: "marmoraria" }));
   await inserirLead(b, lead({ nicho: "moveis", etapa: "abordada" }));
@@ -93,7 +93,7 @@ test("listarLeads filtra por agente, nicho, canal e etapas", { skip: semBanco },
   assert.deepEqual((await listarLeads(b, { agente: "vendas", etapas: ["abordada"] })).map((l) => l.nicho), ["moveis"]);
 });
 
-test("mudarLead aplica a função portada e grava a etapa", { skip: semBanco }, async (t) => {
+test("mudarLead applies ported function and writes stage", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead({ etapa: "abordada" }));
   const l = await mudarLead(b, id, (x) => marcar(x, "respondeu", null, AGORA));
@@ -101,7 +101,7 @@ test("mudarLead aplica a função portada e grava a etapa", { skip: semBanco }, 
   assert.equal((await lerLead(b, id)).etapa, "respondeu");
 });
 
-test("mudarLead grava viu-exemplo com exemploEm em string, e o follow-up sai no dia seguinte", { skip: semBanco }, async (t) => {
+test("mudarLead writes viu-exemplo with string exemploEm, and follow-up goes next day", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead({ etapa: "respondeu" }));
   await mudarLead(b, id, (x) => marcar(x, "viu-exemplo", null, AGORA));
@@ -112,7 +112,7 @@ test("mudarLead grava viu-exemplo com exemploEm em string, e o follow-up sai no 
   assert.equal((await resumoDoAgente(b, "vendas", { agora: AGORA, ritmo })).devidos.followUp, 0);
 });
 
-test("mudarLead grava jsonb e só o que mudou", { skip: semBanco }, async (t) => {
+test("mudarLead writes jsonb and only what changed", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead({ etapa: "respondeu", notas: "antes" }));
   const l = await mudarLead(b, id, (x) => {
@@ -130,14 +130,14 @@ test("mudarLead grava jsonb e só o que mudou", { skip: semBanco }, async (t) =>
   assert.equal((await lerLead(b, id)).atualizado, "2026-01-01T00:00:00.000Z");
 });
 
-test("mudarLead recusa campo desconhecido ou só de leitura", { skip: semBanco }, async (t) => {
+test("mudarLead refuses unknown or read-only field", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead());
   await assert.rejects(mudarLead(b, id, (x) => { x.etapaa = "respondeu"; }), /desconhecido: etapaa/);
   await assert.rejects(mudarLead(b, id, (x) => { x.id = 7; }), /só de leitura: id/);
 });
 
-test("mudarLead que lança não grava nada", { skip: semBanco }, async (t) => {
+test("throwing mudarLead writes nothing", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead({ etapa: "abordada" }));
   await assert.rejects(mudarLead(b, id, (x) => { assumir(x); marcar(x, "entregue", null, AGORA); }), { code: "entrada-invalida" });
@@ -146,19 +146,19 @@ test("mudarLead que lança não grava nada", { skip: semBanco }, async (t) => {
   assert.equal(l.assumida, false);
 });
 
-test("mudarLead de lead que não existe dá 404", { skip: semBanco }, async (t) => {
+test("mudarLead of missing lead gives 404", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await assert.rejects(mudarLead(b, 99999, assumir), { status: 404 });
 });
 
-test("mudarLead roda dentro de uma transação já aberta", { skip: semBanco }, async (t) => {
+test("mudarLead runs inside already open transaction", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead());
   await b.transacao((q) => mudarLead({ consultar: q }, id, assumir));
   assert.equal((await lerLead(b, id)).assumida, true);
 });
 
-test("jaVistos junta place_id, nome normalizado e tel:<chave> da instalação inteira", { skip: semBanco }, async (t) => {
+test("jaVistos joins place_id, normalized name and tel:<key> of whole install", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await inserirLead(b, lead({ placeId: "p-1", nome: "  Loja   ALFA ", telefone: "+5551999990001" }));
   await inserirLead(b, lead({ agente: "outro", nome: "Loja Beta" }));
@@ -170,7 +170,7 @@ test("jaVistos junta place_id, nome normalizado e tel:<chave> da instalação in
   assert.equal(vistos.size, 4);
 });
 
-test("mensagensDoLead devolve as últimas em ordem, e paraLeitura adapta ao formato de etapas.mjs", { skip: semBanco }, async (t) => {
+test("mensagensDoLead returns last in order, and paraLeitura adapts to etapas.mjs format", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await inserirLead(b, lead());
   await conversaCom(b, id, [
@@ -190,7 +190,7 @@ test("mensagensDoLead devolve as últimas em ordem, e paraLeitura adapta ao form
   ]);
 });
 
-test("enviosDoAgente traz só o que saiu, com a data de SP em texto", { skip: semBanco }, async (t) => {
+test("enviosDoAgente brings only what went, with SP date as text", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await envio(b, { tipo: "abertura", data: "2026-12-09" });
   await envio(b, { tipo: "lembrete", estado: "enviando", data: "2026-12-10" });
@@ -202,7 +202,7 @@ test("enviosDoAgente traz só o que saiu, com a data de SP em texto", { skip: se
   assert.deepEqual(await enviosDoAgente(b, "vendas", "whatsapp"), [{ data: "2026-12-09", tipo: "abertura" }, { data: "2026-12-10", tipo: "lembrete" }]);
 });
 
-test("resumoDoAgente conta colunas, teto do dia, devidos e aguardando você", { skip: semBanco }, async (t) => {
+test("resumoDoAgente counts columns, day cap, due and waiting for you", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   // 2 queued, 1 approached 4 days ago, 1 viu-print with person respostaDe, 1 with aguardandoDono; send counting yesterday.
   await inserirLead(b, lead());
@@ -227,7 +227,7 @@ test("resumoDoAgente conta colunas, teto do dia, devidos e aguardando você", { 
   assert.equal(r.respostasEsperando, 0);
 });
 
-test("resumoDoAgente: sem envio antes de hoje vale o teto do primeiro dia", { skip: semBanco }, async (t) => {
+test("resumoDoAgente: without send before today first day cap counts", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await envio(b, { tipo: "abertura", data: "2026-12-10" });
   await envio(b, { tipo: "abertura", estado: "na-fila", data: null });
@@ -237,7 +237,7 @@ test("resumoDoAgente: sem envio antes de hoje vale o teto do primeiro dia", { sk
   assert.equal(r.filaDeEnvio, 1);
 });
 
-test("aguardandoVoce conta todo lead com a marca, perdido inclusive (como o antigo)", { skip: semBanco }, async (t) => {
+test("aguardandoVoce counts every marked lead, lost included (as old)", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const marca = { tipo: "pix-entrada", desde: AGORA.toISOString() };
   await inserirLead(b, lead({ etapa: "negociando", aguardandoDono: marca }));
@@ -246,7 +246,7 @@ test("aguardandoVoce conta todo lead com a marca, perdido inclusive (como o anti
   assert.equal((await resumoDoAgente(b, "vendas", { agora: AGORA, ritmo })).aguardandoVoce, 2);
 });
 
-test("respostasEsperando conta conversas cuja última mensagem é dela, fora perdido e assumido", { skip: semBanco }, async (t) => {
+test("respostasEsperando counts conversations whose last message is hers, outside lost and taken over", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const espera = await inserirLead(b, lead({ etapa: "abordada" }));
   const respondida = await inserirLead(b, lead({ etapa: "respondeu" }));
@@ -259,7 +259,7 @@ test("respostasEsperando conta conversas cuja última mensagem é dela, fora per
   assert.equal((await resumoDoAgente(b, "vendas", { agora: AGORA, ritmo })).respostasEsperando, 1);
 });
 
-test("só um pedido na fila ou rodando por agente: o segundo insert simultâneo dá 23505", { skip: semBanco }, async (t) => {
+test("only one queued or running request per agent: second simultaneous insert gives 23505", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const pedir = () => b.consultar("insert into prospeccao_rodadas (agente, pessoa, tipo, estado, pedido) values ('vendas', 'dono', 'pedido', 'na-fila', 'x')");
   const r = await Promise.allSettled([pedir(), pedir()]);

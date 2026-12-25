@@ -16,7 +16,7 @@ async function com(t, pessoa = "ana-dona", conta = C1, banco) {
   return { banco: b, g };
 }
 
-test("uma pessoa nunca lê, acha nem busca a conversa da outra", { skip: semBanco }, async (t) => {
+test("one person never reads, finds or searches another's conversation", { skip: semBanco }, async (t) => {
   const { banco, g: dela } = await com(t, "ana-dona", C1);
   const { g: dele } = await com(t, "bruno", C2, banco);
   await dela.guardarMensagens(C1, [msg(ANA, "segredo da ana")]);
@@ -31,7 +31,7 @@ test("uma pessoa nunca lê, acha nem busca a conversa da outra", { skip: semBanc
   assert.equal(await dele.quantas(), 0);
 });
 
-test("trocar de número não mistura as conversas, e sem conta ligada nada volta", { skip: semBanco }, async (t) => {
+test("switching number does not mix conversations, and without linked account nothing returns", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarMensagens(C1, [msg(ANA, "no número antigo")]);
   await g.ligar(C2);
@@ -44,7 +44,7 @@ test("trocar de número não mistura as conversas, e sem conta ligada nada volta
   assert.deepEqual(await g.buscar("antigo"), []);
 });
 
-test("90 dias: o velho não entra, não volta e sai na limpeza", { skip: semBanco }, async (t) => {
+test("90 days: old does not enter, does not return and leaves on cleanup", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   assert.equal(await g.guardarMensagens(C1, [msg(ANA, "velha", { quando: AGORA - 91 * DIA }), msg(ANA, "quase", { quando: AGORA - 89 * DIA })]), 1);
   // Two days later the "almost" passed deadline: vanishes from reading even before cleanup.
@@ -55,7 +55,7 @@ test("90 dias: o velho não entra, não volta e sai na limpeza", { skip: semBanc
   for (const tabela of ["mensagens", "conversas"]) assert.equal((await banco.consultar(`select 1 from whatsapp_pessoal_${tabela}`)).rowCount, 0, tabela);
 });
 
-test("conversa temporária não guarda nada", { skip: semBanco }, async (t) => {
+test("disappearing conversation keeps nothing", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarConversa(C1, { par: { id: ANA, lid: null }, temporaria: 86400 });
   assert.equal(await g.guardarMensagens(C1, [msg(ANA, "some")]), 0);
@@ -63,7 +63,7 @@ test("conversa temporária não guarda nada", { skip: semBanco }, async (t) => {
   assert.equal(await g.guardarMensagens(C1, [msg(ANA, "fica")]), 1);
 });
 
-test("apagada some, e só quem escreveu apaga ou edita numa conversa de duas pessoas", { skip: semBanco }, async (t) => {
+test("deleted vanishes, and only writer deletes or edits in two-person conversation", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarMensagens(C1, [msg(ANA, "dela", { id: "D" }), msg(ANA, "minha", { id: "E", deMim: true, autor: null })]);
   const par = { id: ANA, lid: null };
@@ -80,14 +80,14 @@ test("apagada some, e só quem escreveu apaga ou edita numa conversa de duas pes
   assert.equal(await g.mudarMensagem(C1, { conversa: grupo, id: "G", deMim: false, autor: { id: ANA, lid: null }, acao: "editar", texto: "da ana, ok" }), 1);
 });
 
-test("mensagem com id repetido não troca a que já estava", { skip: semBanco }, async (t) => {
+test("message with repeated id does not swap existing", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarMensagens(C1, [msg(ANA, "a verdadeira", { id: "X" })]);
   assert.equal(await g.guardarMensagens(C1, [msg(ANA, "a trocada", { id: "X" })]), 0);
   assert.deepEqual((await g.ler(ANA)).map((m) => m.texto), ["a verdadeira"]);
 });
 
-test("conversa guardada pelo lid passa para o número quando ele aparece", { skip: semBanco }, async (t) => {
+test("conversation stored by lid moves to number when it appears", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   await g.guardarMensagens(C1, [msg(LID, "sem número ainda", { apelido: "Ana P" })]);
   assert.equal((await g.listar())[0].numero, null);
@@ -102,7 +102,7 @@ test("conversa guardada pelo lid passa para o número quando ele aparece", { ski
   assert.equal((await nova.listar()).length, 1);
 });
 
-test("nome da agenda vence o apelido; busca sem acento; conversa pedida pelo nome só se for uma", { skip: semBanco }, async (t) => {
+test("address book name beats nickname; search without accent; conversation asked by name only if one", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarContatos(C1, [{ par: { id: ANA, lid: null }, nome: "Ana Conceição" }]);
   await g.guardarMensagens(C1, [msg(ANA, "A reunião é amanhã às 10h", { apelido: "aninha" }), msg(BIA, "oi", { apelido: "Ana Conceição" })]);
@@ -116,7 +116,7 @@ test("nome da agenda vence o apelido; busca sem acento; conversa pedida pelo nom
   assert.equal((await g.achar("(11) 98888-1234")).conversa.id, ANA);
 });
 
-test("não respondidas: só conversa de duas pessoas em que a última é da outra", { skip: semBanco }, async (t) => {
+test("unanswered: only two-person conversation whose last is the other's", { skip: semBanco }, async (t) => {
   const { g } = await com(t);
   await g.guardarMensagens(C1, [msg(ANA, "me responde?"), msg(BIA, "oi"), msg(BIA, "respondi", { deMim: true, autor: null }), msg(GRUPO, "bom dia")]);
   assert.deepEqual((await g.listar({ naoRespondidas: true })).map((c) => c.id), [ANA]);
@@ -126,7 +126,7 @@ const MIDIA = { url: "https://mmg.whatsapp.net/x.enc", directPath: "/v/t62/x.enc
 const audio = (conversa, extra = {}) => msg(conversa, null, { tipo: "áudio", midia: MIDIA, ...extra });
 const midiaNoBanco = async (banco, id) => (await banco.consultar("select midia from whatsapp_pessoal_mensagens where id = $1", [id])).rows[0]?.midia;
 
-test("a chave do áudio fica no banco, só lerAudio devolve, e as leituras de sempre não", { skip: semBanco }, async (t) => {
+test("audio key stays in database, only lerAudio returns, usual reads do not", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   await g.guardarContatos(C1, [{ par: { id: ANA, lid: null }, nome: "Ana" }]);
   await g.guardarMensagens(C1, [audio(ANA, { id: "AU", apelido: "aninha" }), msg(ANA, "sem chave", { id: "TX" })]);
@@ -141,7 +141,7 @@ test("a chave do áudio fica no banco, só lerAudio devolve, e as leituras de se
   for (const item of itens) assert.ok(!JSON.stringify(item).includes("mediaKey") && !("midia" in item) && !("midia" in (item.ultima ?? {})), JSON.stringify(item));
 });
 
-test("a chave some com a mensagem: apagada, editada, 90 dias; e vai junto do lid para o número", { skip: semBanco }, async (t) => {
+test("key vanishes with message: deleted, edited, 90 days; and moves along from lid to number", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   const par = { id: ANA, lid: null };
   await g.guardarMensagens(C1, [audio(ANA, { id: "AP" }), audio(ANA, { id: "ED" }), audio(ANA, { id: "VE", quando: AGORA - 89 * DIA })]);
@@ -156,7 +156,7 @@ test("a chave some com a mensagem: apagada, editada, 90 dias; e vai junto do lid
   assert.deepEqual((await banco.consultar("select conversa, midia from whatsapp_pessoal_mensagens where id = 'PL'")).rows, [{ conversa: ANA, midia: MIDIA }]);
 });
 
-test("a transcrição só preenche áudio sem texto, uma vez, e só pela dona com a conta ligada", { skip: semBanco }, async (t) => {
+test("transcription only fills textless audio, once, only by owner with account linked", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   const { g: outra } = await com(t, "bruno", C2, banco);
   await g.guardarMensagens(C1, [audio(ANA, { id: "AU" }), audio(ANA, { id: "LG", texto: "legenda" }), msg(ANA, "só texto", { id: "TX" })]);
@@ -174,7 +174,7 @@ test("a transcrição só preenche áudio sem texto, uma vez, e só pela dona co
   assert.deepEqual(await midiaNoBanco(banco, "AU"), MIDIA);
 });
 
-test("nome de quem não tem nome", () => {
+test("name of who has no name", () => {
   assert.equal(nomeDe({ id: ANA }), "+55 11 98888-1234");
   assert.equal(nomeDe({ id: LID }), "Contato sem número");
   assert.throws(() => guardaDe({}, "../x"));

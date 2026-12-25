@@ -12,7 +12,7 @@ const AGORA = Date.parse("2026-12-22T15:00:00Z");
 const em = (texto) => new Date(texto).toISOString();
 const resumo = (banco, { periodo = 7, dia = null, agente = null, eu = "ana", agora = AGORA } = {}) => resumoDoPeriodo(banco, { janela: janela({ periodo, dia, agora }), agente, eu });
 
-test("janela: os dias da casa, com hoje no fim; a anterior tem o mesmo tamanho; com dia, só a série fica no período", (t) => {
+test("window: house days, with today at end; previous has same size; with day, only series stays in period", (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const j = janela({ periodo: 7, agora: AGORA });
   assert.deepEqual(j.itens.map((i) => i.dia), ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"]);
@@ -24,7 +24,7 @@ test("janela: os dias da casa, com hoje no fim; a anterior tem o mesmo tamanho; 
   assert.equal(janela({ periodo: 1, agora: Date.parse("2026-12-22T02:30:00Z") }).de, Date.parse("2026-12-21T03:00:00Z"));
 });
 
-test("janela: o período de antes para na mesma hora do último dia dele, porque hoje ainda não acabou; um dia que passou vai inteiro contra a véspera inteira", (t) => {
+test("window: previous period stops at same hour of its last day, since today not over; past day goes whole against whole day before", (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const antes = (o) => { const j = janela({ agora: Date.parse("2026-12-22T15:07:30Z"), ...o }); return [em(j.antes), em(j.antesAte)]; };
   assert.deepEqual(antes({ periodo: 1 }), ["2026-12-21T03:00:00.000Z", "2026-12-21T15:07:30.000Z"]);
@@ -34,13 +34,13 @@ test("janela: o período de antes para na mesma hora do último dia dele, porque
   assert.deepEqual(antes({ periodo: 7, dia: "2026-12-22" }), ["2026-12-21T03:00:00.000Z", "2026-12-21T15:07:30.000Z"], "hoje, mesmo pedido como dia, não acabou");
 });
 
-test("janela: na virada do horário de verão a comparação é pela hora do relógio, não por horas corridas", (t) => {
+test("window: at DST turn comparison is by clock hour, not elapsed hours", (t) => {
   noFusoDe(t, "America/New_York");
   // 13:00 Sunday, after clock goes back an hour: 14 running hours of day, against 13:00 Saturday.
   assert.equal(em(janela({ periodo: 1, agora: Date.parse("2026-11-01T18:00:00Z") }).antesAte), "2026-10-31T17:00:00.000Z");
 });
 
-test("janela de hoje: 24 horas; no horário de verão a hora pulada fica vazia e a repetida soma as duas", comBanco, async (t) => {
+test("today window: 24 hours; in DST skipped hour stays empty and repeated sums both", comBanco, async (t) => {
   noFusoDe(t, "America/New_York");
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [
@@ -55,14 +55,14 @@ test("janela de hoje: 24 horas; no horário de verão a hora pulada fica vazia e
   assert.deepEqual(ida.slice(0, 5).map((h) => h.n), [0, 1, 0, 1, 0]);
 });
 
-test("tabela vazia: nada inventado, e todo dia do período aparece zerado", comBanco, async (t) => {
+test("empty table: nothing invented, and every period day shows zeroed", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const r = await resumo(await bancoDeTeste(t, { migrado: true }));
   assert.deepEqual({ ...r, serie: r.serie.length }, { inicio: null, total: { n: 0, falhas: 0, tempo: null, p90: null, custo: null, tokens: 0 }, anterior: null, serie: 7, agentes: [], ferramentas: [], falhas: [], fabrica: null });
   assert.deepEqual(r.serie[0], { dia: "2026-12-16", n: 0, falhas: 0, tempo: null, custo: 0, tokens: 0 });
 });
 
-test("o que conta: resposta só do painel, dos canais e da rotina; o tempo só de quem esperou e deu certo; gasto de tudo", comBanco, async (t) => {
+test("what counts: answers from dashboard, channels and routine only; time only of who waited and succeeded; spend of all", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), q = "2026-12-22T12:00:00Z";
   await gravarTurnos(banco, [
@@ -81,7 +81,7 @@ test("o que conta: resposta só do painel, dos canais e da rotina; o tempo só d
   assert.deepEqual({ ...serie[9], custo: +serie[9].custo.toFixed(4) }, { hora: 9, n: 6, falhas: 1, tempo: 3000, custo: 7.6, tokens: 1116 });
 });
 
-test("dia sem preço é null, dia sem uso é zero; a virada do dia é a da casa", comBanco, async (t) => {
+test("day without price is null, day without use is zero; day turn is house's", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [{ quando: "2026-12-21T02:59:59Z" }, { quando: "2026-12-21T03:00:00Z", custo: 0.5 }]);
@@ -90,7 +90,7 @@ test("dia sem preço é null, dia sem uso é zero; a virada do dia é a da casa"
   assert.equal(total.custo, 0.5);
 });
 
-test("anterior: o período de antes; null sem resposta nele ou quando os registros começaram no meio dele", comBanco, async (t) => {
+test("previous: period before; null without answer in it or when records started midway", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [{ quando: "2026-12-12T12:00:00Z", duracao_ms: 7000 }, { quando: "2026-12-22T12:00:00Z" }]);
@@ -109,7 +109,7 @@ test("anterior: o período de antes; null sem resposta nele ou quando os registr
   assert.equal((await resumo(banco, { dia: "2026-12-16" })).anterior.n, 3, "a véspera inteira");
 });
 
-test("por agente: quem mais respondeu primeiro; o apagado segue contando; o inventado dá zero", comBanco, async (t) => {
+test("by agent: who answered most first; deleted keeps counting; invented gives zero", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), q = "2026-12-20T12:00:00Z";
   await gravarTurnos(banco, [{ quando: q }, { quando: q, agente: "ja-apagado", duracao_ms: 2000 }, { quando: q, agente: "ja-apagado", duracao_ms: 4000, custo: 0.2 }, { quando: q, agente: "desenvolvedor", canal: "fabrica", custo: 1, entrada: 7 }]);
@@ -126,7 +126,7 @@ test("por agente: quem mais respondeu primeiro; o apagado segue contando; o inve
   assert.notEqual(inventado.inicio, null, "o começo dos registros é da instalação, não do agente");
 });
 
-test("ferramentas: de 10 usos para cima e com erro, a que mais erra primeiro, até 5", comBanco, async (t) => {
+test("tools: from 10 uses up and erroring, most failing first, up to 5", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), q = "2026-12-20T12:00:00Z";
   const f = (nome, n, erros) => ({ nome, n, erros, ms: 5 });
@@ -140,7 +140,7 @@ test("ferramentas: de 10 usos para cima e com erro, a que mais erra primeiro, at
   assert.deepEqual((await resumo(banco, { agente: "desenvolvedor" })).ferramentas, [{ nome: "Rodando um comando", n: 100, erros: 10 }]);
 });
 
-test("falhas: por agente e motivo, com a última; conversa e título só de quem é dono dela", comBanco, async (t) => {
+test("failures: by agent and reason, with last; conversation and title only of its owner's", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true });
   const daAna = await gravarConversa(banco, { id: randomUUID(), titulo: "Relatório" }), doBeto = await gravarConversa(banco, { id: randomUUID(), pessoa: "beto", titulo: "Segredo do Beto" });
@@ -163,7 +163,7 @@ test("falhas: por agente e motivo, com a última; conversa e título só de quem
   assert.deepEqual([paraBeto[1].ultimo.conversa, paraBeto[1].ultimo.titulo, paraBeto[0].ultimo.conversa], [doBeto, "Segredo do Beto", null]);
 });
 
-test("fábrica: a média por etapa dos cards que fecharam etapa no período, na ordem, sem a espera da resposta do dono", comBanco, async (t) => {
+test("factory: average per stage of cards that closed stage in period, in order, without owner answer wait", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), MIN = 60_000, T = Date.parse("2026-12-20T12:00:00Z");
   const card = async (agente = "desenvolvedor") => Number((await banco.consultar("insert into esteira_cards (agente, pessoa, repo, projeto, titulo, pedido, conversa) values ($1, 'ana', 'a/b', 'p', 't', 'p', $2) returning numero", [agente, randomUUID()])).rows[0].numero);
@@ -181,7 +181,7 @@ test("fábrica: a média por etapa dos cards que fecharam etapa no período, na 
   assert.equal((await resumo(banco, { dia: "2026-12-18" })).fabrica, null);
 });
 
-test("umTurno: o que a tela precisa; id que não existe é null; a conversa de outra pessoa não sai", comBanco, async (t) => {
+test("umTurno: what screen needs; missing id is null; another person's conversation does not leave", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conversa = await gravarConversa(banco, { id: randomUUID(), pessoa: "beto", titulo: "Do Beto" });
   const [id] = await gravarTurnos(banco, [{ quando: "2026-12-21T11:00:00Z", pessoa: "beto", conversa, sessao: "abc", resultado: "falhou", motivo: "tempo", erro: "Demorou demais.", duracao_ms: 5000 }]);
@@ -191,7 +191,7 @@ test("umTurno: o que a tela precisa; id que não existe é null; a conversa de o
   assert.deepEqual(await umTurno(banco, { id, eu: "beto" }), { ...base, conversa, titulo: "Do Beto" });
 });
 
-test("erros de resposta: juntos por agente, canal, motivo e frase, com a fábrica e sem o sistema; a rotina fica com a rotina", comBanco, async (t) => {
+test("answer errors: grouped by agent, channel, reason and sentence, with factory and without system; routine stays with routine", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), j = janela({ periodo: 7, agora: AGORA });
   const conversa = await gravarConversa(banco, { id: randomUUID() });
@@ -205,7 +205,7 @@ test("erros de resposta: juntos por agente, canal, motivo e frase, com a fábric
   assert.equal((await errosDeResposta(banco, { janela: j, agente: "vendas", eu: "ana" })).total, 1);
 });
 
-test("erros de ferramenta: juntos por agente e nome, contando os erros; quem não errou fica fora", comBanco, async (t) => {
+test("tool errors: grouped by agent and name, counting errors; who had none stays out", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), j = janela({ periodo: 7, agora: AGORA });
   const fer = (nome, erros) => [{ nome, n: 5, erros, ms: 1 }];
@@ -218,7 +218,7 @@ test("erros de ferramenta: juntos por agente e nome, contando os erros; quem nã
   ]);
 });
 
-test("falhas de rotina: as linhas com rotina, e a conversa do log só quando é de quem pergunta", comBanco, async (t) => {
+test("routine failures: routine lines, and log conversation only when asker's", comBanco, async (t) => {
   noFusoDe(t, "America/Sao_Paulo");
   const banco = await bancoDeTeste(t, { migrado: true }), j = janela({ periodo: 7, agora: AGORA });
   const minha = await gravarConversa(banco, { id: randomUUID() }), dele = await gravarConversa(banco, { id: randomUUID(), pessoa: "beto" });
@@ -228,7 +228,7 @@ test("falhas de rotina: as linhas com rotina, e a conversa do log só quando é 
   assert.deepEqual([...minhas], [minha]);
 });
 
-test("coberturaDosErros: diz quais linhas do registro já estão na lista por uma resposta ou ferramenta", comBanco, async (t) => {
+test("coberturaDosErros: says which registry lines are already listed by an answer or tool", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), q = "2026-12-21T10:00:00Z", T = Date.parse(q);
   await gravarTurnos(banco, [
     { quando: q, duracao_ms: 60_000, resultado: "falhou", motivo: "conexao" },

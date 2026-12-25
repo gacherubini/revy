@@ -17,7 +17,7 @@ function pagina(lista) {
 }
 const VINTE = Array.from({ length: 22 }, (_, i) => toolkit(`app${String.fromCharCode(97 + i)}x`, `App ${i}`, 'data & analytics'));
 
-test('extrairDaPagina: lê os toolkits, mesmo partidos entre pedaços; ignora fora do ar e slug estranho', () => {
+test('extrairDaPagina: reads toolkits, even split across pieces; ignores offline and odd slug', () => {
   const html = pagina([toolkit('slack', 'Slack', 'collaboration & communication'), toolkit('velho', 'Velho', 'crm', true, { is_live: false }), toolkit('Mau-Slug', 'X', 'crm'), toolkit('chave', 'Chave {com} "aspas"', 'crm', false)]);
   const l = extrairDaPagina(html);
   assert.deepEqual(l.map(a => a.slug), ['slack', 'chave']);
@@ -32,14 +32,14 @@ const metodos = (...m) => ({ authentication_methods: m.map((method_type, id) => 
 const PROPRIOS = [toolkit('twitter', 'Twitter', 'social media', false, metodos('oauth2')), toolkit('shopify', 'Shopify', 'e-commerce', false, metodos('oauth2', 'custom')), toolkit('obscuro', 'Obscuro', 'crm', false, metodos('oauth2')),
   toolkit('pipedrive', 'Pipedrive', 'crm', false, metodos('oauth2', 'api_key')), toolkit('stripe', 'Stripe', 'finance & accounting', false, metodos('api_key')), toolkit('slack', 'Slack', 'collaboration & communication', true, metodos('oauth2'))];
 
-test('semLogin: marca, para qualquer app, o que só entra com um app de desenvolvedor da pessoa; quem tem login pronto ou chave, não', () => {
+test('semLogin: marks, for any app, what only enters with a person developer app; ready login or key, no', () => {
   assert.deepEqual(extrairDaPagina(pagina(PROPRIOS)).filter(a => a.semLogin).map(a => a.slug), ['twitter', 'shopify', 'obscuro']);
   assert.equal('semLogin' in extrairDaPagina(pagina(PROPRIOS)).find(a => a.slug === 'pipedrive'), false);
   const c = montarCatalogo(extrairDaPagina(pagina(PROPRIOS)), { conhecidos: ['twitter', 'shopify', 'pipedrive', 'stripe', 'slack'] });
   assert.deepEqual(Object.fromEntries(c.map(a => [a.id, a.semLogin])), { twitter: true, shopify: true, pipedrive: undefined, stripe: undefined, slack: undefined });
 });
 
-test('semLoginPronto: vale para o app que só a busca acha; sem leitura da Composio, ninguém leva o aviso; cópia de antes da marca é renovada', async t => {
+test('semLoginPronto: counts for app only search finds; without Composio read, nobody gets notice; copy from before mark is renewed', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'apps-')); t.after(() => rm(raiz, { recursive: true, force: true }));
   let pedidos = 0;
   const buscar = async () => { pedidos++; return { ok: true, text: async () => pagina([...PROPRIOS, ...VINTE]) }; }, sem = async () => { throw new Error('sem rede'); };
@@ -57,7 +57,7 @@ test('semLoginPronto: vale para o app que só a busca acha; sem leitura da Compo
   assert.deepEqual(['twitter', 'obscuro', 'pipedrive', 'slack', 'nao_existe'].map(s => semLoginPronto(raiz, s)), [true, true, false, false, false]);
 });
 
-test('traduzirCategoria: nomes da Composio em português; desconhecida vira Outros', () => {
+test('traduzirCategoria: Composio names in Portuguese; unknown becomes Outros', () => {
   assert.equal(traduzirCategoria('productivity & project management'), 'Produtividade');
   assert.equal(traduzirCategoria('Document & File Management'), 'Documentos');
   assert.equal(traduzirCategoria('crm'), 'CRM e vendas');
@@ -66,7 +66,7 @@ test('traduzirCategoria: nomes da Composio em português; desconhecida vira Outr
   assert.equal(traduzirCategoria(undefined), 'Outros');
 });
 
-test('montarCatalogo: só um clique ou conhecido, nome e frase em português, categorias na ordem e populares primeiro', () => {
+test('montarCatalogo: one-click or known only, name and sentence in Portuguese, categories in order and popular first', () => {
   const brutos = [
     { slug: 'zzapp', nome: 'zz app', descricao: 'Zz is new. More.', categorias: ['collaboration & communication'], gerenciado: true },
     { slug: 'slack', nome: 'Slack', descricao: 'Slack is…', categorias: ['collaboration & communication'], gerenciado: true },
@@ -91,7 +91,7 @@ test('montarCatalogo: só um clique ou conhecido, nome e frase em português, ca
   assert.deepEqual(tres.map(a => a.categoria), ['CRM e vendas', 'CRM e vendas', 'CRM e vendas']);
 });
 
-test('em inglês: categoria, linha e nome em inglês, na mesma ordem de categorias; app sem linha nossa leva a da Composio sem o "X is a"', () => {
+test('in English: category, line and name in English, same category order; app without our line takes Composio\'s without "X is a"', () => {
   const cru = (slug, cat, descricao = '') => ({ slug, nome: slug, descricao, categorias: [cat], gerenciado: true });
   const brutos = [cru('gmail', 'crm'), cru('slack', 'crm'), cru('novo_chat', 'collaboration & communication', 'Novo Chat is a chat tool for teams. It does more.'), cru('googlephotos', 'crm'), cru('dropbox', 'crm'), cru('box', 'crm'), cru('cal', 'crm')];
   const en = montarCatalogo(brutos, { idioma: 'en' }), pt = montarCatalogo(brutos);
@@ -102,7 +102,7 @@ test('em inglês: categoria, linha e nome em inglês, na mesma ordem de categori
   assert.deepEqual([en[5].nome, pt[5].nome], ['Google Photos', 'Google Fotos']);
 });
 
-test('todo app e toda categoria da lista em português têm inglês, sem sobra e sem português no meio', () => {
+test('every app and category of Portuguese list has English, no leftover and no Portuguese midway', () => {
   assert.deepEqual(Object.keys(LINHAS_EN).sort(), Object.keys(APPS_PT).sort());
   assert.deepEqual(Object.keys(CATEGORIAS_EN).sort(), [...ORDEM_CATEGORIAS].sort());
   assert.equal(new Set(Object.values(CATEGORIAS_EN)).size, ORDEM_CATEGORIAS.length);
@@ -111,7 +111,7 @@ test('todo app e toda categoria da lista em português têm inglês, sem sobra e
   for (const [slug, linha] of [...Object.entries(LINHAS_EN), ...Object.entries(CATEGORIAS_EN)]) assert.ok(/^[A-Z][\x20-\x7e]{1,49}$/.test(linha) && !linha.endsWith('.'), `${slug}: ${linha}`);
 });
 
-test('lerApps: cache do dia responde sem rede; vencido responde o velho e renova; sem nada e sem rede, a lista reserva', async t => {
+test('lerApps: day cache answers without network; expired answers old and renews; nothing and no network, reserve list', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'apps-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   let agora = 1_000_000, pedidos = 0, html = pagina([toolkit('slack', 'Slack', 'collaboration & communication'), ...VINTE]);
   const buscar = async (url) => { pedidos++; assert.equal(url, PAGINA); return { ok: true, text: async () => html }; };
@@ -147,7 +147,7 @@ test('lerApps: cache do dia responde sem rede; vencido responde o velho e renova
   assert.ok(lerCache(raiz).apps.some(x => x.slug === 'notion'));
 });
 
-test('appDoCatalogo: só id da lista que a tela mostra; sem cache, vale a reserva', async t => {
+test('appDoCatalogo: only id of list screen shows; without cache, reserve counts', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'apps-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(appDoCatalogo(raiz, 'gmail').nome, 'Gmail');
   assert.equal(appDoCatalogo(raiz, 'fathom').nome, 'Fathom');

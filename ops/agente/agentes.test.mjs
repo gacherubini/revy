@@ -12,13 +12,13 @@ const ok = { nome: "Carreira", personagem: "carreira", faz: "cuida da carreira",
 const tmp = () => mkdtempSync(join(tmpdir(), "agentes-"));
 const escrever = (r, rel, texto) => { const a = join(r, rel); mkdirSync(dirname(a), { recursive: true }); writeFileSync(a, texto); };
 
-test("sem arquivo, só a Revy", () => { const r = tmp(); assert.deepEqual(Object.keys(lerAgentes(r)), ["revy"]); assert.equal(lerAgentes(r).revy.contas, "todas"); });
-test("arquivo ilegível lança com o caminho", () => { const r = tmp(); escrever(r, "config/agentes.json", "{"); assert.throws(() => lerAgentes(r), /config\/agentes\.json/); });
-test("arquivo com forma errada também lança", () => { const r = tmp(); escrever(r, "config/agentes.json", "[]"); assert.throws(() => lerAgentes(r), /config\/agentes\.json/); });
-test("criar deriva o id do nome, sem acento, e não repete", () => {
+test("without file, only Revy", () => { const r = tmp(); assert.deepEqual(Object.keys(lerAgentes(r)), ["revy"]); assert.equal(lerAgentes(r).revy.contas, "todas"); });
+test("unreadable file throws with path", () => { const r = tmp(); escrever(r, "config/agentes.json", "{"); assert.throws(() => lerAgentes(r), /config\/agentes\.json/); });
+test("file with wrong shape also throws", () => { const r = tmp(); escrever(r, "config/agentes.json", "[]"); assert.throws(() => lerAgentes(r), /config\/agentes\.json/); });
+test("criar derives id from name, without accent, and does not repeat", () => {
   const r = tmp(); const d = { nome: "Finanças", personagem: "financas", faz: "x", instrucoes: "y", contas: [] };
   assert.equal(criarAgente(r, d).id, "financas"); assert.equal(criarAgente(r, d).id, "financas-2"); assert.equal(criarAgente(r, d).id, "financas-3"); });
-test("id que já foi de alguém não volta: agente apagado, conversa antiga e pasta que sobrou", () => {
+test("id that once belonged to someone does not return: deleted agent, old conversation and leftover folder", () => {
   const r = tmp(), novo = (nome, usados) => criarAgente(r, { ...ok, nome }, Date.now(), usados).id;
   assert.equal(novo("Divulgação"), "divulgacao"); apagarAgente(r, "divulgacao");
   assert.equal(novo("Divulgação"), "divulgacao-2"); apagarAgente(r, "divulgacao-2");
@@ -27,30 +27,30 @@ test("id que já foi de alguém não volta: agente apagado, conversa antiga e pa
   mkdirSync(join(r, "privado", "ana", "agentes", "viagem"), { recursive: true });
   assert.equal(novo("Viagem"), "viagem-2");
   assert.equal(novo("Livre", ["loja"]), "livre"); });
-test("o apagado que volta ao registro volta com o id dele", () => {
+test("deleted one returning to registry returns with its id", () => {
   const r = tmp(), { id } = criarAgente(r, ok), ficha = lerAgentes(r)[id]; apagarAgente(r, id);
   const cru = JSON.parse(readFileSync(join(r, "config/agentes.json"), "utf8"));
   escrever(r, "config/agentes.json", JSON.stringify({ ...cru, agentes: { [id]: ficha } }));
   assert.equal(salvarAgente(r, id, { ...ok, nome: "De volta" }).id, id);
   assert.equal(lerAgentes(r)[id].nome, "De volta"); });
-test("criar devolve o arquivo relativo e grava", () => {
+test("criar returns relative file and writes", () => {
   const r = tmp(); const res = criarAgente(r, ok, 123);
   assert.equal(res.arquivo, "config/agentes.json"); assert.equal(res.agente.criadoEm, new Date(123).toISOString());
   assert.equal(JSON.parse(readFileSync(join(r, "config/agentes.json"), "utf8")).agentes.carreira.nome, "Carreira"); });
-test("recusa personagem ou conta desconhecidos", () => {
+test("refuses unknown character or account", () => {
   for (const ruim of [{ personagem: "pikachu" }, { contas: ["../x"] }, { contas: "todas" }, { nome: "" }, { nome: "x".repeat(41) }, { faz: "x".repeat(161) }, { instrucoes: "x".repeat(4001) }])
     assert.throws(() => validarAgente({ ...ok, ...ruim }), (e) => e.status === 400); });
-test("aceita contas especiais e ids de conta Composio", () => {
+test("accepts special accounts and Composio account ids", () => {
   assert.deepEqual(validarAgente({ ...ok, contas: ["navegador", "ca_abc-123"] }).contas, ["navegador", "ca_abc-123"]); });
-test("a conta github aposentada é ignorada ao validar, sem erro", () => {
+test("retired github account is ignored on validation, without error", () => {
   assert.deepEqual(validarAgente({ ...ok, contas: ["github", "navegador"] }).contas, ["navegador"]); });
-test("slugDoNome: acento, símbolos, vazio, repetição e começo", () => {
+test("slugDoNome: accent, symbols, empty, repetition and start", () => {
   assert.equal(slugDoNome("  Ação & Reação!! ", []), "acao-reacao");
   assert.equal(slugDoNome("!!!", []), "agente");
   assert.equal(slugDoNome("revy", ["revy"]), "revy-2");
   assert.equal(slugDoNome("2024 plano", []), "agente-2024-plano");
   assert.ok(!slugDoNome("a -- b", []).includes("--")); });
-test("slugDoNome: o id cabe no banco de conversas, com o prefixo de número e com o sufixo de repetição", () => {
+test("slugDoNome: id fits conversation database, with number prefix and repetition suffix", () => {
   const cabe = (agente) => validarConversa({ id: "11111111-2222-4333-8444-555555555555", agente, mensagens: [] }).agente;
   const comNumero = slugDoNome("100 ideias de conteudo para redes socia", []);
   assert.equal(cabe(comNumero), comNumero);
@@ -60,53 +60,53 @@ test("slugDoNome: o id cabe no banco de conversas, com o prefixo de número e co
   assert.equal(new Set(repetidos).size, 12);
   for (const id of repetidos) assert.equal(cabe(id), id);
   assert.ok(idValido(slugDoNome(`1${" b".repeat(20)}`, []))); });
-test("a Revy não se apaga e não muda de id", () => { const r = tmp(); assert.throws(() => apagarAgente(r, "revy"), (e) => e.status === 400); });
-test("editar a Revy grava nome e instruções, e contas continua 'todas'", () => {
+test("Revy cannot be deleted nor change id", () => { const r = tmp(); assert.throws(() => apagarAgente(r, "revy"), (e) => e.status === 400); });
+test("editing Revy writes name and instructions, and contas stays 'todas'", () => {
   const r = tmp(); salvarAgente(r, "revy", { ...ok, nome: "Jarvis", contas: ["github"] });
   assert.equal(lerAgentes(r).revy.nome, "Jarvis"); assert.equal(lerAgentes(r).revy.contas, "todas"); });
-test("salvar e apagar um agente comum", () => {
+test("save and delete a common agent", () => {
   const r = tmp(); const { id } = criarAgente(r, ok, 5);
   const s = salvarAgente(r, id, { ...ok, nome: "Outro" });
   assert.equal(s.agente.nome, "Outro"); assert.equal(s.agente.criadoEm, new Date(5).toISOString()); assert.equal(s.arquivo, "config/agentes.json");
   assert.equal(apagarAgente(r, id).arquivo, "config/agentes.json"); assert.deepEqual(Object.keys(lerAgentes(r)), ["revy"]);
   assert.throws(() => apagarAgente(r, id), (e) => e.status === 404);
   assert.throws(() => salvarAgente(r, "nao-existe", ok), (e) => e.status === 404); });
-test("ida e volta", () => {
+test("round trip", () => {
   assert.equal(idDaEntrada("ana", "revy"), "ana"); assert.equal(idDaEntrada("joao-pedro", "financas"), "joao-pedro--financas");
   assert.equal(pessoaDaEntrada("joao-pedro--financas"), "joao-pedro"); assert.equal(agenteDaEntrada("joao-pedro"), "revy"); });
-test("idValido recusa hífen no fim e hífen duplo", () => {
+test("idValido refuses trailing and double hyphen", () => {
   assert.equal(idValido("x-"), false); assert.equal(idValido("x--y"), false); assert.equal(idValido("x-y"), true); });
 
-test("lê o arquivo no formato do spec: revy mais financas, sem chave 'agentes'", () => {
+test("reads file in spec format: revy plus financas, without 'agentes' key", () => {
   const r = tmp();
   escrever(r, "config/agentes.json", JSON.stringify({ agentes: { financas: { nome: "Finanças", personagem: "financas", faz: "x", instrucoes: "y", modelo: "openclaw", contas: ["github"], criadoEm: "2026-12-09T10:00:00.000Z" } } }));
   assert.deepEqual(Object.keys(lerAgentes(r)), ["revy", "financas"]); });
-test("criar grava sob 'agentes' com criadoEm ISO e preserva outras chaves da raiz", () => {
+test("criar writes under 'agentes' with ISO criadoEm and preserves other root keys", () => {
   const r = tmp(); escrever(r, "config/agentes.json", JSON.stringify({ versao: 1 }));
   criarAgente(r, { ...ok, nome: "Finanças", personagem: "financas" }, Date.UTC(2026, 11, 9, 10));
   const cru = JSON.parse(readFileSync(join(r, "config/agentes.json"), "utf8"));
   assert.equal(cru.versao, 1); assert.equal(cru.agentes.financas.criadoEm, "2026-12-09T10:00:00.000Z"); assert.equal(cru.financas, undefined); });
-test("raiz não objeto ou 'agentes' que não é objeto lançam com o caminho", () => {
+test("non-object root or non-object 'agentes' throw with path", () => {
   for (const ruim of ["null", "[]", '{"agentes":[]}', '{"agentes":"x"}']) {
     const r = tmp(); escrever(r, "config/agentes.json", ruim);
     assert.throws(() => lerAgentes(r), /config\/agentes\.json/, ruim); }
   const r = tmp(); escrever(r, "config/agentes.json", "{}"); assert.deepEqual(Object.keys(lerAgentes(r)), ["revy"]); });
 
-test("lerAgentes ignora entradas com id inválido ou valor que não é objeto", () => {
+test("lerAgentes ignores entries with invalid id or non-object value", () => {
   const r = tmp(); const v = { ...ok, criadoEm: "2026-12-09T10:00:00.000Z" };
   escrever(r, "config/agentes.json", JSON.stringify({ agentes: { ok: v, "a*b": v, x: "texto", x__y: v, "a--b": v } }));
   assert.deepEqual(Object.keys(lerAgentes(r)), ["revy", "ok"]);
   criarAgente(r, ok); // a escrita preserva as entradas cruas
   assert.ok("a*b" in JSON.parse(readFileSync(join(r, "config/agentes.json"), "utf8")).agentes); });
 
-test("aceita id de conta Composio de 100 caracteres (o mesmo limite do registro de donas)", () => {
+test("accepts 100-character Composio account id (same limit as owners registry)", () => {
   const id = "ca_" + "a".repeat(97);
   assert.equal(id.length, 100);
   assert.deepEqual(validarAgente({ ...ok, contas: [id] }).contas, [id]);
 });
-test("aceita a conta especial timesheet", () => { assert.deepEqual(validarAgente({ ...ok, contas: ["timesheet"] }).contas, ["timesheet"]); });
+test("accepts timesheet special account", () => { assert.deepEqual(validarAgente({ ...ok, contas: ["timesheet"] }).contas, ["timesheet"]); });
 
-test("esteira: o bloco do agente é validado e guardado, sem depender de modelo; {} guarda o padrão; repos antigo some", () => {
+test("esteira: agent block is validated and stored, without depending on model; {} stores default; old repos vanishes", () => {
   const r = tmp(); const claude = { ...ok, nome: "Dev", modelo: "claude" };
   const { id } = criarAgente(r, { ...claude, esteira: { repos: [{ repo: "a/b", projeto: "p" }] } });
   assert.deepEqual(lerAgentes(r)[id].esteira, { ...ESTEIRA_PADRAO, chat: true });
@@ -115,7 +115,7 @@ test("esteira: o bloco do agente é validado e guardado, sem depender de modelo;
   assert.deepEqual(lerAgentes(r)[outro.id].esteira, { ...ESTEIRA_PADRAO, chat: true });
   assert.throws(() => validarAgente({ ...claude, esteira: { freios: { voltas: 0 } } }), (e) => e.status === 400);
 });
-test("esteira: salvar a esteira sem freios (o painel não os edita) mantém os gravados, e sem gravados vale o padrão", () => {
+test("esteira: saving without brakes (dashboard does not edit them) keeps stored ones, and without stored default counts", () => {
   const r = tmp(); const dev = { ...ok, nome: "Dev" };
   const { id } = criarAgente(r, { ...dev, esteira: { freios: { voltas: 7, mesmaFalha: 9 } } });
   salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false }, repos: [] } });
@@ -128,14 +128,14 @@ test("esteira: salvar a esteira sem freios (o painel não os edita) mantém os g
   salvarAgente(r, outro, { ...dev, nome: "Outro", esteira: { repos: [] } });
   assert.deepEqual(lerAgentes(r)[outro].esteira.freios, ESTEIRA_PADRAO.freios);
 });
-test("esteira: Desenvolvedor novo nasce com o chat das tarefas; chat: false o deixa sem, e agente comum não ganha esteira", () => {
+test("esteira: new Developer is born with task chat; chat: false leaves it without, and common agent gets no pipeline", () => {
   const r = tmp(), dev = { ...ok, nome: "Dev Novo" };
   assert.equal(criarAgente(r, { ...dev, esteira: {} }).agente.esteira.chat, true);
   assert.equal("chat" in criarAgente(r, { ...dev, esteira: { chat: false } }).agente.esteira, false);
   assert.equal(criarAgente(r, dev).agente.esteira, undefined);
 });
 
-test("esteira: o chat ligado no arquivo fica quando a tela salva sem falar dele, e chat: false o desliga", () => {
+test("esteira: chat on in file stays when screen saves without mentioning it, and chat: false turns it off", () => {
   const r = tmp(); const dev = { ...ok, nome: "Dev" };
   const { id } = criarAgente(r, { ...dev, esteira: { chat: true } });
   salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false } } });
@@ -143,7 +143,7 @@ test("esteira: o chat ligado no arquivo fica quando a tela salva sem falar dele,
   salvarAgente(r, id, { ...dev, esteira: { chat: false } });
   assert.equal("chat" in lerAgentes(r)[id].esteira, false);
 });
-test("esteira: o bloco vale sem modelo e com qualquer modelo antigo, e salvar sem o bloco mantém o gravado", () => {
+test("esteira: block counts without model and with any old model, and saving without block keeps stored", () => {
   const r = tmp(); const dev = { ...ok, nome: "Dev" };
   assert.equal("modelo" in dev, false);
   const { id } = criarAgente(r, { ...dev, esteira: { freios: { voltas: 7 } } });
@@ -158,7 +158,7 @@ test("esteira: o bloco vale sem modelo e com qualquer modelo antigo, e salvar se
   assert.equal("repos" in validarAgente({ ...ok, modelo: "openclaw", esteira: {} }).esteira, false);
   assert.equal(validarAgente({ ...ok }).esteira, undefined);
 });
-test("agente gravado com modelo antigo continua carregando, com a esteira dele", () => {
+test("agent stored with old model keeps loading, with its pipeline", () => {
   const r = tmp();
   escrever(r, "config/agentes.json", JSON.stringify({ agentes: { dev: { nome: "Dev", personagem: "trabalho", faz: "", instrucoes: "", modelo: "openclaw", contas: [], esteira: { freios: { voltas: 7 } }, criadoEm: "2026-12-09T10:00:00.000Z" } } }));
   const a = lerAgentes(r).dev;
@@ -167,7 +167,7 @@ test("agente gravado com modelo antigo continua carregando, com a esteira dele",
   assert.equal("modelo" in lerAgentes(r).revy, false);
 });
 
-test("esteira gravada inválida lê como o padrão e avisa; a válida volta igual", (t) => {
+test("stored invalid esteira reads as default and warns; valid one returns equal", (t) => {
   const r = tmp(); const av = []; t.mock.method(console, "warn", (m) => av.push(m));
   const valida = { ...ESTEIRA_PADRAO, freios: { ...ESTEIRA_PADRAO.freios, voltas: 7 } };
   const base = { nome: "Dev", personagem: "carreira", faz: "", instrucoes: "", modelo: "claude", contas: [] };
@@ -181,10 +181,10 @@ test("esteira gravada inválida lê como o padrão e avisa; a válida volta igua
   assert.deepEqual(lerAgentes(r).ruim.esteira, ESTEIRA_PADRAO);
 });
 
-test("bot: nomes da conta e da variável saem do id", () => {
+test("bot: account and variable names come from id", () => {
   assert.equal(variavelDoBot("financas-pessoais"), "TELEGRAM_BOT_TOKEN_FINANCAS_PESSOAIS");
   assert.equal(contaDoBot("financas"), "agente-financas"); });
-test("bot: definirBot grava, salvarAgente sem telegram mantém, null tira", () => {
+test("bot: definirBot writes, salvarAgente without telegram keeps, null removes", () => {
   const r = tmp(); const { id } = criarAgente(r, ok, 5);
   assert.equal(definirBot(r, id, { usuario: "financas_k3f9_bot", id: 777 }).arquivo, "config/agentes.json");
   salvarAgente(r, id, { ...ok, nome: "Outro" });
@@ -192,24 +192,24 @@ test("bot: definirBot grava, salvarAgente sem telegram mantém, null tira", () =
   assert.deepEqual(botDoAgente(lerAgentes(r)[id]), { usuario: "financas_k3f9_bot", id: 777 });
   definirBot(r, id, null);
   assert.equal(lerAgentes(r)[id].telegram, undefined); assert.equal(lerAgentes(r)[id].nome, "Outro"); });
-test("bot: Revy dá 400, agente que não existe dá 404, bot inválido dá 400", () => {
+test("bot: Revy gives 400, missing agent gives 404, invalid bot gives 400", () => {
   const r = tmp(); const { id } = criarAgente(r, ok, 5);
   assert.throws(() => definirBot(r, "revy", { usuario: "revy_k3f9_bot", id: 1 }), (e) => e.status === 400);
   assert.throws(() => definirBot(r, "nao-existe", null), (e) => e.status === 404);
   assert.throws(() => definirBot(r, id, { usuario: "x", id: 1 }), (e) => e.status === 400); });
-test("bot: botDoAgente recusa usuário ou id fora do formato", () => {
+test("bot: botDoAgente refuses user or id out of format", () => {
   assert.equal(botDoAgente({ telegram: { usuario: "x", id: -1 } }), null);
   assert.equal(botDoAgente({ telegram: { usuario: "ana_k3f9_bot", id: 1.5 } }), null);
   assert.equal(botDoAgente({}), null);
   assert.deepEqual(botDoAgente({ telegram: { usuario: "ana_k3f9_bot", id: 5 } }), { usuario: "ana_k3f9_bot", id: 5 }); });
 
-test("tipoDoAgente sai dos blocos; os dois juntos são recusados", () => {
+test("tipoDoAgente comes from blocks; both together are refused", () => {
   assert.equal(tipoDoAgente({ esteira: {} }), "desenvolvedor");
   assert.equal(tipoDoAgente({ prospeccao: {} }), "prospeccao");
   assert.equal(tipoDoAgente({}), "comum");
   assert.throws(() => validarAgente({ ...ok, esteira: {}, prospeccao: {} }), (e) => e.status === 400 && /dois tipos/.test(e.message));
 });
-test("salvar com o bloco de um tipo num agente que já é do outro é recusado e nada muda", () => {
+test("saving with block of one type on agent already of other is refused and nothing changes", () => {
   const r = tmp();
   for (const [tem, manda] of [["prospeccao", "esteira"], ["esteira", "prospeccao"]]) {
     const { id } = criarAgente(r, { ...ok, nome: tem, [tem]: {} }), antes = lerAgentes(r)[id];
@@ -218,7 +218,7 @@ test("salvar com o bloco de um tipo num agente que já é do outro é recusado e
     salvarAgente(r, id, { ...ok, nome: tem, [tem]: {} });
   }
 });
-test("prospeccao: o bloco é validado e guardado; {} guarda o padrão; bloco ruim recusa", () => {
+test("prospeccao: block is validated and stored; {} stores default; bad block refuses", () => {
   const r = tmp();
   const { id } = criarAgente(r, { ...ok, prospeccao: { fila: { notaMin: 4.5 } } });
   assert.equal(lerAgentes(r)[id].prospeccao.fila.notaMin, 4.5);
@@ -227,7 +227,7 @@ test("prospeccao: o bloco é validado e guardado; {} guarda o padrão; bloco rui
   assert.equal(validarAgente(ok).prospeccao, undefined);
   assert.throws(() => validarAgente({ ...ok, prospeccao: { x: 1 } }), (e) => e.status === 400);
 });
-test("prospeccao: salvar sem o bloco preserva o gravado; bloco inválido no arquivo vale o padrão e não lança", (t) => {
+test("prospeccao: saving without block preserves stored; invalid block in file takes default and does not throw", (t) => {
   const r = tmp();
   const { id } = criarAgente(r, { ...ok, prospeccao: { busca: { profundidade: 7 } } });
   salvarAgente(r, id, { ...ok, nome: "Outro nome" });
@@ -242,14 +242,14 @@ test("prospeccao: salvar sem o bloco preserva o gravado; bloco inválido no arqu
   assert.deepEqual(lerAgentes(r).p.prospeccao, PROSPECCAO_PADRAO);
 });
 
-test("semContas: ausente vira [], só strings válidas ficam, outro agente não tem", () => {
+test("semContas: missing becomes [], only valid strings stay, other agent has none", () => {
   const r = tmp();
   assert.deepEqual(lerAgentes(r).revy.semContas, []);
   escrever(r, "config/agentes.json", JSON.stringify({ agentes: { revy: { semContas: ["gmail_meu", "navegador", "../x", 3, null, "gmail_meu"] }, x: { nome: "X", semContas: ["gmail_meu"] } } }));
   assert.deepEqual(lerAgentes(r).revy.semContas, ["gmail_meu", "navegador"]);
   assert.equal(lerAgentes(r).revy.contas, "todas");
 });
-test("salvarAgente da Revy grava semContas e mantém contas 'todas'; outro agente descarta semContas", () => {
+test("salvarAgente of Revy writes semContas and keeps contas 'todas'; other agent drops semContas", () => {
   const r = tmp();
   const dados = { nome: "Revy", personagem: "revy", faz: "", instrucoes: "", contas: [] };
   salvarAgente(r, "revy", { ...dados, semContas: ["gmail_meu", "timesheet"] });
@@ -262,7 +262,7 @@ test("salvarAgente da Revy grava semContas e mantém contas 'todas'; outro agent
   assert.equal(JSON.parse(readFileSync(join(r, "config/agentes.json"), "utf8")).agentes[id].semContas, undefined);
 });
 
-test("agente criado agora falta se apresentar; a Revy e os antigos não", () => {
+test("agent created now still has to introduce itself; Revy and old ones do not", () => {
   const r = tmp();
   escrever(r, "config/agentes.json", JSON.stringify({ agentes: { antigo: { ...ok, nome: "Antigo" } } }));
   const { id, agente } = criarAgente(r, ok);
@@ -271,7 +271,7 @@ test("agente criado agora falta se apresentar; a Revy e os antigos não", () => 
   assert.equal(lerAgentes(r).antigo.faltaSeApresentar, undefined);
   assert.equal(lerAgentes(r).revy.faltaSeApresentar, undefined);
 });
-test("reivindicar a apresentação vale uma vez; sem fala em 10 min vale de novo; concluir tira a marca; salvar não a perde", () => {
+test("claiming introduction works once; without talk in 10 min works again; concluding removes mark; saving does not lose it", () => {
   const r = tmp(); const { id } = criarAgente(r, ok);
   salvarAgente(r, id, { ...ok, faz: "outra coisa" });
   assert.equal(lerAgentes(r)[id].faltaSeApresentar, true);
@@ -287,7 +287,7 @@ test("reivindicar a apresentação vale uma vez; sem fala em 10 min vale de novo
   assert.equal(reivindicarApresentacao(r, "revy"), false); assert.equal(reivindicarApresentacao(r, "nao-existe"), false);
 });
 
-test("papel, grupo e aprende: opcionais, com limite, uma linha só; vazio e falso ficam fora do registro", () => {
+test("role, group and aprende: optional, with limit, one line only; empty and false stay out of record", () => {
   const a = validarAgente({ ...ok, papel: "  Pesquisador ", grupo: "Meu \n trabalho", aprende: true });
   assert.deepEqual([a.papel, a.grupo, a.aprende], ["Pesquisador", "Meu trabalho", true]);
   const vazio = validarAgente({ ...ok, papel: " ", grupo: "", aprende: false });
@@ -298,7 +298,7 @@ test("papel, grupo e aprende: opcionais, com limite, uma linha só; vazio e fals
   assert.equal(validarAgente({ ...ok, aprende: true, prospeccao: {} }).aprende, true);
   assert.equal("aprende" in validarAgente({ ...ok, esteira: {} }), false);
 });
-test("definirAprende mexe só na chave: o resto da ficha fica; esteira, id errado e valor errado são recusados", () => {
+test("definirAprende touches only the key: rest of record stays; pipeline, wrong id and wrong value are refused", () => {
   const r = tmp(); const { id, agente: antes } = criarAgente(r, { ...ok, papel: "Coach", instrucoes: "Seja breve." });
   assert.deepEqual(definirAprende(r, id, true).agente, { ...antes, aprende: true });
   assert.deepEqual(definirAprende(r, id, false).agente, antes);
@@ -307,7 +307,7 @@ test("definirAprende mexe só na chave: o resto da ficha fica; esteira, id errad
   assert.throws(() => definirAprende(r, "fantasma", true), (e) => e.status === 404);
   assert.throws(() => definirAprende(r, "../x", true), (e) => e.status === 404);
 });
-test("Aprende no Desenvolvedor e na Prospecção (id inventado): quem já existe fica desligado; a chave liga, salva e desliga", () => {
+test("Learns on Developer and Prospecting (invented id): existing one stays off; key turns on, saves and off", () => {
   const r = tmp();
   const { id: dev } = criarAgente(r, { ...ok, nome: "Zq Programa 913", esteira: {} });
   const { id: leads } = criarAgente(r, { ...ok, nome: "Zq Leads 77", prospeccao: {} });
@@ -322,7 +322,7 @@ test("Aprende no Desenvolvedor e na Prospecção (id inventado): quem já existe
   assert.ok(lerAgentes(r)[dev].esteira, "a esteira segue no registro");
   assert.ok(lerAgentes(r)[leads].prospeccao, "a prospecção segue no registro");
 });
-test("definirCor grava a cor da conversa (#rrggbb, minúscula); null tira; vale para a Revy; salvar pela ficha não apaga", () => {
+test("definirCor stores conversation color (#rrggbb, lowercase); null removes; counts for Revy; saving by record does not erase", () => {
   const r = tmp(); const { id, agente: antes } = criarAgente(r, ok);
   assert.deepEqual(definirCor(r, id, "#4F7DF3").agente, { ...antes, cor: "#4f7df3" });
   assert.equal(lerAgentes(r)[id].cor, "#4f7df3");
@@ -335,7 +335,7 @@ test("definirCor grava a cor da conversa (#rrggbb, minúscula); null tira; vale 
   assert.throws(() => definirCor(r, "fantasma", "#4f7df3"), (e) => e.status === 404);
   assert.throws(() => definirCor(r, "../x", "#4f7df3"), (e) => e.status === 404);
 });
-test("salvar sem papel, grupo e aprende mantém os gravados; vazio e falso tiram; a Revy não tem grupo", () => {
+test("saving without role, group and aprende keeps stored; empty and false remove; Revy has no group", () => {
   const r = tmp(); criarAgente(r, { ...ok, papel: "Coach", grupo: "Pessoal", aprende: true });
   let a = salvarAgente(r, "carreira", ok).agente;
   assert.deepEqual([a.papel, a.grupo, a.aprende], ["Coach", "Pessoal", true]);
@@ -345,7 +345,7 @@ test("salvar sem papel, grupo e aprende mantém os gravados; vazio e falso tiram
   assert.deepEqual([revy.papel, revy.grupo, revy.aprende], ["Chefe", undefined, true]);
 });
 
-test("prospeccao: a conta do Claude escolhida precisa existir no registro (lerContas); o modelo só DeepSeek, Ember ou Claude", () => {
+test("prospeccao: chosen Claude account must exist in registry (lerContas); model only DeepSeek, Ember or Claude", () => {
   const r = tmp();
   // Without the accounts module, the registry only has the personal one.
   assert.throws(() => criarAgente(r, { ...ok, prospeccao: { modelo: "claude-code", conta: "loja" } }), (e) => e.status === 400 && /conta da prospecção não existe: loja/.test(e.message));
@@ -369,7 +369,7 @@ test("prospeccao: a conta do Claude escolhida precisa existir no registro (lerCo
 });
 
 // One number per agent: the `whatsapp` key only changes by definirNumeroDoAgente; the sheet neither sends nor erases it.
-test("definirNumeroDoAgente liga e tira só a chave; a Revy e quem não existe recusam; salvar não apaga nem a ficha liga", () => {
+test("definirNumeroDoAgente sets and removes only the key; Revy and nonexistent refuse; saving does not erase nor record turns on", () => {
   const r = tmp(); const { id } = criarAgente(r, { ...ok, nome: "Zq Teste" });
   definirNumeroDoAgente(r, id, true);
   assert.equal(lerAgentes(r)[id].whatsapp, true);

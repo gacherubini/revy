@@ -6,7 +6,7 @@ import { inserirLead } from "./leads.mjs";
 
 const lead = (b) => inserirLead(b, { agente: "vendas", canal: "whatsapp", nome: "Zuki", telefone: "+5551999990001", chaveTelefone: "5199990001" });
 
-test("dois avisos do mesmo lead e tipo são um só; visto e nova chegada abrem outro", { skip: semBanco }, async (t) => {
+test("two notices of same lead and type are one; seen and new arrival open another", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const l = await lead(b);
   const a = await avisar(b, { agente: "vendas", lead: l, tipo: "respondeu" });
@@ -19,14 +19,14 @@ test("dois avisos do mesmo lead e tipo são um só; visto e nova chegada abrem o
   assert.notEqual(d.id, a.id);
 });
 
-test("o aviso do agente (sem lead) também não duplica", { skip: semBanco }, async (t) => {
+test("agent notice (leadless) does not duplicate either", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const a = await avisar(b, { agente: "vendas", tipo: "desconectado" });
   assert.equal((await avisar(b, { agente: "vendas", tipo: "desconectado" })).novo, false);
   assert.equal(a.novo, true);
 });
 
-test("o texto enviado ao Telegram não leva o telefone", async () => {
+test("text sent to Telegram carries no phone", async () => {
   const SENTINELA = "+5551999900077";
   const enviadas = [];
   const texto = textoDoAviso("respondeu", { nomeExibicao: "Zuki" });

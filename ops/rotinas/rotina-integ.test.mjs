@@ -44,7 +44,7 @@ async function ate(cond, ms = 20_000) {
   }
 }
 
-test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { skip: pular, timeout: 120_000 }, async (t) => {
+test("real hook -> registry -> watchdog -> alvoDoSim -> yes releases hook", { skip: pular, timeout: 120_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const registro = registroNoBanco(async () => banco);
   const raiz = mkdtempSync(join(tmpdir(), "integ-raiz-")), reposDir = mkdtempSync(join(tmpdir(), "integ-repos-"));

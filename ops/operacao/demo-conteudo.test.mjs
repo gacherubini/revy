@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 for (const idioma of ["pt", "en"]) {
 const lerConteudo = () => lerPasta(pastaDaDemo(idioma));
 
-test(`${idioma}: a dona é a marina, e o escritório parece cheio`, () => {
+test(`${idioma}: owner is marina, and office looks full`, () => {
   const c = lerConteudo();
   assert.equal(c.dono, "marina");
   const minimo = { pessoas: 6, agentes: 7, projetos: 7, skills: 4, memoria: 12, rotinas: 9, propostas: 5, conversas: 30 };
@@ -21,7 +21,7 @@ test(`${idioma}: a dona é a marina, e o escritório parece cheio`, () => {
   assert.deepEqual(Object.keys(c.pessoas).filter((p) => c.pessoas[p].dono === true), ["marina"]);
 });
 
-test(`${idioma}: conversas: ids únicos, horários diferentes e de expediente, começam por quem pede e terminam na resposta`, () => {
+test(`${idioma}: conversations: unique ids, different business-hour times, start by requester and end with answer`, () => {
   const { conversas, pessoas, agentes, projetos } = lerConteudo();
   assert.equal(new Set(conversas.map((c) => c.id)).size, conversas.length);
   assert.equal(new Set(conversas.map((c) => c.titulo)).size, conversas.length);
@@ -41,7 +41,7 @@ test(`${idioma}: conversas: ids únicos, horários diferentes e de expediente, c
   }
 });
 
-test(`${idioma}: todo agente tem ao menos três conversas da dona`, () => {
+test(`${idioma}: every agent has at least three owner conversations`, () => {
   const { agentes, conversas, dono } = lerConteudo();
   for (const a of agentes) {
     assert.ok(PERSONAGENS.includes(a.personagem), a.personagem);
@@ -49,7 +49,7 @@ test(`${idioma}: todo agente tem ao menos três conversas da dona`, () => {
   }
 });
 
-test(`${idioma}: o resumo de cada projeto aparece preenchido, e nada fica escondido na tela`, () => {
+test(`${idioma}: each project summary shows filled, and nothing hidden on screen`, () => {
   for (const { nome, memoria } of lerConteudo().projetos) {
     for (const tipo of ["responsável", "etapa", "prazo"]) assert.equal(memoria.filter((m) => m.tipo === tipo).length, 1, `${nome}: ${tipo}`);
     assert.ok(memoria.find((m) => m.tipo === "prazo").emDias > 0, nome);
@@ -58,7 +58,7 @@ test(`${idioma}: o resumo de cada projeto aparece preenchido, e nada fica escond
   }
 });
 
-test(`${idioma}: nada repetido: nomes, fatos e propostas são únicos`, () => {
+test(`${idioma}: nothing repeated: names, facts and proposals unique`, () => {
   const { agentes, projetos, skills, rotinas, memoria, propostas } = lerConteudo();
   const unicos = (nome, lista) => assert.equal(new Set(lista).size, lista.length, nome);
   for (const [nome, lista] of Object.entries({ agentes, projetos, skills, rotinas })) unicos(nome, lista.map((x) => x.nome));
@@ -66,7 +66,7 @@ test(`${idioma}: nada repetido: nomes, fatos e propostas são únicos`, () => {
   unicos("propostas", propostas.map((p) => p.texto));
 });
 
-test(`${idioma}: rotinas com horário que o timer aceita; projetos e propostas só com gente da equipe`, () => {
+test(`${idioma}: routines with time timer accepts; projects and proposals only with team people`, () => {
   const { rotinas, projetos, propostas, pessoas } = lerConteudo();
   for (const r of rotinas) assert.equal(validarHorario(r.horario), r.horario);
   for (const p of projetos) for (const c of p.colaboradores) assert.ok(Object.hasOwn(pessoas, c), `${p.nome}: ${c}`);
@@ -77,13 +77,13 @@ test(`${idioma}: as skills passam no contrato`, () => {
   for (const { nome, conteudo, casos } of lerConteudo().skills) assert.deepEqual(problemasDaSkill({ nome, conteudo, casos }).erros, [], nome);
 });
 
-test(`${idioma}: o consumo de hoje deixa folga no teto do dia: quem mostra a demo ainda precisa conversar`, () => {
+test(`${idioma}: today consumption leaves slack in day cap: demo presenter still needs to chat`, () => {
   const { consumo, pessoas } = lerConteudo();
   assert.deepEqual(Object.keys(consumo).sort(), Object.keys(pessoas).sort());
   for (const [p, { usd }] of Object.entries(consumo)) assert.ok(usd > 0 && usd <= TETOS_PADRAO.usdPorDia / 3, `${p}: ${usd}`);
 });
 
-test(`${idioma}: nada de gente de verdade: e-mail e telefone de exemplo, data nenhuma fixa`, () => {
+test(`${idioma}: no real people: example email and phone, no fixed date`, () => {
   const { textos } = lerConteudo();
   const tudo = textos.join("\n");
   assert.doesNotMatch(tudo, /gustavo|gustavo|lacerda|elio|elio|revyapp/i);
@@ -94,7 +94,7 @@ test(`${idioma}: nada de gente de verdade: e-mail e telefone de exemplo, data ne
 });
 }
 
-test("as duas histórias têm a mesma forma: a mesma gente, os mesmos ids e as mesmas contagens", () => {
+test("two stories have same shape: same people, same ids and same counts", () => {
   const [pt, en] = ["pt", "en"].map((i) => lerPasta(pastaDaDemo(i)));
   assert.deepEqual(en.pessoas, pt.pessoas);
   assert.deepEqual(en.conversas.map((c) => [c.id, c.pessoa, c.mensagens.length]), pt.conversas.map((c) => [c.id, c.pessoa, c.mensagens.length]));

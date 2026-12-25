@@ -40,7 +40,7 @@ const base = {
 };
 const loja = base;
 
-test("lê a fixture do gosom", () => {
+test("reads gosom fixture", () => {
   const lojas = lerCsvGosom(readFileSync(fixture, "utf8"));
   assert.equal(lojas.length, 10);
   assert.ok(lojas.every((l) => l.id && l.nome));
@@ -49,14 +49,14 @@ test("lê a fixture do gosom", () => {
   assert.ok(lojas.some((l) => l.site === null));
 });
 
-test("parser aceita aspas, vírgula e quebra de linha em campo", () => {
+test("parser accepts quotes, comma and line break in field", () => {
   const csv = 'title,category,place_id,review_count\n"A, ""B""\nC",Cat,p1,7\r\n';
   const [l] = lerCsvGosom(csv);
   assert.equal(l.nome, 'A, "B"\nC');
   assert.equal(l.avaliacoes, 7);
 });
 
-test("cada nicho tem as próprias categorias", () => {
+test("each niche has own categories", () => {
   const b = { id: "1", telefone: "+5551999990002", avaliacoes: 30, nota: 4.8, cidade: "Porto Alegre", site: null };
   const av = (categoria, nome, n) => avaliarLoja({ ...b, categoria, nome }, { ...ctx, nicho: NICHOS[n] }).entra;
   assert.equal(av("Marmoraria", "Pedra Sul", "marmoraria"), true);
@@ -73,7 +73,7 @@ test("cada nicho tem as próprias categorias", () => {
 
 // Passes salvar (no repeated group) and still takes years on long name: several repetitions in a row.
 const PESADA = `${"\\w*".repeat(10)}!`;
-test("expressão pesada demais para no limite de tempo, com uma frase que diz o nicho", () => {
+test("too heavy expression stops at time limit, with sentence naming niche", () => {
   const n = nicho("pesado", PESADA, "nunca");
   n.nome = "Pet shop";
   validarNicho(n);
@@ -83,13 +83,13 @@ test("expressão pesada demais para no limite de tempo, com uma frase que diz o 
   assert.equal(avaliarLoja(base, vazio()).entra, true, "e a próxima conferência funciona");
 });
 
-test("o nome é conferido até 200 caracteres", () => {
+test("name checked up to 200 characters", () => {
   const n = nicho("fim", "planejad", "lápide");
   assert.equal(avaliarLoja({ ...base, nome: `${"x".repeat(194)}lápide` }, { ...ctx, nicho: n }).motivo, "categoria fora do alvo");
   assert.equal(avaliarLoja({ ...base, nome: `${"x".repeat(200)}lápide` }, { ...ctx, nicho: n }).entra, true);
 });
 
-test("critérios na ordem, com motivo", () => {
+test("criteria in order, with reason", () => {
   assert.equal(avaliarLoja(base, vazio()).entra, true);
   assert.match(avaliarLoja({ ...base, nome: "Italínea Centro" }, vazio()).motivo, /franquia/);
   assert.match(avaliarLoja({ ...base, avaliacoes: 4 }, vazio()).motivo, /avalia/);
@@ -101,7 +101,7 @@ test("critérios na ordem, com motivo", () => {
   assert.equal(avaliarLoja({ ...base, categoria: "Marceneiro", nome: "Marcenaria X" }, vazio()).entra, true);
 });
 
-test("motivos com o texto antigo", () => {
+test("reasons with old text", () => {
   const motivo = (l, c = ctx) => avaliarLoja(l, c).motivo;
   assert.equal(motivo(base), "passou nos critérios");
   assert.equal(motivo({ ...base, categoria: "Restaurante", nome: "Pizzaria" }), "categoria fora do alvo");
@@ -133,25 +133,25 @@ test("site", () => {
   assert.equal(auditarHtml(200, "<html></html>").fraco, true);
 });
 
-test("fila: sem site antes, mais avaliações primeiro", () => {
+test("queue: no site first, more reviews first", () => {
   const mk = (id, grupo, avaliacoes) => ({ loja: { ...base, id, avaliacoes }, grupo });
   const ordem = ordenarFila([mk("a", "site-fraco", 90), mk("b", "sem-site", 20), mk("c", "sem-site", 50)]);
   assert.deepEqual(ordem.map((i) => i.loja.id), ["c", "b", "a"]);
 });
 
-test("já abordada também vale por nome normalizado", () => {
+test("already approached also counts by normalized name", () => {
   const r = avaliarLoja({ ...base, nome: "  Loja  Exemplo Velha " }, { ...ctx, jaVistos: new Set(["loja exemplo velha"]) });
   assert.match(r.motivo, /abordada/);
 });
 
-test("região: só cidades aceitas", () => {
+test("region: accepted cities only", () => {
   assert.equal(avaliarLoja({ ...base, cidade: "Sao Leopoldo" }, vazio()).entra, true);
   assert.match(avaliarLoja({ ...base, cidade: "Caxias do Sul" }, vazio()).motivo, /região/);
   assert.match(avaliarLoja({ ...base, cidade: "" }, vazio()).motivo, /região/);
   assert.equal(avaliarLoja({ ...base, cidade: "porto alegre" }, vazio()).entra, true);
 });
 
-test("categoria: precisa de sinal de planejado/marcenaria e corta montagem/restauração", () => {
+test("category: needs custom/joinery sign and cuts assembly/restoration", () => {
   const av = (nome, categoria) => avaliarLoja({ ...base, nome, categoria }, vazio());
   assert.match(av("TL Moveis Montagem e Desmontagem", "Loja de móveis planejados").motivo, /categoria/);
   assert.match(av("LN Montador de Móveis", "Marceneiro").motivo, /categoria/);
@@ -170,29 +170,29 @@ test("franquias casam palavra inteira", () => {
   assert.equal(av("Favoritas Planejados").entra, true);
 });
 
-test("franquia com caractere de regex casa como texto", () => {
+test("franchise with regex character matches as text", () => {
   const listas = { ...LISTAS, franquias: ["a+b (sul)"] };
   assert.equal(avaliarLoja({ ...base, nome: "A+B (Sul) Planejados" }, { ...ctx, listas }).motivo, "franquia");
   assert.equal(avaliarLoja({ ...base, nome: "Aab Sul Planejados" }, { ...ctx, listas }).entra, true);
 });
 
-test("lerCsvGosom lê nota e foto", () => {
+test("lerCsvGosom reads rating and photo", () => {
   const [l] = lerCsvGosom(readFileSync(fixture, "utf8"));
   assert.equal(typeof l.nota, "number");
   assert.ok(l.foto === null || l.foto.startsWith("https://"));
 });
-test("nota abaixo de 4 sai da fila", () => {
+test("rating below 4 leaves queue", () => {
   assert.deepEqual(avaliarLoja({ ...base, nota: 3.9 }, vazio()), { entra: false, motivo: "nota baixa" });
   assert.equal(avaliarLoja({ ...base, nota: 4 }, vazio()).entra, true);
   assert.deepEqual(avaliarLoja({ ...base, nota: 0 }, vazio()), { entra: false, motivo: "nota baixa" });
 });
-test("fotoGrande troca o tamanho da miniatura do Google", () => {
+test("fotoGrande swaps Google thumbnail size", () => {
   assert.equal(fotoGrande("https://lh3.googleusercontent.com/x/AB=w408-h521-k-no"), "https://lh3.googleusercontent.com/x/AB=w1200-h900-k-no");
   assert.equal(fotoGrande(""), null);
   assert.equal(fotoGrande("https://outra.com/a.jpg"), "https://outra.com/a.jpg");
 });
 
-test("completarFila preenche quem está na fila e corta nota baixa", () => {
+test("completarFila fills queued and cuts low rating", () => {
   const leads = [
     { id: 1, placeId: "a", etapa: "fila" }, { id: 2, placeId: "b", etapa: "fila" }, { id: 3, placeId: "c", etapa: "abordada" },
   ];
@@ -213,12 +213,12 @@ test("completarFila preenche quem está na fila e corta nota baixa", () => {
 
 // --- novos ---
 
-test("telefone já visto sai como 'telefone repetido', depois de 'já abordada'", () => {
+test("already seen phone leaves as 'telefone repetido', after 'já abordada'", () => {
   assert.equal(avaliarLoja(loja, { ...ctx, jaVistos: new Set(["tel:5199990001"]) }).motivo, "telefone repetido");
   assert.equal(avaliarLoja(loja, { ...ctx, jaVistos: new Set(["1", "tel:5199990001"]) }).motivo, "já abordada");
 });
 
-test("listas.ignorar corta por trecho do nome como 'já abordada', antes de qualquer critério", () => {
+test("listas.ignorar cuts by name excerpt as 'já abordada', before any criterion", () => {
   const listas = { ...LISTAS, ignorar: ["Exemplo  Isca", "loja modelo"] };
   const av = (l) => avaliarLoja(l, { ...ctx, listas });
   assert.equal(av({ ...base, nome: "Marcenaria Exemplo Isca Planejados" }).motivo, "já abordada");
@@ -226,7 +226,7 @@ test("listas.ignorar corta por trecho do nome como 'já abordada', antes de qual
   assert.equal(av(base).entra, true);
 });
 
-test("limites: o nicho vale sobre os do agente", () => {
+test("limits: niche beats agent's", () => {
   const limites = { notaMin: 4, avaliacoesMin: 15, exigeCelular: true };
   const n = { ...NICHOS.moveis, notaMin: 4.5, avaliacoesMin: 5, exigeCelular: false };
   const c = { ...ctx, nicho: n, limites };
@@ -236,7 +236,7 @@ test("limites: o nicho vale sobre os do agente", () => {
   assert.equal(avaliarLoja({ ...base, avaliacoes: 20 }, { ...ctx, limites: { ...limites, avaliacoesMin: 30 } }).motivo, "poucas avaliações");
 });
 
-test("região vazia não filtra; preenchida filtra como o antigo", () => {
+test("empty region does not filter; filled filters as old", () => {
   const semRegiao = { ...ctx, listas: { ...LISTAS, regiao: [] } };
   for (const cidade of ["Caxias do Sul", "", "Porto Alegre"]) assert.equal(avaliarLoja({ ...base, cidade }, semRegiao).entra, true, cidade);
   assert.equal(avaliarLoja({ ...base, cidade: "Caxias do Sul" }, { ...ctx, listas: { ...LISTAS, regiao: undefined } }).entra, true);
@@ -245,7 +245,7 @@ test("região vazia não filtra; preenchida filtra como o antigo", () => {
   assert.equal(avaliarLoja({ ...base, cidade: "Sao Leopoldo" }, ctx).entra, true);
 });
 
-test("limites: nicho, depois o bloco do agente, depois o padrão (4 / 15)", () => {
+test("limits: niche, then agent block, then default (4 / 15)", () => {
   assert.equal(avaliarLoja({ ...base, nota: 3.9 }, { ...ctx, limites: undefined }).motivo, "nota baixa");
   assert.equal(avaliarLoja({ ...base, avaliacoes: 14 }, { ...ctx, limites: undefined }).motivo, "poucas avaliações");
   assert.equal(avaliarLoja({ ...base, avaliacoes: 14 }, { ...ctx, limites: {} }).motivo, "poucas avaliações");
@@ -253,7 +253,7 @@ test("limites: nicho, depois o bloco do agente, depois o padrão (4 / 15)", () =
   assert.equal(avaliarLoja({ ...base, nota: 4.2 }, { ...ctx, nicho: { ...NICHOS.moveis, notaMin: 4 }, limites: { notaMin: 4.5 } }).entra, true);
 });
 
-test("completarFila corta pela nota mínima do nicho, do agente ou do padrão", () => {
+test("completarFila cuts by niche, agent or default minimum rating", () => {
   const leads = () => [{ id: 1, placeId: "a", etapa: "fila" }, { id: 2, placeId: "b", etapa: "fila" }];
   const lojas = [{ ...base, id: "a", nota: 4.3 }, { ...base, id: "b", nota: 3.9 }];
   assert.deepEqual(completarFila(leads(), lojas).cortados, [2]);
@@ -261,7 +261,7 @@ test("completarFila corta pela nota mínima do nicho, do agente ou do padrão", 
   assert.deepEqual(completarFila(leads(), lojas, { nicho: { ...NICHOS.moveis, notaMin: 3.5 }, limites: { notaMin: 4.5 } }).cortados, []);
 });
 
-test("textoDoHtml tira marcação, script e estilo e devolve só texto", () => {
+test("textoDoHtml removes markup, script and style and returns text only", () => {
   const html = '<html><head><style>p{color:red}</style><script>alert("x")</script></head>'
     + '<body><h1>Loja&nbsp;Exemplo &amp; Cia</h1><!-- nota --><p onclick="x()">Rua   Exemplo,\n 1</p><noscript>sem js</noscript></body></html>';
   assert.equal(textoDoHtml(html), "Loja Exemplo & Cia Rua Exemplo, 1");
@@ -276,7 +276,7 @@ test("ehEnderecoPublico", () => {
   assert.equal(ehEnderecoPublico("8.8.8.8"), true);
 });
 
-test("ehEnderecoPublico recusa as outras faixas e o que não é IP", () => {
+test("ehEnderecoPublico refuses other ranges and non-IP", () => {
   for (const ip of ["0.1.2.3", "100.64.0.1", "100.127.255.255", "224.0.0.1", "240.0.0.1", "255.255.255.255", "::", "fe80::1",
     "fc00::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:169.254.169.254", "exemplo.com", "", "999.1.1.1"]) {
     assert.equal(ehEnderecoPublico(ip), false, ip);
@@ -299,7 +299,7 @@ function falsoPublico(_host, opcoes, cb) {
   else cb(null, "127.0.0.1", 4);
 }
 
-test("site em loopback ou rede privada nunca é contatado", async (t) => {
+test("loopback or private network site never contacted", async (t) => {
   const s = await servidorQueConta(t);
   assert.equal((await buscarHtml(`http://127.0.0.1:${s.porta}/`)).status, 0);
   assert.equal((await buscarHtml(`http://[::ffff:127.0.0.1]:${s.porta}/`)).status, 0);
@@ -307,14 +307,14 @@ test("site em loopback ou rede privada nunca é contatado", async (t) => {
   assert.equal(s.acessos(), 0);
 });
 
-test("redirect de um host público para 127.0.0.1 é recusado no salto", async (t) => {
+test("redirect from public host to 127.0.0.1 refused at hop", async (t) => {
   const outro = await servidorQueConta(t);
   const publico = await servidorQueConta(t, (_req, res) => { res.writeHead(302, { location: `http://127.0.0.1:${outro.porta}/` }); res.end(); });
   assert.equal((await buscarHtml(`http://publico.teste:${publico.porta}/`, { lookup: falsoPublico })).status, 0);
   assert.equal(outro.acessos(), 0);
 });
 
-test("buscarHtml lê a página, segue redirect http(s) e recusa os outros esquemas", async (t) => {
+test("buscarHtml reads page, follows http(s) redirect and refuses other schemes", async (t) => {
   const s = await servidorQueConta(t, (req, res) => {
     if (req.url === "/velho") { res.writeHead(301, { location: "/novo" }); res.end(); return; }
     if (req.url === "/arquivo") { res.writeHead(302, { location: "file:///etc/hosts" }); res.end(); return; }
@@ -330,7 +330,7 @@ test("buscarHtml lê a página, segue redirect http(s) e recusa os outros esquem
   assert.equal((await buscarHtml("isso não é url")).status, 0);
 });
 
-test("buscarHtml para depois de 5 redirects", async (t) => {
+test("buscarHtml stops after 5 redirects", async (t) => {
   const s = await servidorQueConta(t, (req, res) => {
     const n = Number(req.url.slice(1)) || 0;
     res.writeHead(302, { location: `/${n + 1}` });
@@ -340,14 +340,14 @@ test("buscarHtml para depois de 5 redirects", async (t) => {
   assert.equal(s.acessos(), 6);
 });
 
-test("buscarHtml corta a página no teto de bytes", async (t) => {
+test("buscarHtml cuts page at byte cap", async (t) => {
   const s = await servidorQueConta(t, (_req, res) => res.end("x".repeat(5000)));
   const r = await buscarHtml(`http://publico.teste:${s.porta}/`, { lookup: falsoPublico, maxBytes: 1000 });
   assert.equal(r.status, 200);
   assert.equal(r.html.length, 1000);
 });
 
-test("tempo esgotado vira status 0, e status 0 ganha a segunda tentativa", async (t) => {
+test("timeout becomes status 0, and status 0 gets second try", async (t) => {
   const lento = await servidorQueConta(t, () => {});
   assert.equal((await buscarHtml(`http://publico.teste:${lento.porta}/`, { lookup: falsoPublico, tempo: 100 })).status, 0);
   assert.equal(lento.acessos(), 2);
@@ -356,7 +356,7 @@ test("tempo esgotado vira status 0, e status 0 ganha a segunda tentativa", async
   assert.equal(instavel.acessos(), 2);
 });
 
-test("status de erro do site volta sem segunda tentativa", async (t) => {
+test("site error status returns without second try", async (t) => {
   const s = await servidorQueConta(t, (_req, res) => { res.writeHead(404); res.end("nada"); });
   assert.deepEqual(await buscarHtml(`http://publico.teste:${s.porta}/`, { lookup: falsoPublico }), { status: 404, html: "nada" });
   assert.equal(s.acessos(), 1);
@@ -373,7 +373,7 @@ function espiarDescompressor(t, nome) {
 }
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-test("bomba brotli: para no teto e o descompressor morre junto, sem mais dados depois", async (t) => {
+test("brotli bomb: stops at cap and decompressor dies along, no more data after", async (t) => {
   const bomba = brotliCompressSync(Buffer.alloc(64 * 1024 * 1024), { params: { [zlibConst.BROTLI_PARAM_QUALITY]: 1 } });
   assert.ok(bomba.length < 200_000);
   const criados = espiarDescompressor(t, "createBrotliDecompress");
@@ -389,7 +389,7 @@ test("bomba brotli: para no teto e o descompressor morre junto, sem mais dados d
   assert.equal(depois, 0);
 });
 
-test("gzip torto numa conexão que fica aberta: o socket fecha logo depois da volta", async (t) => {
+test("crooked gzip on open connection: socket closes right after return", async (t) => {
   const sockets = [];
   const s = await servidorQueConta(t, (req, res) => {
     sockets.push(req.socket);

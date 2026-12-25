@@ -26,7 +26,7 @@ function comDevPreso(t, banco, extra = {}) {
   return m;
 }
 
-comBanco("com folga, até três cards andam juntos, um a mais por minuto; o quarto espera a vez", async (t, banco) => {
+comBanco("with slack, up to three cards run together, one more per minute; fourth waits", async (t, banco) => {
   const m = comDevPreso(t, banco, { freios: { processos: 3 } });
   const cs = []; for (const a of "abcd") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
   await m.minuto(0);
@@ -42,7 +42,7 @@ comBanco("com folga, até três cards andam juntos, um a mais por minuto; o quar
   await m.fim(...cs);
 });
 
-comBanco("sem folga, um card só: VPS de 8 GB, pouca memória livre, CPU ocupada, sem medida, a última vaga do chat ou freio em 1", async (t, banco) => {
+comBanco("without slack, one card only: 8 GB VPS, little free memory, busy CPU, no measure, last chat slot or brake at 1", async (t, banco) => {
   for (const [nome, extra, porque = ESPERA.lugar] of [
     ["8 GB", { recursos: async () => ({ livre: 7 * GB, total: 7.6 * GB, nucleos: 4, cpu: 0 }) }],
     ["memória", { recursos: async () => ({ ...FOLGA, livre: 4 * GB }) }, ESPERA.folga],
@@ -66,7 +66,7 @@ comBanco("sem folga, um card só: VPS de 8 GB, pouca memória livre, CPU ocupada
   }
 });
 
-comBanco("dois cards prontos juntos: o segundo diz que já vai e parte quando o intervalo entre partidas acaba, sem esperar o relógio", async (t, banco) => {
+comBanco("two ready cards together: second says it is coming and leaves when start interval ends, without waiting clock", async (t, banco) => {
   let agora = T0;
   const timers = [], m = comDevPreso(t, banco, { agora: () => agora, temporizador: { definir: (fn, ms) => { const x = { fn, ms }; timers.push(x); return x; }, limpar: () => {} } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") });
@@ -85,7 +85,7 @@ comBanco("dois cards prontos juntos: o segundo diz que já vai e parte quando o 
   await m.fim(a, b);
 });
 
-comBanco("o login expirado e o limite não são trocados pelo motivo da fila", async (t, banco) => {
+comBanco("expired login and limit not replaced by queue reason", async (t, banco) => {
   const m = comDevPreso(t, banco, { freios: { processos: 1 } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({ motivo: "login da conta x expirado" }, { spec: planoCom("src/b.mjs") });
   await m.minuto(0); await m.minuto(1);
@@ -93,7 +93,7 @@ comBanco("o login expirado e o limite não são trocados pelo motivo da fila", a
   await m.fim(a, b);
 });
 
-comBanco("dois cards do mesmo repo nos mesmos arquivos: o segundo espera com o motivo, o terceiro passa, e o segundo volta sozinho", async (t, banco) => {
+comBanco("two cards same repo same files: second waits with reason, third passes, second returns alone", async (t, banco) => {
   const m = comDevPreso(t, banco);
   const a = await m.card({}, { spec: planoCom("src/tela/a.mjs") }), b = await m.card({}, { spec: planoCom("tela/a.mjs", "src/b.mjs") }), c = await m.card({}, { spec: planoCom("src/c.mjs") });
   await m.minuto(0); await m.minuto(1);
@@ -108,7 +108,7 @@ comBanco("dois cards do mesmo repo nos mesmos arquivos: o segundo espera com o m
   await m.fim(b, c);
 });
 
-comBanco("o que a branch já mudou também conta, e o mesmo caminho noutro repo não", async (t, banco) => {
+comBanco("what branch already changed also counts, and same path in other repo does not", async (t, banco) => {
   const mudados = new Map();
   const m = comDevPreso(t, banco, { ciclo: { arquivosMudados: async ({ conversa }) => mudados.get(conversa) ?? null } });
   const a = await m.card(), b = await m.card(), c = await m.card({}, { repo: "acme/y" });
@@ -120,7 +120,7 @@ comBanco("o que a branch já mudou também conta, e o mesmo caminho noutro repo 
   await m.fim(a, b, c);
 });
 
-comBanco("sem fome: ninguém passa na frente de quem espera folga, nem mexe no arquivo que quem espera vai mexer", async (t, banco) => {
+comBanco("no starvation: nobody jumps ahead of who waits slack, nor touches file the waiting one will", async (t, banco) => {
   let agora = { ...FOLGA, livre: 3 * GB };
   const m = comDevPreso(t, banco, { recursos: async () => agora, freios: { processos: 2 } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") }), c = await m.card({}, { spec: planoCom("src/c.mjs") });
@@ -144,7 +144,7 @@ comBanco("sem fome: ninguém passa na frente de quem espera folga, nem mexe no a
   await n.fim(d, e, f);
 });
 
-comBanco("dois despachos ao mesmo tempo partem um card a mais, nunca dois", async (t, banco) => {
+comBanco("two dispatches at once start one extra card, never two", async (t, banco) => {
   const m = comDevPreso(t, banco, { freios: { processos: 3 }, agora: () => T0 + MIN });
   const cs = []; for (const a of "abc") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
   await m.minuto(0); await m.andam(cs[0]);
@@ -156,7 +156,7 @@ comBanco("dois despachos ao mesmo tempo partem um card a mais, nunca dois", asyn
   await m.fim(...cs);
 });
 
-comBanco("os dois processos da revisão contam: com três, um card na revisão deixa lugar para um só", async (t, banco) => {
+comBanco("two review processes count: with three, a card in review leaves room for one only", async (t, banco) => {
   const p = portao();
   const m = comDevPreso(t, banco, { etapas: { qa: false }, freios: { processos: 3 }, rodar: { review: async (o) => { if (o.card.numero === a.numero) await p.p; return fala(NADA); }, seguranca: async (o) => { if (o.card.numero === a.numero) await p.p; return fala(NADA); } } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") });
@@ -171,7 +171,7 @@ comBanco("os dois processos da revisão contam: com três, um card na revisão d
   await m.fim(a, b, c);
 });
 
-comBanco("card com o dono entra com dois em segundo plano, e o segundo plano não ocupa a vez dele", async (t, banco) => {
+comBanco("owner card enters with two in background, and background does not take its turn", async (t, banco) => {
   const m = comDevPreso(t, banco, { freios: { processos: 2 }, rodar: { grill: () => new Promise(() => {}) } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") });
   await m.minuto(0); await m.minuto(1);

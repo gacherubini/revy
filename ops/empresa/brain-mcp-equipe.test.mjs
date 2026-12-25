@@ -37,7 +37,7 @@ async function pedir(t, pessoa, r, env, metodo, params = {}) {
 const chamar = async (t, r, env, args) => (await pedir(t, "bia", r, env, "tools/call", { name: "perguntar_ao_agente", arguments: args })).result.content[0].text;
 const DO_ZQA = { BRAIN_MCP_SO: "equipe", BRAIN_MCP_AGENTE: "zq-a", BRAIN_MCP_CHAVE: `agent:bia--zq-a:explicit:${CONVERSA}` };
 
-test("equipe: o Claude Code do chat vê só o perguntar_ao_agente, com a Revy e os agentes da pessoa no texto", async (t) => {
+test("equipe: chat Claude Code sees only perguntar_ao_agente, with Revy and person agents in text", async (t) => {
   const r = montar(t);
   const { tools } = (await pedir(t, "bia", r, DO_ZQA, "tools/list")).result;
   assert.deepEqual(tools.map((x) => x.name), ["perguntar_ao_agente"]);
@@ -48,7 +48,7 @@ test("equipe: o Claude Code do chat vê só o perguntar_ao_agente, com a Revy e 
   assert.deepEqual(Object.keys(tools[0].inputSchema.properties), ["agente", "pedido"]);
 });
 
-test("equipe: quem pergunta vem do ambiente; chave, sessão e turno nos argumentos não contam", async (t) => {
+test("equipe: asker comes from environment; key, session and turn in arguments do not count", async (t) => {
   const r = montar(t);
   // If the forged key (Revy's) counted, zq-a would be a valid target. Environment one counts: zq-a asks itself.
   const forjada = { agente: "zq-a", pedido: "x", chave: "agent:bia:telegram:direct:1", sessao: "s", turno: "t" };
@@ -60,7 +60,7 @@ test("equipe: quem pergunta vem do ambiente; chave, sessão e turno nos argument
   assert.equal(existsSync(join(r, "privado")), false);
 });
 
-test("gateway: chave de outra pessoa nos argumentos (sem o gancho do plugin) recusa sem gravar", async (t) => {
+test("gateway: another person key in arguments (without plugin hook) refuses without writing", async (t) => {
   const r = montar(t);
   for (const chave of ["agent:dono1:telegram:direct:555", "agent:dono1--zq-x:explicit:abc", undefined])
     assert.equal(await chamar(t, r, {}, { agente: "zq-b", pedido: "x", chave }), FRASE_SEM_CONVERSA, String(chave));

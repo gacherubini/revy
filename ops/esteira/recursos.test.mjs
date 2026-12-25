@@ -5,11 +5,11 @@ import { GB, cabeMais, medirRecursos } from "./recursos.mjs";
 const so = (livre, total) => ({ freemem: () => livre, totalmem: () => total });
 const leitor = (arquivos) => async (p) => arquivos[p] ?? null;
 
-test("Linux: MemAvailable, não o que o os.freemem diz", async () => {
+test("Linux: MemAvailable, not what os.freemem says", async () => {
   const ler = leitor({ "/proc/meminfo": "MemTotal:        8000000 kB\nMemFree:          200000 kB\nMemAvailable:    4000000 kB\n" });
   assert.deepEqual(await medirRecursos({ plataforma: "linux", ler, so: so(1, 8 * GB) }), { livre: 4000000 * 1024, total: 8 * GB });
 });
-test("Linux num contêiner: vale o limite do cgroup (v2 e v1), sem contar o cache inativo", async () => {
+test("Linux in container: cgroup limit counts (v2 and v1), without inactive cache", async () => {
   const info = { "/proc/meminfo": "MemAvailable:    30000000 kB\n" };
   const v2 = { ...info, "/sys/fs/cgroup/memory.max": `${4 * GB}\n`, "/sys/fs/cgroup/memory.current": `${3 * GB}\n`, "/sys/fs/cgroup/memory.stat": `anon 5\ninactive_file ${GB}\n` };
   assert.deepEqual(await medirRecursos({ plataforma: "linux", ler: leitor(v2), so: so(1, 32 * GB) }), { livre: 2 * GB, total: 4 * GB });
@@ -19,15 +19,15 @@ test("Linux num contêiner: vale o limite do cgroup (v2 e v1), sem contar o cach
   const semLimite = { ...info, "/sys/fs/cgroup/memory.max": "max\n", "/sys/fs/cgroup/memory.current": "5\n" };
   assert.equal((await medirRecursos({ plataforma: "linux", ler: leitor(semLimite), so: so(1, 32 * GB) })).total, 32 * GB);
 });
-test("macOS: soma as páginas que o sistema devolve na hora; sem o vm_stat, null", async () => {
+test("macOS: sums pages system returns at once; without vm_stat, null", async () => {
   const saida = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                  10000.\nPages active:               900000.\nPages inactive:             200000.\nPages speculative:            5000.\nPages purgeable:              1000.\n";
   assert.deepEqual(await medirRecursos({ plataforma: "darwin", rodarVmStat: async () => saida, so: so(1, 32 * GB) }), { livre: 216000 * 16384, total: 32 * GB });
   assert.equal(await medirRecursos({ plataforma: "darwin", rodarVmStat: async () => "", so: so(1, 32 * GB) }), null);
 });
-test("Windows: a memória disponível do sistema", async () => {
+test("Windows: system available memory", async () => {
   assert.deepEqual(await medirRecursos({ plataforma: "win32", so: so(9 * GB, 32 * GB) }), { livre: 9 * GB, total: 32 * GB });
 });
-test("CPU: quanto rodou entre as duas leituras, e a cota do contêiner nos processadores", async () => {
+test("CPU: how much ran between two reads, and container quota on processors", async () => {
   // First read counts processors; other two measure.
   let vez = 0;
   const comCpu = { ...so(9 * GB, 32 * GB), cpus: () => { const n = Math.max(0, vez++ - 1); return Array.from({ length: 4 }, () => ({ times: { user: 100 + 60 * n, sys: 0, idle: 100 + 40 * n } })); } };
@@ -38,7 +38,7 @@ test("CPU: quanto rodou entre as duas leituras, e a cota do contêiner nos proce
   const parada = await medirRecursos({ cpu: true, plataforma: "linux", ler, so: maquina, esperar: async () => {} });
   assert.deepEqual([parada.nucleos, parada.cpu], [2, null], "o contador que não andou não é medida");
 });
-test("cabeMais: com a reserva do sistema; sem medida, não cabe", () => {
+test("cabeMais: with system reserve; without measure, does not fit", () => {
   assert.equal(cabeMais({ livre: 3 * GB }, 2), true);
   assert.equal(cabeMais({ livre: 2.9 * GB }, 2), false);
   assert.equal(cabeMais(null, 1), false);

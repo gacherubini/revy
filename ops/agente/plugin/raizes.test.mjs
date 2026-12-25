@@ -12,7 +12,7 @@ import { raizDoMotor } from "../../comum/raizes.mjs";
 
 const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agente", "plugin", "index.js")).href;
 
-test("plugin carrega consumo, contexto e passos do motor com workspace sem ops/", (t) => {
+test("plugin loads engine consumption, context and steps with workspace without ops/", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "plugin-ws-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   // Registers with a fake api and waits for the plugin import() to resolve or fail.

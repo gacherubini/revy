@@ -37,7 +37,7 @@ function pasta(t, { remoto = "https://github.com/ana/brain.git", crons = [] } = 
 }
 const contas = (raiz, a, p = "ana") => conexoesDaEntrada({ ...lerConexoes(raiz), p, a }).composio;
 
-test("restrito perde só as contas do GitHub, para qualquer pessoa, e as tem de volta em Todos", (t) => {
+test("restricted loses only GitHub accounts, for anyone, and gets them back in Todos", (t) => {
   const raiz = pasta(t);
   assert.deepEqual(contas(raiz, "zelador"), ["github_a", "gmail_a"]);
   definirAcesso(raiz, "zelador", ["obra"]);
@@ -49,7 +49,7 @@ test("restrito perde só as contas do GitHub, para qualquer pessoa, e as tem de 
   assert.deepEqual(contas(raiz, "zelador"), ["github_a", "gmail_a"]);
 });
 
-test("brain fora do GitHub: nada muda; regra ilegível: fecha para todos menos a Revy", (t) => {
+test("brain outside GitHub: nothing changes; unreadable rule: closes for all but Revy", (t) => {
   const local = pasta(t, { remoto: null });
   definirAcesso(local, "zelador", ["obra"]);
   assert.deepEqual(contas(local, "zelador"), ["github_a", "gmail_a"]);
@@ -59,7 +59,7 @@ test("brain fora do GitHub: nada muda; regra ilegível: fecha para todos menos a
   assert.deepEqual(contas(raiz, "revy"), ["github_a", "gmail_a"]);
 });
 
-test("na corrente de pedidos, um restrito esperando já fecha o GitHub de quem responde", (t) => {
+test("in request chain, a waiting restricted already closes answerer's GitHub", (t) => {
   const raiz = pasta(t);
   assert.equal(semGithub(raiz, []), false, "sem ninguém com lista, nada a conferir");
   definirAcesso(raiz, "zelador", ["obra"]);
@@ -68,7 +68,7 @@ test("na corrente de pedidos, um restrito esperando já fecha o GitHub de quem r
   assert.equal(semGithub(raiz, []), true, "sem saber quem pediu, fecha");
 });
 
-test("rotina com fonte no GitHub de agente restrito: a fonte não é lida e o que já estava na fila espera", async (t) => {
+test("routine with GitHub source of restricted agent: source not read and queued waits", async (t) => {
   const cron = (id, agente) => ({ id, pessoa: "ana", agente, nome: id, pedido: "revisar", enviaPara: [], ligada: true, gatilho: { tipo: "github", alvo: "prs", consulta: "is:open" } });
   const raiz = pasta(t, { crons: [cron("fechada", "zelador"), cron("aberta", "corredor")] });
   definirAcesso(raiz, "zelador", ["obra"]);
@@ -84,7 +84,7 @@ test("rotina com fonte no GitHub de agente restrito: a fonte não é lida e o qu
   assert.deepEqual(pedidos, ["corredor", "zelador"], "voltou a Todos: o item da fila anda");
 });
 
-test("rotina de evento no Claude Code de agente restrito não roda: ela usa o login do GitHub do servidor", async (t) => {
+test("restricted agent event routine on Claude Code does not run: it uses server GitHub login", async (t) => {
   const cron = (id, agente) => ({ id, pessoa: "ana", agente, nome: id, pedido: "revisar", enviaPara: [], ligada: true, gatilho: { tipo: "github", alvo: "prs", consulta: "is:open" }, executor: { tipo: "claude-code", conta: "pessoal", repo: "acme/app" } });
   const raiz = pasta(t, { crons: [cron("fechada", "zelador")] }), repos = mkdtempSync(join(tmpdir(), "sem-gh-repos-"));
   t.after(() => rmSync(repos, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

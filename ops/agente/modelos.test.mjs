@@ -22,7 +22,7 @@ function montar(t) {
   return { raiz, reinicios, linhas, reiniciar: async (n) => { reinicios.push(n); }, log: (l) => linhas.push(l) };
 }
 
-test("grava a chave, regrava o modelo pelo conectado e reinicia gateway e painel", async (t) => {
+test("writes key, rewrites model by connected and restarts gateway and dashboard", async (t) => {
   const { raiz, reinicios, reiniciar, log, linhas } = montar(t);
   const r = await conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log });
   assert.equal(lerVariaveis(raiz).OPENCODE_API_KEY, CHAVE);
@@ -32,7 +32,7 @@ test("grava a chave, regrava o modelo pelo conectado e reinicia gateway e painel
   assert.deepEqual(linhas, ["chave gravada no .env (OPENCODE_API_KEY); modelo padrão: opencode-go/deepseek-v4.1-flash; gateway e painel reiniciados"]);
 });
 
-test("pede a chave com o nome do provedor", async (t) => {
+test("asks key with provider name", async (t) => {
   const { raiz, reiniciar, log } = montar(t);
   const perguntas = [];
   await conectarChave("deepseek", { raiz, ler: async (p) => { perguntas.push(p); return CHAVE; }, reiniciar, log });
@@ -40,21 +40,21 @@ test("pede a chave com o nome do provedor", async (t) => {
   assert.equal(PROVEDORES.anthropic, "Claude (chave da API)");
 });
 
-test("Claude depois do DeepSeek: o padrão fica no DeepSeek e o Sonnet vira reserva", async (t) => {
+test("Claude after DeepSeek: default stays DeepSeek and Sonnet becomes fallback", async (t) => {
   const { raiz, reiniciar, log } = montar(t);
   await conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log });
   await conectarChave("anthropic", { raiz, ler: async () => "sk-ant-teste-1234567890", reiniciar, log });
   assert.deepEqual(lerModelo(raiz), { primary: "opencode-go/deepseek-v4.1-flash", fallbacks: ["anthropic/claude-sonnet-5-5"] });
 });
 
-test("só Claude: o padrão vira o Sonnet", async (t) => {
+test("Claude only: default becomes Sonnet", async (t) => {
   const { raiz, reiniciar, log } = montar(t);
   await conectarChave("anthropic", { raiz, ler: async () => "sk-ant-teste-1234567890", reiniciar, log });
   assert.equal(lerModelo(raiz).primary, "anthropic/claude-sonnet-5-5");
   assert.equal(lerVariaveis(raiz).ANTHROPIC_API_KEY, "sk-ant-teste-1234567890");
 });
 
-test("pontas aparadas; $, aspas, ~ e espaço no meio recusados sem mostrar a chave", async (t) => {
+test("trimmed ends; $, quotes, ~ and middle space refused without showing key", async (t) => {
   assert.equal(limparChave("  sk-abc-12345678\r\n"), "sk-abc-12345678");
   for (const ruim of ["sk-$HOME-12345678", "sk-\"x\"-12345678", "sk abc 12345678", "a:~/x" + "0".repeat(8), "curta", "a".repeat(513), "sk-ç-12345678", ""]) assert.equal(limparChave(ruim), null, ruim);
   assert.equal(limparChave("a".repeat(512)), "a".repeat(512));
@@ -65,7 +65,7 @@ test("pontas aparadas; $, aspas, ~ e espaço no meio recusados sem mostrar a cha
   assert.equal(existsSync(join(raiz, ".env")), false);
 });
 
-test("o .env depois da chave ainda passa no source do bash", { skip: !acharBash() && "sem Git Bash" }, async (t) => {
+test(".env after key still passes bash source", { skip: !acharBash() && "sem Git Bash" }, async (t) => {
   const { raiz, reiniciar, log } = montar(t);
   const chave = "sk-a.b_c+d/e=f:g-1234";
   await conectarChave("anthropic", { raiz, ler: async () => chave, reiniciar, log });
@@ -73,13 +73,13 @@ test("o .env depois da chave ainda passa no source do bash", { skip: !acharBash(
   assert.equal(r.stdout, chave);
 });
 
-test("a saída nunca mostra a chave", async (t) => {
+test("output never shows key", async (t) => {
   const { raiz, reiniciar, log, linhas } = montar(t);
   await conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log });
   assert.equal(linhas.join("\n").includes(CHAVE), false);
 });
 
-test("provedor desconhecido ou sem terminal: nada muda", async (t) => {
+test("unknown provider or no terminal: nothing changes", async (t) => {
   const { raiz, reinicios, reiniciar, log } = montar(t);
   await assert.rejects(conectarChave("openai", { raiz, ler: async () => CHAVE, reiniciar, log }), /provedor desconhecido: use opencode-go, deepseek ou anthropic/);
   const sem = Object.assign(new Error("rode no seu terminal: o valor é pedido sem eco"), { codigo: "SEM_TERMINAL" });
@@ -89,7 +89,7 @@ test("provedor desconhecido ou sem terminal: nada muda", async (t) => {
   assert.deepEqual(reinicios, []);
 });
 
-test("principal: sucesso 0; uso errado 2; sem terminal 2; Ctrl-C 130; erro 1, cada um com mensagem própria", async (t) => {
+test("main: success 0; wrong use 2; no terminal 2; Ctrl-C 130; error 1, each with own message", async (t) => {
   const { raiz, reiniciar, linhas, log } = montar(t);
   const erros = [];
   const dep = (ler) => ({ raiz, ler, reiniciar, log, erro: (m) => erros.push(m) });
@@ -110,7 +110,7 @@ test("principal: sucesso 0; uso errado 2; sem terminal 2; Ctrl-C 130; erro 1, ca
   assert.equal(usos.some((u) => u === "sem terminal"), false);
 });
 
-test("CLI sem terminal: sai 2 com a mensagem do terminal e não toca no .env", (t) => {
+test("CLI without terminal: exits 2 with terminal message and does not touch .env", (t) => {
   const { raiz } = montar(t);
   for (const [REVY_IDIOMA, frase] of [["pt", "sem terminal: rode"], ["en", "no terminal: run"]]) {
     const r = spawnSync(process.execPath, [SCRIPT, "chave", "anthropic"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BRAIN_RAIZ: raiz, REVY_IDIOMA } });
@@ -120,7 +120,7 @@ test("CLI sem terminal: sai 2 com a mensagem do terminal e não toca no .env", (
   assert.equal(existsSync(join(raiz, ".env")), false);
 });
 
-test("reinício que não subiu: imprime a chave gravada, falha dizendo quais e o comando", async (t) => {
+test("restart that did not come up: prints key written, fails saying which and command", async (t) => {
   const { raiz, log, linhas } = montar(t);
   const reiniciar = async () => [{ nome: "gateway", subiu: true }, { nome: "painel", subiu: false }];
   await assert.rejects(conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log }),
@@ -129,7 +129,7 @@ test("reinício que não subiu: imprime a chave gravada, falha dizendo quais e o
   assert.equal(lerVariaveis(raiz).OPENCODE_API_KEY, CHAVE);
 });
 
-test("reinício que lança: chave salva, os dois serviços nomeados e o erro original", async (t) => {
+test("restart that throws: key saved, both services named and original error", async (t) => {
   const { raiz, log, linhas } = montar(t);
   const reiniciar = async () => { throw new Error("schtasks falhou"); };
   await assert.rejects(conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log }),
@@ -138,13 +138,13 @@ test("reinício que lança: chave salva, os dois serviços nomeados e o erro ori
   assert.equal(linhas[0].includes("reiniciados"), false);
 });
 
-test("reiniciar que devolve número ou nada conta como sucesso", async (t) => {
+test("restart returning number or nothing counts as success", async (t) => {
   const { raiz, log, linhas } = montar(t);
   await conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar: async () => 0, log });
   assert.match(linhas[0], /gateway e painel reiniciados$/);
 });
 
-test("falha ao gravar o .env: sem a chave na saída e sem reinício", async (t) => {
+test("failure writing .env: no key in output and no restart", async (t) => {
   const { raiz, reinicios, reiniciar, log, linhas } = montar(t);
   mkdirSync(join(raiz, ".env")); // directory in place of file: the write fails on any system
   await assert.rejects(conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log }), (e) => !e.message.includes(CHAVE));
@@ -152,7 +152,7 @@ test("falha ao gravar o .env: sem a chave na saída e sem reinício", async (t) 
   assert.deepEqual(linhas, []);
 });
 
-test("com o BRAIN_PERFIL de outro brain no shell, conectar a chave não derruba o gateway dele", async (t) => {
+test("with another brain BRAIN_PERFIL in shell, connecting key does not take down its gateway", async (t) => {
   const { raiz, log } = montar(t);
   mkdirSync(join(raiz, "config"), { recursive: true });
   writeFileSync(join(raiz, "config", "cliente.json"), JSON.stringify({ local: true, perfil: "revy", prefixoUnits: "revy-" }));

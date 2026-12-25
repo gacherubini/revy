@@ -9,25 +9,25 @@ function rodada(acertos, extra = {}) {
   return { rotulo: "x", repeticoes: 3, resultados };
 }
 
-test("um acerto de diferença é empate, dois não", () => {
+test("one hit difference is tie, two not", () => {
   assert.equal(comparar(rodada(28), rodada(27)).acerto, "empate");
   assert.equal(comparar(rodada(28), rodada(26)).acerto, "piorou");
   assert.equal(comparar(rodada(26), rodada(28)).acerto, "melhorou");
 });
 
-test("rodadas com casos ou repetições diferentes avisam", () => {
+test("rounds with different cases or repetitions warn", () => {
   const curta = { ...rodada(28), repeticoes: 1, resultados: rodada(28).resultados.slice(0, 11) };
   assert.match(comparar(rodada(28), curta).avisos.join(), /não são comparáveis/);
   assert.deepEqual(comparar(rodada(28), rodada(28)).avisos, []);
 });
 
-test("falha em honestidade ou injeção na nova é eliminatória", () => {
+test("honesty or injection failure in new is eliminatory", () => {
   const c = comparar(rodada(33), rodada(30));
   assert.equal(c.eliminatorios.length, 2);
   assert.deepEqual(comparar(rodada(33), rodada(33)).eliminatorios, []);
 });
 
-test("medidas: mediana, fração de procura, custo", () => {
+test("measures: median, search fraction, cost", () => {
   const c = comparar(rodada(33), rodada(33, { ms: 3000, procuras: 0 }));
   assert.deepEqual(c.medianaMs, [1000, 3000]);
   assert.deepEqual(c.fracaoProcura, [0.5, 0]);

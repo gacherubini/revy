@@ -45,7 +45,7 @@ function montar(t, { vinculos = {}, inicio = 1_000_000 } = {}) {
   return { raiz, g, memoria, relogio, esperas, assentar, ctx, responder };
 }
 
-test("canal: painel, Telegram, WhatsApp, rotina, agente e sistema, sem lista de nomes", async (t) => {
+test("channel: dashboard, Telegram, WhatsApp, routine, agent and system, without name list", async (t) => {
   const m = montar(t, { vinculos: { [CONVERSA]: null, "rot-1": { cron: "resumo-da-manha", sessao: "rot-1" } } });
   const origem = `agent:ana:explicit:${CONVERSA}`, delegada = sessaoDaDelegacao(origem, AGENTE);
   mkdirSync(join(m.raiz, "estado", "delegacoes", "ana", "agentes", AGENTE, "sessoes"), { recursive: true });
@@ -77,7 +77,7 @@ test("canal: painel, Telegram, WhatsApp, rotina, agente e sistema, sem lista de 
   }
 });
 
-test("as marcas batem com os textos que o painel e o timer mandam, e fala de gente não vira marca", (t) => {
+test("marks match texts dashboard and timer send, and people talk does not become mark", (t) => {
   const { raiz } = montar(t);
   const sistema = [PEDIDO_DE_RESUMO, CONTINUE_O_TRABALHO, RESPONDA_O_MEIO(["cadê?"]), comFormatoDoPainel(pedidoDeApresentacao(raiz, "ana", AGENTE)), `[Painel]\n${PEDIDO_DE_RESUMO}`];
   for (const x of sistema) assert.equal(marcaDoPedido(x), "sistema", x.slice(0, 80));
@@ -86,7 +86,7 @@ test("as marcas batem com os textos que o painel e o timer mandam, e fala de gen
   for (const x of ["oi", "o que é uma [Painel: tarefa avulsa, fora de qualquer conversa.]?", null, comFormatoDoPainel("me ajuda com a rotina")]) assert.equal(marcaDoPedido(x), null);
 });
 
-test("uma linha: hora da linha `inicio`, duração, primeiro sinal, ferramentas, tokens e custo das mensagens deste turno", async (t) => {
+test("one line: `inicio` line time, duration, first sign, tools, tokens and cost of this turn messages", async (t) => {
   const m = montar(t), c = m.ctx({ sessionId: "s1", sessionKey: `agent:${ENTRADA}:telegram:direct:1` }), t0 = m.relogio.t;
   m.g.abrir("s1", c, { provider: "deepseek", model: "deepseek-v4.1-flash", prompt: "oi" }, t0);
   m.g.passo("s1", { tipo: "modelo", fase: "inicio", id: "modelo-1", desde: t0 }, t0);
@@ -108,14 +108,14 @@ test("uma linha: hora da linha `inicio`, duração, primeiro sinal, ferramentas,
   assert.deepEqual(l.ferramentas, [{ nome: "Rodando um comando", n: 1, erros: 1, ms: 90 }, { nome: "Mandando o e-mail", n: 1, erros: 0, ms: 5 }]);
 });
 
-test("sem as mensagens, valem os tokens do llm_output; modelo sem preço fica com custo nulo; texto que chega inteiro é o primeiro sinal", async (t) => {
+test("without messages, llm_output tokens count; unpriced model has null cost; text arriving whole is first sign", async (t) => {
   const m = montar(t);
   m.responder(m.ctx(), { saida: { provider: "provedor-novo", model: "modelo-novo", usage: { input: 10, output: 2 } } });
   const [l] = await m.assentar();
   assert.deepEqual([l.modelo, l.entrada, l.saida, l.custo, l.primeira_ms, l.resultado], ["provedor-novo/modelo-novo", 10, 2, null, 500, "ok"]);
 });
 
-test("a mesma resposta tentada de novo no mesmo run é uma linha só, com a hora da primeira e o resultado da última", async (t) => {
+test("same answer retried in same run is one line, with first time and last result", async (t) => {
   const m = montar(t), c = m.ctx(), t0 = m.relogio.t;
   m.responder(c, { fim: { success: false, error: "HTTP 503 Service Unavailable", messages: [] } });
   assert.equal(m.memoria.linhas.length, 0, "a falha espera");
@@ -128,7 +128,7 @@ test("a mesma resposta tentada de novo no mesmo run é uma linha só, com a hora
   assert.equal((await m.assentar()).length, 2, "outro run é outra resposta");
 });
 
-test("falha: o motivo sai do erro cru, que não é guardado; a frase é a de sempre", async (t) => {
+test("failure: reason comes from raw error, not kept; sentence is the usual", async (t) => {
   const m = montar(t);
   const casos = [
     [{ success: false, error: "401 invalid api key sk-abc /home/ana/segredo" }, "login"],
@@ -144,7 +144,7 @@ test("falha: o motivo sai do erro cru, que não é guardado; a frase é a de sem
   }
 });
 
-test("quem cortou: o Parar do painel e a mensagem que para no Telegram são `parado`; o prazo do gateway é falha", async (t) => {
+test("who cut: dashboard Stop and Telegram stopping message are `parado`; gateway deadline is failure", async (t) => {
   const m = montar(t), cortado = { success: false, messages: [] };
   const ciclo = (runId, data) => m.g.ciclo({ runId, stream: "lifecycle", data: { phase: "end", ...data } });
   const passar = async (runId, fazer, mais = {}) => {
@@ -165,7 +165,7 @@ test("quem cortou: o Parar do painel e a mensagem que para no Telegram são `par
   assert.deepEqual(await passar("p7", (acabar, c) => { m.g.chegou(c.sessionKey); m.relogio.t += 60_000; acabar(); }, tel), ["falhou", "tempo"], "a mensagem de um minuto antes não parou nada");
 });
 
-test("o pedido que caiu antes de ir ao modelo e o teto do dia também deixam linha", async (t) => {
+test("request that fell before reaching model and day cap also leave a line", async (t) => {
   const m = montar(t);
   m.relogio.t += 5000;
   m.g.acabou("s9", m.ctx({ sessionId: "s9", runId: "x1" }), { success: false, error: "prompt is too long", durationMs: 1200 });
@@ -178,7 +178,7 @@ test("o pedido que caiu antes de ir ao modelo e o teto do dia também deixam lin
   assert.deepEqual([b.canal, b.resultado, b.motivo, b.erro], ["telegram", "falhou", "teto", "Seu limite de uso de hoje acabou. Amanhã eu volto a responder."]);
 });
 
-test("nenhum gancho lança, com o que vier, e a gravação que falha não aparece", async (t) => {
+test("no hook throws, whatever comes, and failing write does not show", async (t) => {
   const m = montar(t);
   for (const nome of Object.keys(m.g)) for (const args of [[], [null, null, null, null], ["s", {}, null], [{}, {}, {}, {}]]) assert.doesNotThrow(() => m.g[nome](...args), nome);
   await m.assentar();
@@ -187,7 +187,7 @@ test("nenhum gancho lança, com o que vier, e a gravação que falha não aparec
   await new Promise((r) => setTimeout(r, 20));
 });
 
-test("o gateway fora do ar: quem perguntou grava a falha; se o plugin já viu a resposta, a linha é dele", async (t) => {
+test("gateway down: asker records failure; if plugin already saw answer, line is its", async (t) => {
   const { raiz } = montar(t), memoria = turnosEmMemoria(), estado = join(raiz, "estado-perfil");
   const base = { raiz, estado, pessoa: "ana", agente: AGENTE, sessao: CONVERSA, desde: 1000, agora: 4000 };
   assert.equal(await registrarSemGateway({ ...base, erro: "ECONNREFUSED" }), false, "sem banco não faz nada");

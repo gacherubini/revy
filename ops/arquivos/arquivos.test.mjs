@@ -59,7 +59,7 @@ const gerar = (r, formato, extra = {}) => gerarArquivo({ raiz: r, pessoa: "ana",
 const zipDe = (caminho) => unzipSync(new Uint8Array(readFileSync(caminho)));
 const xml = (z, nome) => strFromU8(z[nome]);
 
-test("validação recusa conteúdo ruim com mensagem clara", async () => {
+test("validation refuses bad content with clear message", async () => {
   const r = raiz();
   const ruim = (c, re) => assert.rejects(gerarArquivo({ raiz: r, pessoa: "ana", formato: "html", conteudo: c }), re);
   await ruim(null, /conteudo/);
@@ -80,7 +80,7 @@ test("validação recusa conteúdo ruim com mensagem clara", async () => {
   await assert.rejects(gerarArquivo({ raiz: r, pessoa: "ana", formato: "exe", conteudo }), /formato inválido/);
 });
 
-test("html: capa, metadados, sumário, quebra e gráfico em svg", async () => {
+test("html: cover, metadata, summary, break and svg chart", async () => {
   const r = raiz();
   const html = htmlDoModelo(rico, lerTokens(r));
   assert.match(html, /<header class="capa">/);
@@ -95,7 +95,7 @@ test("html: capa, metadados, sumário, quebra e gráfico em svg", async () => {
   assert.match(readFileSync(f.caminho, "utf8"), /Relatório de Outubro/);
 });
 
-test("html: texto escapado, números à direita e CSP", () => {
+test("html: escaped text, right-aligned numbers and CSP", () => {
   const html = htmlDoModelo(conteudo, lerTokens(raiz()));
   assert.match(html, /<td class="n">120,5<\/td>/);
   assert.match(html, /&lt;b&gt;com&lt;\/b&gt;/);
@@ -104,7 +104,7 @@ test("html: texto escapado, números à direita e CSP", () => {
   assert.doesNotMatch(html, /\u0001/);
 });
 
-test("csv: BOM, ponto e vírgula, escape e sem fórmula", async () => {
+test("csv: BOM, semicolon, escape and no formula", async () => {
   const r = raiz();
   const f = await gerar(r, "csv");
   const t = readFileSync(f.caminho, "utf8");
@@ -116,7 +116,7 @@ test("csv: BOM, ponto e vírgula, escape e sem fórmula", async () => {
   await assert.rejects(gerarArquivo({ raiz: r, pessoa: "ana", formato: "csv", conteudo: { titulo: "x", secoes: [{ paragrafos: ["a"] }] } }), /precisa de ao menos uma seção com tabela/);
 });
 
-test("docx, xlsx e pptx saem como zip válido", async () => {
+test("docx, xlsx and pptx come as valid zip", async () => {
   const r = raiz();
   for (const formato of ["docx", "xlsx", "pptx"]) {
     const f = await gerar(r, formato);
@@ -125,7 +125,7 @@ test("docx, xlsx e pptx saem como zip válido", async () => {
   }
 });
 
-test("docx: capa, sumário, cabeçalho, rodapé, tabela e quebra", async () => {
+test("docx: cover, summary, header, footer, table and break", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "docx", conteudo: rico });
   const z = zipDe(f.caminho);
   const doc = xml(z, "word/document.xml");
@@ -148,7 +148,7 @@ test("docx: capa, sumário, cabeçalho, rodapé, tabela e quebra", async () => {
   assert.match(xml(z, "docProps/core.xml"), /Equipe do escritório/);
 });
 
-test("xlsx: capa, filtro, painel congelado, formato e impressão", async () => {
+test("xlsx: cover, filter, frozen pane, format and print", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo: rico });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(f.caminho);
@@ -178,7 +178,7 @@ test("xlsx: capa, filtro, painel congelado, formato e impressão", async () => {
   assert.ok(ws.model.merges.includes("A1:D1"));
 });
 
-test("total: soma número no pé e deixa porcentagem em branco", async () => {
+test("total: sums number at foot and leaves percentage blank", async () => {
   const c = { titulo: "Totais", secoes: [{ titulo: "Horas", tabela: { colunas: ["Projeto", "Horas", "Participação (%)"], formatos: ["texto", "numero", "porcentagem"], total: true, linhas: [["A", 10, 0.4], ["B", 20, 0.6]] } }] };
   const r = raiz();
   const html = htmlDoModelo(c, lerTokens(r));
@@ -209,7 +209,7 @@ test("total: soma número no pé e deixa porcentagem em branco", async () => {
   assert.match(readFileSync(fc.caminho, "utf8"), /Total;30/);
 });
 
-test("docx: limite de 6 colunas e larguras fecham em 9412", async () => {
+test("docx: 6 column limit and widths close at 9412", async () => {
   const colunas = Array.from({ length: 20 }, (_, i) => `Coluna ${i + 1}`);
   const larga = { titulo: "Larga", secoes: [{ titulo: "Tabela", tabela: { colunas, linhas: [colunas.map((_, i) => i + 1)] } }] };
   await assert.rejects(gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "docx", conteudo: larga }), /no máximo 6 colunas/);
@@ -222,7 +222,7 @@ test("docx: limite de 6 colunas e larguras fecham em 9412", async () => {
   assert.equal(larguras.reduce((a, b) => a + b, 0), 9412);
 });
 
-test("docx: capa verde em seção própria, logo em fundo branco e página 1 no conteúdo", async () => {
+test("docx: green cover in own section, logo on white background and page 1 in content", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "docx", conteudo: rico });
   const doc = xml(zipDe(f.caminho), "word/document.xml");
   assert.match(doc, /w:fill="2E3D38"/);
@@ -232,7 +232,7 @@ test("docx: capa verde em seção própria, logo em fundo branco e página 1 no 
   assert.match(doc, /w:pgMar[^>]*w:top="0"/);
 });
 
-test("html: barras negativas usam o eixo zero e largura real", () => {
+test("html: negative bars use zero axis and real width", () => {
   const html = htmlDoModelo({ titulo: "Saldo", secoes: [{ titulo: "Variação", grafico: { tipo: "barras", rotulos: ["A", "B"], valores: [-10, 20] } }] }, lerTokens(raiz()));
   assert.match(html, /-10/);
   assert.match(html, /<line[^>]*stroke="#7B7B7B"/);
@@ -240,7 +240,7 @@ test("html: barras negativas usam o eixo zero e largura real", () => {
   assert.ok(larguras.length >= 2 && larguras.every((w) => w > 0));
 });
 
-test("xlsx: célula longa ganha altura de linha", async () => {
+test("xlsx: long cell gets row height", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo: { titulo: "Longo", secoes: [{ titulo: "Texto", tabela: { colunas: ["Item", "Detalhe"], linhas: [["A", "palavra ".repeat(20)]] } }] } });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(f.caminho);
@@ -251,7 +251,7 @@ test("xlsx: célula longa ganha altura de linha", async () => {
   assert.ok(ws.getRow(cabecalho + 1).height > 19);
 });
 
-test("caminho, slug e sem sobrescrever", async () => {
+test("path, slug and no overwrite", async () => {
   const r = raiz();
   const a = await gerar(r, "html", { nome: "Relatório Ótimo / 2026!" });
   const b = await gerar(r, "html", { nome: "Relatório Ótimo / 2026!" });
@@ -264,7 +264,7 @@ test("caminho, slug e sem sobrescrever", async () => {
   assert.equal(readdirSync(join(r, "privado", "ana", "arquivos")).length, 3);
 });
 
-test("pdf: capa, sumário, cabeçalho e número de página", { skip: !CHROME }, async () => {
+test("pdf: cover, summary, header and page number", { skip: !CHROME }, async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pdf", conteudo: rico });
   assert.equal(readFileSync(f.caminho).subarray(0, 4).toString(), "%PDF");
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -283,7 +283,7 @@ test("pdf: capa, sumário, cabeçalho e número de página", { skip: !CHROME }, 
   assert.match(paginas[1], /RELATÓRIO DE OUTUBRO/);
 });
 
-test("tool gerar_arquivo pelo MCP devolve a linha MEDIA", async () => {
+test("gerar_arquivo tool by MCP returns MEDIA line", async () => {
   const r = raiz();
   mkdirSync(join(r, "fila"), { recursive: true });
   const p = spawn(process.execPath, [join(MOTOR, "ops", "empresa", "brain-mcp.mjs")], { env: { ...process.env, BRAIN_RAIZ: r, BRAIN_PESSOA: "ana" }, stdio: ["pipe", "pipe", "inherit"] });
@@ -299,7 +299,7 @@ test("tool gerar_arquivo pelo MCP devolve a linha MEDIA", async () => {
   }
 });
 
-test("pptx: tabela longa continua em outros slides sem perder linhas", async () => {
+test("pptx: long table continues on other slides without losing rows", async () => {
   const linhas = Array.from({ length: 40 }, (_, i) => [`L${i + 1}`, i]);
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo: { titulo: "T", secoes: [{ titulo: "Longa", tabela: { colunas: ["a", "b"], linhas } }] } });
   const z = zipDe(f.caminho);
@@ -311,7 +311,7 @@ test("pptx: tabela longa continua em outros slides sem perder linhas", async () 
   for (const i of [1, 14, 15, 40]) assert.match(xmlSlides, new RegExp(`<a:t>L${i}</a:t>`));
 });
 
-test("pptx: célula longa aumenta o número de slides e a numeração fecha", async () => {
+test("pptx: long cell increases slide count and numbering closes", async () => {
   const linhas = Array.from({ length: 12 }, (_, i) => [`L${i + 1}`, "texto ".repeat(24)]);
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo: { titulo: "T", secoes: [{ titulo: "Longa", tabela: { colunas: ["Item", "Detalhe"], linhas } }] } });
   const z = zipDe(f.caminho);
@@ -322,13 +322,13 @@ test("pptx: célula longa aumenta o número de slides e a numeração fecha", as
   for (const i of [1, 12]) assert.match(xmlSlides, new RegExp(`<a:t>L${i}</a:t>`));
 });
 
-test("html: título não fecha o bloco de estilo", () => {
+test("html: title does not close style block", () => {
   const html = htmlDoModelo({ titulo: "</style><script>x</script>", secoes: [] }, lerTokens(raiz()));
   assert.doesNotMatch(html, /<\/style><script/i);
   assert.match(html, /\\3C \/style\\3E /i);
 });
 
-test("html: capa e cabeçalho respondem ao celular", () => {
+test("html: cover and header respond to phone", () => {
   const html = htmlDoModelo(rico, lerTokens(raiz()));
   assert.match(html, /@media \(max-width:720px\)/);
   assert.match(html, /header \.topo\{flex-wrap:wrap/);
@@ -336,7 +336,7 @@ test("html: capa e cabeçalho respondem ao celular", () => {
   assert.match(html, /header\.capa h1\{[^}]*max-width:none/);
 });
 
-test("pptx: capa, agenda, notas, rodapé e gráfico nativo", async () => {
+test("pptx: cover, agenda, notes, footer and native chart", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo: pptxConteudo });
   const z = zipDe(f.caminho);
   const slides = Object.keys(z).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
@@ -350,7 +350,7 @@ test("pptx: capa, agenda, notas, rodapé e gráfico nativo", async () => {
   assert.match(xml(z, Object.keys(z).find((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n))), /barChart/);
 });
 
-test("html: gráfico de linha em svg e formatos de célula", () => {
+test("html: svg line chart and cell formats", () => {
   const html = htmlDoModelo({
     titulo: "Evolução",
     secoes: [{ titulo: "Meses", grafico: { tipo: "linha", rotulos: ["Jan", "Fev"], valores: [10, 25] }, tabela: { colunas: ["Item", "Valor", "Data"], linhas: [["A", 1234.5, "2026-10-20"]], formatos: ["texto", "moeda", "data"] } }],
@@ -360,7 +360,7 @@ test("html: gráfico de linha em svg e formatos de célula", () => {
   assert.match(html, /20\/10\/2026/);
 });
 
-test("pptx: gráfico de linha usa o gráfico nativo do PowerPoint", async () => {
+test("pptx: line chart uses PowerPoint native chart", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo: { titulo: "Linha", secoes: [{ titulo: "Evolução", grafico: { tipo: "linha", rotulos: ["Jan", "Fev"], valores: [10, 25] } }] } });
   const z = zipDe(f.caminho);
   const grafico = Object.keys(z).find((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n));
@@ -368,7 +368,7 @@ test("pptx: gráfico de linha usa o gráfico nativo do PowerPoint", async () => 
   assert.match(xml(z, grafico), /lineChart/);
 });
 
-test("pptx: rótulo do gráfico mantém os decimais", async () => {
+test("pptx: chart label keeps decimals", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo: { titulo: "Horas", secoes: [{ titulo: "Gráfico", grafico: { tipo: "barras", rotulos: ["A"], valores: [168.5] } }] } });
   const z = zipDe(f.caminho);
   const grafico = Object.keys(z).find((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n));
@@ -376,7 +376,7 @@ test("pptx: rótulo do gráfico mantém os decimais", async () => {
   assert.match(xml(z, grafico), /#,##0\.00/);
 });
 
-test("xlsx: coluna só de inteiros sai sem casa decimal; gráfico de barras na ordem da tabela e com os valores guardados", async () => {
+test("xlsx: integer-only column comes without decimals; bar chart in table order and with stored values", async () => {
   const conteudo = { titulo: "Horas", secoes: [{ titulo: "Equipe", tabela: { colunas: ["Pessoa", "Dias"], linhas: [["Ana", 4], ["Bia", 5]] }, grafico: { tipo: "barras", titulo: "Horas", rotulos: ["Obra A", "Obra B"], valores: [133.28, 50] } }] };
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo });
   const wb = new ExcelJS.Workbook();
@@ -396,7 +396,7 @@ test("xlsx: coluna só de inteiros sai sem casa decimal; gráfico de barras na o
   assert.doesNotMatch(grafico, /#,##0\.##/);
 });
 
-test("xlsx: formato explícito de moeda e data", async () => {
+test("xlsx: explicit currency and date format", async () => {
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo: { titulo: "Financeiro", secoes: [{ titulo: "Valores", tabela: { colunas: ["Item", "Valor", "Data"], linhas: [["A", 1234.5, "2026-10-20"]], formatos: ["texto", "moeda", "data"] } }] } });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(f.caminho);
@@ -408,7 +408,7 @@ test("xlsx: formato explícito de moeda e data", async () => {
   assert.equal(ws.getRow(cabecalho + 1).getCell(3).numFmt, "dd/mm/yyyy");
 });
 
-test("html e xlsx: linha de total soma só as colunas numéricas", async () => {
+test("html and xlsx: total row sums only numeric columns", async () => {
   const conteudo = { titulo: "Total", secoes: [{ titulo: "Horas", tabela: { colunas: ["Projeto", "Horas", "Participação (%)"], linhas: [["A", 10, 0.4], ["B", 20, 0.6]], total: true } }] };
   const html = htmlDoModelo(conteudo, lerTokens(raiz()));
   assert.match(html, /<tfoot>/);
@@ -425,7 +425,7 @@ test("html e xlsx: linha de total soma só as colunas numéricas", async () => {
   assert.equal(ws.getRow(linhaTotal).getCell(3).value, null);
 });
 
-test("xlsx: gráfico nativo, dados do gráfico e relação de desenho", async () => {
+test("xlsx: native chart, chart data and drawing relation", async () => {
   const c = { titulo: "Gráfico", secoes: [{ titulo: "Horas", tabela: { colunas: ["Projeto", "Horas"], linhas: [["A", 10], ["B", 20]], total: true }, grafico: { tipo: "barras", titulo: "Horas por projeto", rotulos: ["A", "B"], valores: [10, 20] } }] };
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo: c });
   const z = zipDe(f.caminho);
@@ -450,7 +450,7 @@ test("xlsx: gráfico nativo, dados do gráfico e relação de desenho", async ()
   assert.match(xml(z, "xl/drawings/drawing1.xml"), new RegExp(`<xdr:row>${linhaTotal}</xdr:row>`));
 });
 
-test("xlsx: gráfico de linha também sai nativo", async () => {
+test("xlsx: line chart also comes native", async () => {
   const c = { titulo: "Linha", secoes: [{ titulo: "Evolução", grafico: { tipo: "linha", rotulos: ["Jan", "Fev"], valores: [10, 25] } }] };
   const f = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "xlsx", conteudo: c });
   const z = zipDe(f.caminho);
@@ -459,7 +459,7 @@ test("xlsx: gráfico de linha também sai nativo", async () => {
   assert.match(xml(z, chart), /<c:lineChart>/);
 });
 
-test("tokens editados à mão não quebram a geração; logo jpg usa o mime e a proporção reais", async () => {
+test("hand-edited tokens do not break generation; jpg logo uses real mime and proportion", async () => {
   const { dimensoesImagem } = await import("./arquivos.mjs");
   const r = raiz();
   const arq = join(r, "Resources", "design", "tokens.json");

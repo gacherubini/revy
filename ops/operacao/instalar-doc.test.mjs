@@ -10,27 +10,27 @@ import { SAIDA } from "./instalar.mjs";
 const arquivo = join(raizDoMotor(), "INSTALAR.md");
 const texto = existsSync(arquivo) ? readFileSync(arquivo, "utf8") : "";
 
-test("o INSTALAR.md existe na raiz do motor", () => {
+test("INSTALAR.md exists at engine root", () => {
   assert.ok(existsSync(arquivo), arquivo);
 });
 
-test("todo node <arquivo> do INSTALAR.md existe no motor", () => {
+test("every node <file> in INSTALAR.md exists in engine", () => {
   const citados = [...texto.matchAll(/node (ops\/[\w./-]+\.mjs)/g)].map(([, rel]) => rel);
   assert.ok(citados.length > 0, "nenhum comando node ops/...");
   for (const rel of citados) assert.ok(existsSync(join(raizDoMotor(), rel)), rel);
 });
 
-test("o INSTALAR.md cobre senha, chave, tag estável, atualizar, desinstalar e o perfil próprio", () => {
+test("INSTALAR.md covers password, key, stable tag, update, uninstall and own profile", () => {
   for (const termo of ["instalar.mjs senha", "chave opencode-go", "chave anthropic", "checkout --detach estavel", "--atualizar", "--desinstalar", "--apagar-dados", "~/.openclaw-revy", "Telegram"]) {
     assert.ok(texto.includes(termo), termo);
   }
 });
 
-test("todo código de saída do instalador está explicado", () => {
+test("every installer exit code explained", () => {
   for (const [nome, codigo] of Object.entries(SAIDA)) if (codigo >= 10) assert.match(texto, new RegExp("`" + codigo + "`"), nome);
 });
 
-test("README.md e AGENTS.md apontam para o INSTALAR.md; nenhum nome de dono no texto", () => {
+test("README.md and AGENTS.md point to INSTALAR.md; no owner name in text", () => {
   for (const arq of ["README.md", "AGENTS.md"]) assert.match(readFileSync(join(raizDoMotor(), arq), "utf8"), /INSTALAR\.md/, arq);
   assert.doesNotMatch(texto, /gustavo|gustavo|vanusa|vanusa/i);
 });
@@ -50,7 +50,7 @@ function trechosDeCodigo(md) {
   return trechos;
 }
 
-test("nenhum comando do INSTALAR.md imprime o valor de variável de ambiente, o .env ou o log do gateway", () => {
+test("no INSTALAR.md command prints environment variable value, .env or gateway log", () => {
   const trechos = trechosDeCodigo(texto);
   assert.ok(trechos.length > 50);
   const PERIGOS = [
@@ -63,7 +63,7 @@ test("nenhum comando do INSTALAR.md imprime o valor de variável de ambiente, o 
   for (const { codigo } of trechos) for (const [padrao, ruim] of PERIGOS) assert.ok(!(padrao.test(codigo) && ruim(codigo)), codigo);
 });
 
-test("todo sudo e todo enable-linger do INSTALAR.md vão para o terminal da pessoa", () => {
+test("every sudo and enable-linger in INSTALAR.md goes to person terminal", () => {
   const PESSOA = /terminal (dela|da pessoa)/;
   const comSenha = trechosDeCodigo(texto).filter(({ codigo }) => /(^|[\s;&|(])sudo\s|enable-linger/.test(codigo));
   assert.ok(comSenha.length > 0);
@@ -71,7 +71,7 @@ test("todo sudo e todo enable-linger do INSTALAR.md vão para o terminal da pess
 });
 
 // The English guide is the same script: same commands, same order, same exit codes.
-test("docs/en/install.md traz os mesmos comandos e códigos do INSTALAR.md", () => {
+test("docs/en/install.md brings same commands and codes as INSTALAR.md", () => {
   const ingles = readFileSync(join(raizDoMotor(), "docs", "en", "install.md"), "utf8");
   const blocos = (md) => [...md.matchAll(/^```(?:bash|powershell)\n([\s\S]*?)^```/gm)].map(([, b]) => b.replace(/\s+#.*$/gm, "").trim());
   assert.deepEqual(blocos(ingles), blocos(texto));
