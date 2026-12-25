@@ -66,6 +66,7 @@ Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pul
 1. O **PM** entende o pedido, pergunta o que falta e escreve um plano. Você aprova.
 2. O **Designer** desenha a tela, quando tem uma, e o **Dev** escreve o código e os testes.
 3. O **Reviewer** lê a mudança e confere a segurança. O **QA** usa como uma pessoa usaria.
+   O que eles acham volta para o Dev, e daí em diante só o que mudou é lido de novo.
 4. A PR espera você.
 5. Depois que entra na main, **Abrir o app** liga o resultado no seu computador, para você experimentar.
 
@@ -77,6 +78,9 @@ Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pul
 Mande quantas tarefas quiser: elas entram na fila, e o quadro mostra com quem está cada uma. Pergunte no chat por que uma está
 demorando, e o Desenvolvedor consulta e responde. Funciona em qualquer repositório que você conectar, com o plano do Claude que
 você já paga.
+
+O Dev escreve no modelo da tarefa. O plano, as conferências e as correções pequenas usam um modelo mais leve, para gastar menos
+do seu plano.
 
 ## Instalar
 

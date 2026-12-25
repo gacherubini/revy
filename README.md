@@ -66,6 +66,7 @@ A team of agents takes it from the request to a pull request in your repository:
 1. The **PM** understands the request, asks what is missing and writes a plan. You approve it.
 2. The **Designer** draws the screen, when there is one, and the **Dev** writes the code and the tests.
 3. The **Reviewer** reads the change and checks its security. The **QA** uses it like a person would.
+   What they find goes back to the Dev, and from then on only what changed is read again.
 4. The PR waits for you.
 5. Once it is on main, **Open the app** starts the result on your computer, so you can try it.
 
@@ -76,6 +77,8 @@ A team of agents takes it from the request to a pull request in your repository:
 
 Send as many tasks as you like: they line up, and the board shows who has each one. Ask in the chat why one is taking long, and
 the Developer looks it up and answers. It works in any repository you connect, and on the Claude plan you already pay for.
+
+The Dev writes on the task's model. Planning, checking and small corrections run on a lighter one, to spend less of your plan.
 
 ## Install
 

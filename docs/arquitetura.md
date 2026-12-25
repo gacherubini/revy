@@ -31,6 +31,10 @@ Timer (rotinas) ──────► ops/operacao/timer.mjs ──► gateway  
   escreve um bloco `card`, o plugin o troca pela pergunta fixa e guarda a proposta, e só o "sim" do dono na mensagem seguinte
   abre o card (`ops/canal/proposta-de-card.mjs`, 30 min). Os avisos do card saem pelo bot do agente do card quando ele tem um
   (`ops/esteira/avisos.mjs`). Colaborador, outro agente ou o painel fora do ar: segue o gateway, como antes.
+- **Voltas de correção da esteira.** A primeira revisão é completa. Depois de uma correção, um revisor só lê o que mudou, sem ajudantes, e a
+  Segurança repete se reprovou ou se a correção tocou arquivo sensível (`ops/esteira/conferencia.mjs`). Pedido novo do dono, decisão, CI,
+  comentário na PR e ticket novo trazem a conferência inteira. Correção pequena vai no Sonnet; o achado que volta sem solução, o bloqueante
+  de Segurança e a que falha duas vezes nos testes ficam no modelo do card (`ops/esteira/small-fix.mjs`).
 - **Tools.** MCP `brain` por pessoa (`ops/empresa/brain-mcp.mjs`: ler, buscar, propor), Composio (`ops/conexoes/composio-mcp.mjs`),
   navegador (`ops/conexoes/navegador-mcp.mjs`) e os MCPs do workspace (`ops/agente/mcps-workspace.mjs`, declarados em `config/mcps.json`).
   Todo servidor MCP tem `requestTimeoutMs: 60000`. A Composio responde do cache de definições mesmo vencido e renova em segundo plano.
