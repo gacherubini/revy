@@ -45,6 +45,7 @@
 - **Apps conectados.** Gmail, Agenda, Drive, GitHub, WhatsApp, qualquer servidor MCP e um navegador só dele.
 - **Mais de uma pessoa.** Um dono e quantas pessoas você quiser, cada uma com uma área particular.
 - **Limite de gasto.** Chamadas por vez, e dinheiro por pessoa por dia.
+- **Monitor.** O que cada agente respondeu, quanto demorou, quanto gastou e o que falhou, com os passos de cada resposta.
 
 O painel e os agentes falam português e inglês. O app de computador e o Docker começam em inglês. No app,
 troque para português na primeira tela; cada pessoa também troca o dela em **Ajustes**.
@@ -118,6 +119,8 @@ então o sistema avisa na primeira vez.
 | Mac | Sim, com chip Apple ou Intel | Sim |
 | Linux | Use o Docker | Use o navegador |
 
+A primeira tela pergunta qual dos dois você quer. Para trocar depois, abra **Ajustes › Neste computador** no app.
+
 Para instalar direto no computador, sem Docker, aponte o seu agente de código para o [INSTALAR.md](INSTALAR.md).
 
 Para ficar ligado o tempo todo, uma linha instala num servidor Ubuntu novo, com HTTPS: os três jeitos de rodar, com preço, estão em
@@ -149,7 +152,16 @@ Os instaladores ainda não são assinados. Por isso, na primeira vez, o Windows 
 
 ## Contribuir
 
-Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md), em inglês. Issues e PRs podem ser em português.
+Issues e PRs são bem-vindos, em português ou inglês.
+
+- **Algo pequeno para começar:** as [tarefas de entrada](https://github.com/gacherubini/revy-agents/labels/good%20first%20issue) dizem qual arquivo
+  mudar e como conferir.
+- **Algo grande e divertido:** um [escritório em pixel](https://github.com/gacherubini/revy-agents/issues/56) para ver os agentes trabalhando,
+  um [companheiro na área de trabalho](https://github.com/gacherubini/revy-agents/issues/57), [agentes no Discord](https://github.com/gacherubini/revy-agents/issues/59)
+  e [outras assim](https://github.com/gacherubini/revy-agents/labels/help%20wanted).
+- **Uma dúvida ou ideia:** as [Discussions](https://github.com/gacherubini/revy-agents/discussions).
+
+O [CONTRIBUTING.md](CONTRIBUTING.md), em inglês, mostra como rodar e o que um PR precisa ter.
 
 ## Licença
 

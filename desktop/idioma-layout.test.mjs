@@ -49,7 +49,7 @@ test("primeira tela: English troca a tela inteira na hora, avisa o app e segue d
 
 test("teclado: o foco começa na escolha do modo, a do idioma fica um Tab antes, e as setas trocam", { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p, pedidos, opcao } = await abrir(t, "modo", { idioma: "en" });
-  assert.equal(await p.evaluate(() => document.activeElement.dataset.modo), "local");
+  await p.waitForFunction(() => document.activeElement?.dataset.modo === "local"); // o autofocus vem com o primeiro quadro, que pode atrasar
   await p.keyboard.press("Shift+Tab");
   assert.ok(await opcao("English").evaluate((e) => e === document.activeElement));
   assert.equal(await p.locator(".idioma :focus-visible + span").evaluate((e) => getComputedStyle(e).outlineStyle), "solid");
