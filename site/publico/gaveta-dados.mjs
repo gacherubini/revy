@@ -21,6 +21,8 @@ export const salvarInstrucoes = (a, instrucoes) => ({ nome: a.nome, personagem: 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 // As linhas de resumo da gaveta: { chave, rotulo, valor }. `rotinas` null é o módulo desligado (a linha some).
 export function linhasDaGaveta(a, { rotinas = null } = {}) {
+  // The open source agent has none of these: no accounts, channels, people or routines of its own.
+  if (a?.tipo === 'open-source') return [];
   const linhas = [];
   const etapas = a?.esteira?.etapas;
   if (etapas && typeof etapas === 'object') {
