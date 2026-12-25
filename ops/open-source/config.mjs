@@ -10,7 +10,7 @@ export const MODULE = "openSource";
 export const STATES = Object.freeze(["stopped", "rehearsal", "working"]);
 /** Most contributions are small: a light model reads them well, and the subscription is the owner's. */
 export const DEFAULT_MODEL = "sonnet", DEFAULT_EFFORT = "medium";
-export const NO_CHAT = "Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.";
+export const NO_CHAT = "Este agente só conversa no painel, no chat dele.";
 export const CLOSED_BLOCK = Object.freeze({ repo: null, account: null, state: "stopped", model: DEFAULT_MODEL, effort: DEFAULT_EFFORT });
 
 export function validateOpenSource(v) {

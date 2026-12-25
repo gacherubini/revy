@@ -44,6 +44,8 @@ export default {
   // Para onde a ação vai (ops/aprovacao/destinos-do-cartao.mjs).
   'Cópia oculta': 'Bcc', Canal: 'Channel', Comunidade: 'Community', Imagem: 'Image', 'Repositório': 'Repository', Agenda: 'Calendar', Pasta: 'Folder', 'Página': 'Page', 'Quem pode ver': 'Who can see it',
   'público': 'public', 'só quem tem acesso': 'only people with access',
+  // Merge and test release (ops/open-source/requests.mjs).
+  'Juntar a PR #{0}?': 'Merge PR #{0}?', 'Liberar os testes da PR #{0}?': 'Release the tests of PR #{0}?', Autor: 'Author', Resumo: 'Summary', 'Mexe em': 'Touches', Testes: 'Tests', 'Atenção': 'Heads-up',
 };
 
 // "qui 18/12 às 10h30" -> "Thu 12/18 at 10:30".

@@ -1,8 +1,8 @@
 // Tela Equipe: a Revy em cima, os outros numa lista, uma linha cada um (GET /api/agentes, só o dono), e o que espera o "sim" (GET /api/aprovacoes/pendentes).
-import { tx, txHtml } from './idioma.mjs';
+import { tx, txDado, txHtml } from './idioma.mjs';
 import { avatarHtml, ajustarAvatares, FAZ_REVY, PERSONAGENS } from '/personagens.mjs';
 import { decidirPedido, urlDaConversa, tituloDoPedido, quemDecide, linhasDoPedido } from '/decidir-aprovacao.mjs';
-import { eventosDoPedido, rotulosDoPedido } from '/pedido-rotulos.mjs';
+import { eAlerta, eventosDoPedido, rotulosDoPedido } from '/pedido-rotulos.mjs';
 import { abrirReview, temReview } from '/review-popup.mjs';
 import { linkDaPR } from '/link-pr.mjs';
 import { esperarTela, ocupar } from '/espera.mjs';
@@ -188,7 +188,12 @@ function desenhar() {
       const github = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
       return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${resumo ? `<small class="pedido-resumo">${esc(resumo)}</small>` : ''}${typeof p.review?.explicacao === 'string' && p.review.explicacao.trim() ? `<p class="pedido-explica">${esc(p.review.explicacao)}</p>` : ''}<div class="acoes"><button type="button" class="acao pri" data-ver="${esc(p.id)}">Ver review</button>${github}${ocultos}</div></div></section>`;
     }
-    return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${linhasDoPedido(p).length ? `<dl class="pedido-linhas">${linhasDoPedido(p).map(([r, v]) => `<dt>${esc(r)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${conversa}</div></div></section>`;
+    // Merge and test release: the row that warns stands out, and the pull request opens on GitHub.
+    // Here only what decides: the chat and the bell show the rest.
+    const linhas = linhasDoPedido(p).filter(([r]) => !p.pr || ['Autor', 'Resumo', 'Atenção'].includes(r));
+    const marca = (r) => (eAlerta(p, r) ? ' class="alerta"' : ''), pr = p.pr ? linkDaPR(p.pr.slug, p.pr.numero) : null;
+    const noGitHub = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
+    return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(p.pr ? txDado(titulo) : titulo)}</p>${linhas.length ? `<dl class="pedido-linhas">${linhas.map(([r, v]) => `<dt${marca(r)}>${esc(p.pr ? txDado(r) : r)}</dt><dd${marca(r)}>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${noGitHub}${conversa}</div></div></section>`;
   }).join('') : '';
   const total = abertas.length + cardsEsperando.length, n = document.getElementById('espera-n');
   if (total) { espera.innerHTML = pedidosHtml; espera.append(...cardsEsperando); }

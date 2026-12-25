@@ -130,6 +130,8 @@ if (botao) {
     ocupar(li, true); avisar(li, '');
     try {
       const { ok, erro } = await decidirPedido(a, decisao, pegarCsrf, evento);
+      // The engine's own reason has to stay on screen: a new reading would take it away at once.
+      if (!ok && a.caminho === 'engine' && erro) { resolver(m, erro); return; }
       if (!ok) { avisar(li, erro || tx('Não foi possível concluir.')); ocupar(li, false); setTimeout(ler, 1500); return; }
       const texto = a.tipo === 'review'
         ? (decisao === 'aceitar' ? ESCOLHAS_DO_REVIEW.find(e => e.evento === evento)?.feito : tx('Review descartada. Nada vai ao GitHub; o rascunho fica lá.'))

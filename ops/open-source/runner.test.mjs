@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { engineRequests, registroEmMemoria } from "../aprovacao/aprovacao.mjs";
 import { criarConversas } from "../empresa/conversas.mjs";
 import { semBanco } from "../testes/banco-teste.mjs";
 import { createRunner } from "./runner.mjs";
 import { createStore, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
+import { toolNames } from "./tools.mjs";
 import { sharedDatabase } from "./testing/database.mjs";
 import { markOf } from "./writer.mjs";
 
@@ -17,7 +19,7 @@ const BLOCK = { repo: "dono/projeto", account: "conta1", state: "rehearsal" };
 const issue = (number, over = {}) => ({ number, title: `Issue ${number}`, author: "ana", bot: false, createdAt: T0 + 3 * MIN, isPull: false, url: `${WEB}/issues/${number}`, ...over });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function bench(t, { wrapStore = (s) => s, block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
+async function bench(t, { wrapStore = (s) => s, block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null, extra = {} } = {}) {
   const world = { issues: [], comments: [], pulls: [], messages: [], posts: [], refuse: null, keyLogin: "Dona", down: null, now: T0, tokens: 0 };
   const banco = await emptied(), store = wrapStore(createStore(banco, { now: () => world.now }));
   const raiz = mkdtempSync(join(tmpdir(), "open-source-run-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -47,7 +49,7 @@ async function bench(t, { wrapStore = (s) => s, block = BLOCK, modulos = { openS
     raiz, store, conversations: { registrar: (...x) => { if (world.noWrite) throw new Error("no"); return conversations.registrar(...x); } }, slots: slots ?? { tentar: (o) => { assert.deepEqual(o ?? {}, {}, "a common slot"); return free ? (free--, () => { free++; }) : null; } },
     port: () => 4321, githubToken: async () => { world.tokens++; return TOKEN; }, createClient: () => client, createPublisher, keyLogin: async () => world.keyLogin, secrets: () => [], home: join(raiz, "casa"), now: () => world.now, say: (m) => said.push(m),
     notify: async (n) => { notices.push(n); if (typeof n.telegram === "function") world.telegram = await n.telegram(); return { telegram: null, sino: true, push: "saiu" }; }, sendTelegram: async (_p, _a, text) => text,
-    accountFolder: (name) => join(raiz, "contas", name), roundFolder: (id) => join(raiz, "rodadas", String(id)), readLimits: () => (limits ? { conta1: limits } : {}), saveLimits: () => {},
+    accountFolder: (name) => join(raiz, "contas", name), roundFolder: (id) => join(raiz, "rodadas", String(id)), readLimits: () => (limits ? { conta1: limits } : {}), saveLimits: () => {}, ...extra,
     run: async (o) => { runs.push(o); const token = o.mcpConfig.mcpServers.github.env; return (await answer((name, args = {}) => runner.tool(token.OPEN_SOURCE_ROUND, token.OPEN_SOURCE_TOKEN, { name, args }), o)) ?? { texto: "", erro: null }; },
   };
   let current = createRunner(options);
@@ -419,6 +421,28 @@ test("a message with the server's folder or a key doesn't end the round: the cla
   assert.equal(b.world.posts.length, 1); assert.match(b.world.posts[0].body, /^Clean\./);
 });
 
+test("a ready review published by the agent asks the owner to merge, once; a rehearsal asks nothing", db, async (t) => {
+  const approvals = registroEmMemoria(), merged = [], open = { number: 5, title: "PR 5", author: "ana", state: "open", draft: false, merged: false, mergeable: true, headSha: SHA, baseRef: "main", url: `${WEB}/pull/5` };
+  const extra = { approvals, createActions: ({ token }) => ({ blockedRuns: async () => [], merge: async (n, sha) => { merged.push([n, sha, token]); }, approve: async () => {} }) };
+  const b = await working(t, { extra, answer: review(), github: { ...PULLS, mainBranch: async () => "main", pull: async () => open } });
+  b.world.pulls = [pull(5)]; await b.turn(); await b.turn();
+  const [r, ...more] = await engineRequests(approvals, b.world.now);
+  assert.equal(more.length, 0);
+  assert.deepEqual([r.tipo, r.estado, r.agente, r.sessao], ["merge", "pendente", "dona--porteiro", (await b.banco.consultar("select conversation from open_source_threads where number = 5")).rows[0].conversation]);
+  assert.equal(b.notices.filter((n) => /pronta para juntar/.test(n.titulo)).length, 1, "told once");
+  assert.ok(!JSON.stringify([r, b.runs, await b.messages(), b.said]).includes(TOKEN));
+  assert.equal((await b.runner.press({ id: r.id, person: "dona", decisao: "aceitar" })).erro, undefined);
+  assert.deepEqual(merged, [[5, SHA, TOKEN]]);
+
+  const quiet = registroEmMemoria(), rehearsal = await bench(t, { extra: { ...extra, approvals: quiet }, answer: review(), github: { ...PULLS, mainBranch: async () => "main", pull: async () => open } });
+  await rehearsal.turn(); rehearsal.world.pulls = [pull(5)]; await rehearsal.turn(); await rehearsal.turn();
+  assert.equal(rehearsal.runs.length, 1); assert.deepEqual(await engineRequests(quiet, rehearsal.world.now), []);
+});
+
+test("no tool of a round creates or decides a request", () => {
+  assert.deepEqual(toolNames().filter((n) => /merge|approve|release|request|decide/i.test(n)), []);
+});
+
 test("what fails after the message went out doesn't send it again", db, async (t) => {
   const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
   b.world.refuse = () => { b.world.noWrite = true; return null; };
@@ -478,4 +502,42 @@ test("the database fails right after the message went out: it isn't sent again",
   const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }), wrapStore: (s) => ({ ...s, published: async (...x) => { if (fail) { fail = false; throw new Error("down"); } return s.published(...x); } }) });
   b.world.issues = [issue(5)]; for (let i = 0; i < 4; i++) await b.turn(20);
   assert.equal(fail, false); assert.equal(b.world.posts.length, 1); assert.equal(b.runs.length, 1);
+});
+
+const CHAT = "7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f";
+test("asked in the chat: a round does it with the owner's words, even on a closed thread, and tells them", db, async (t) => {
+  let talking = true, b;
+  b = await working(t, {
+    github: { about: async (n) => ({ number: n, title: `Issue ${n}`, isPull: false, open: false, headSha: null, baseSha: SHA }) },
+    answer: async (tool, o) => {
+      if (!talking) return tool("reply", { text: "Thanks!" });
+      const env = o.mcpConfig.mcpServers.github.env, ask = (token, n) => b.runner.talkTool(env.OPEN_SOURCE_ROUND, token, { name: "work_on", args: { number: n } });
+      assert.equal(env.OPEN_SOURCE_KIND, "talk"); assert.equal(o.restrito, true); assert.ok(o.tools.every((x) => x.startsWith("mcp__github__")));
+      await assert.rejects(ask("x".repeat(43), 5), { status: 403 }); await assert.rejects(ask(env.OPEN_SOURCE_TOKEN, 6), /didn't write/);
+      await assert.rejects(b.runner.tool(env.OPEN_SOURCE_ROUND, env.OPEN_SOURCE_TOKEN, { name: "reply", args: { text: "x" } }), { status: 403 });
+      assert.deepEqual((await ask(env.OPEN_SOURCE_TOKEN, 5)).result, { queued: true, goesOut: true });
+      return { texto: "Na fila.\n```rotina\n{}\n```", erro: null };
+    },
+  });
+  const r = await b.runner.talk({ agent: "porteiro", conversation: CHAT, message: "agradece na 5" });
+  assert.equal(r.texto, "Na fila.\n```\n{}\n```");
+  const env = b.runs[0].mcpConfig.mcpServers.github.env;
+  await assert.rejects(b.runner.talkTool(env.OPEN_SOURCE_ROUND, env.OPEN_SOURCE_TOKEN, { name: "list_open", args: { kind: "pulls" } }), { status: 403 }, "over");
+  talking = false; await b.turn();
+  assert.match(b.runs[1].texto, /agradece na 5/); assert.equal(b.world.posts.length, 1); assert.equal(b.world.posts[0].n, 5);
+  assert.ok(b.notices.some((n) => n.titulo === "Issue #5: respondi, como você pediu."));
+  assert.equal((await b.banco.consultar(`select 1 from open_source_talks where conversation = '${CHAT}'`)).rowCount, 1);
+});
+
+test("a stopped agent doesn't talk, and stopping it cuts the talk", db, async (t) => {
+  const off = await bench(t, { block: { ...BLOCK, state: "stopped" } });
+  await assert.rejects(off.runner.talk({ agent: "porteiro", conversation: CHAT, message: "oi" }), { status: 409 }); assert.equal(off.runs.length, 0);
+  const b = await working(t, { answer: (_tool, o) => new Promise((_, no) => { o.sinal.addEventListener("abort", () => no(Object.assign(new Error("cut"), { cancelado: true }))); b.card({ ...WORKING, state: "stopped" }); b.runner.check(); }) });
+  await assert.rejects(b.runner.talk({ agent: "porteiro", conversation: CHAT, message: "oi" }), { cancelado: true });
+});
+
+test("the same request twice in a few minutes enters the queue once", db, async (t) => {
+  const b = await working(t), event = { kind: "issue", number: 5, author: "dona", title: "x", url: `${WEB}/issues/5`, at: b.world.now };
+  for (const note of ["a", "a", "b"]) await b.store.enqueue({ agent: "porteiro", repo: "dono/projeto", event, note });
+  assert.equal((await b.banco.consultar("select 1 from open_source_events where note is not null")).rowCount, 2);
 });

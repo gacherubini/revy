@@ -41,6 +41,8 @@ import { ligarGaveta } from './gaveta-ajustes.mjs';
 import { corDoAgente } from './gaveta-dados.mjs';
 import { casarTurnos, mensagemAoVivo, rotuloDoTurno, turnoCortado, turnoGravavel } from './turnos.mjs';
 import { alvoDoSim, ehSim } from './sim-do-chat.mjs';
+import { eAlerta, rotulosDoPedido } from './pedido-rotulos.mjs';
+import { linkDaPR } from './link-pr.mjs';
 import { paraDesenhar } from './texto-ao-vivo.mjs';
 import { itensDosPassos, partesDoTurno, semRespostaAoParar } from './partes-do-turno.mjs';
 import { CIDADE } from './fuso.mjs';
@@ -187,20 +189,18 @@ function ajustar() {
 // No celular o campo divide a linha com o seletor de modelo: o texto longo ficaria cortado no meio.
 const textoOcupado = noTurno => (matchMedia('(max-width: 520px)').matches ? (noTurno ? tx('Lê entre passos') : tx('Entra na fila')) : noTurno ? tx('Escreva; ele lê entre um passo e outro…') : tx('Escreva a próxima; ela entra na fila…'));
 const paraOAgente = () => (matchMedia('(max-width: 520px)').matches ? tx('Mensagem') : tx`Mensagem para ${agenteFixo?.nome ?? tx('Revy')}`);
-// The open source agent doesn't chat (ops/open-source/config.mjs): its conversations are one per issue or pull request, to read.
-const semChat = () => agenteFixo?.tipo === 'open-source';
-const SEM_CHAT = tx('Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.');
+// The open source agent (ops/open-source/talk.mjs) takes only text: no files, project or skill. Its model is the one of its card.
+const soTexto = () => agenteFixo?.tipo === 'open-source';
 function controles() {
-  const podeEscrever = Boolean(agente?.disponivel && !somenteLeitura && !agenteApagado && !semChat());
+  const podeEscrever = Boolean(agente?.disponivel && !somenteLeitura && !agenteApagado);
   // Falar não abre em cima de um turno de texto: as duas escritas disputariam a mesma conversa.
   voz?.bloquear(!podeEscrever || ocupada() || Boolean(agenteId));
   const livre = !ocupada() && podeEscrever;
   // Com resposta em andamento dá para seguir escrevendo: o Enter põe na fila.
   $('pedido').disabled = !podeEscrever;
   // Claude Code trabalhando: o que se escreve vai a ele, que lê na próxima pausa entre passos.
-  const noTurno = ouveNoMeio(conversa) && !skillEscolhida && !tarefas.ligada() && !cardAtual;
+  const noTurno = ouveNoMeio(conversa) && !skillEscolhida && !tarefas.ligada() && !cardAtual && !soTexto();
   if (agenteApagado) $('pedido').placeholder = MOTIVO_APAGADO;
-  else if (semChat()) $('pedido').placeholder = SEM_CHAT;
   else if (!somenteLeitura) $('pedido').placeholder = tarefas.dica(atuais.length === 0) || (ocupada() ? textoOcupado(noTurno) : paraOAgente());
   const subindo = pend.some(a => a.estado === 'enviando'), falhou = pend.some(a => a.estado === 'erro');
   // Com o turno em curso, o que está no campo (texto, anexo ou os dois) vai para a fila; o anexo que ainda sobe segura o envio.
@@ -290,7 +290,7 @@ function inicio() {
   const vazia = atuais.length === 0;
   $('chat-inicio').hidden = !vazia || Boolean(criando);
   $('criar').hidden = !vazia || !criando;
-  $('pedido').placeholder = semChat() ? SEM_CHAT : somenteLeitura ? tx`Conversa do ${NOME_CANAL[canalAtual]}: aqui é só leitura. Responda pelo ${NOME_CANAL[canalAtual]}.` : !criando ? tx('Escreva sua mensagem…') : criando === 'skill' ? tx('Explique quando usar a skill e o passo a passo…') : tx('Explique o que a rotina deve fazer e quem recebe o resultado…');
+  $('pedido').placeholder = somenteLeitura ? tx`Conversa do ${NOME_CANAL[canalAtual]}: aqui é só leitura. Responda pelo ${NOME_CANAL[canalAtual]}.` : !criando ? tx('Escreva sua mensagem…') : criando === 'skill' ? tx('Explique quando usar a skill e o passo a passo…') : tx('Explique o que a rotina deve fazer e quem recebe o resultado…');
 }
 function abrirCriacao(tipo) {
   criando = tipo;
@@ -1511,14 +1511,17 @@ function cartaoDeAprovacao(a) {
   card.dataset.id = a.id; card.setAttribute('aria-label', tx`Pedido de aprovação: ${txDado(a.titulo)}`);
   const topo = elemento('div', undefined, 'cv-aprov-topo'); topo.append(elemento('span', undefined, 'cv-aprov-pulso'), elemento('span', undefined, 'cv-aprov-selo'));
   const linhas = elemento('dl', undefined, 'cv-aprov-linhas');
-  for (const [r, v] of [...a.detalhes, ...(a.onde ? [[tx('Onde'), txDado(a.onde)]] : [])]) linhas.append(elemento('dt', txDado(r)), elemento('dd', r === 'Quem pode ver' ? txDado(v) : txData(v)));
+  for (const [r, v] of [...a.detalhes, ...(a.onde ? [[tx('Onde'), txDado(a.onde)]] : [])]) linhas.append(elemento('dt', txDado(r), eAlerta(a, r) ? 'cv-aprov-alerta' : undefined), elemento('dd', r === 'Quem pode ver' ? txDado(v) : txData(v), eAlerta(a, r) ? 'cv-aprov-alerta' : undefined));
   const pe = elemento('div', undefined, 'cv-aprov-pe');
-  const aceitar = elemento('button', tx('Aceitar'), 'cv-aprov-sim'), recusar = elemento('button', tx('Recusar'), 'cv-aprov-nao');
+  const { sim, nao } = rotulosDoPedido(a), aceitar = elemento('button', sim, 'cv-aprov-sim'), recusar = elemento('button', nao, 'cv-aprov-nao');
   aceitar.type = recusar.type = 'button';
   aceitar.addEventListener('click', () => decidirAprovacao(a.id, 'aceitar'));
   recusar.addEventListener('click', () => decidirAprovacao(a.id, 'recusar'));
   pe.append(aceitar, recusar);
   if (a.sempre) { const sempre = elemento('button', tx('Sempre deixar'), 'cv-aprov-sempre'); sempre.type = 'button'; sempre.title = tx('Aceita e não pergunta mais por esta ação, nesta conta, com este agente.'); sempre.addEventListener('click', () => decidirAprovacao(a.id, 'aceitar', true)); pe.append(sempre); }
+  const pr = a.caminho === 'engine' ? linkDaPR(a.pr?.slug, a.pr?.numero) : null;
+  if (a.caminho === 'engine') card.classList.add('cv-aprov-motor');
+  if (pr) { const link = elemento('a', tx('Abrir no GitHub'), 'cv-aprov-github'); link.href = pr; link.target = '_blank'; link.rel = 'noopener noreferrer'; pe.append(link); }
   pe.append(elemento('span', undefined, 'cv-aprov-tempo'));
   card.append(topo, elemento('div', txDado(a.titulo), 'cv-aprov-acao'));
   if (linhas.children.length) card.append(linhas);
@@ -1615,7 +1618,7 @@ async function aprovarPeloSim() {
   const id = conversa, lidas = await lerAprovacoesDaConversa(id);
   if (conversa !== id) return true;
   // Sem resposta do servidor, valem os cartões pendentes da tela.
-  const pendentes = lidas ? lidas.filter(a => situacaoDaAprovacao(a, Date.now()).pendente) : [...$('conversa').querySelectorAll('.cv-aprov.pendente')].map(c => ({ id: c.dataset.id }));
+  const pendentes = lidas ? lidas.filter(a => situacaoDaAprovacao(a, Date.now()).pendente) : [...$('conversa').querySelectorAll('.cv-aprov.pendente')].map(c => ({ id: c.dataset.id, ...(c.classList.contains('cv-aprov-motor') && { caminho: 'engine' }) }));
   const alvo = alvoDoSim(pendentes);
   if (alvo.tipo === 'nenhum') return false;
   if (alvo.tipo === 'varios') { erroDoChat(alvo.aviso); return true; }
@@ -1631,6 +1634,8 @@ async function decidirAprovacao(id, decisao, sempre = false) {
     const r = await pedir('/api/aprovacoes/decidir', { id, decisao, ...(sempre && { sempre: true }) });
     atualizarAprovacao(r.aprovacao);
     if (r.avisoSempre) erroDoChat(tx('Aceitei esta vez, mas não consegui guardar o "Sempre deixar".'));
+    // The engine already did it (or didn't, and said why): no agent is waiting for a message.
+    if (a.caminho === 'engine') return;
     // Pedido do Telegram: o servidor acorda o agente lá; aqui não se manda mensagem nenhuma.
     if (a.caminho === 'telegram' || a.caminho === 'whatsapp' || a.caminho === 'delegado' || a.caminho === 'claude-code' || somenteLeitura) { const aviso = card.querySelector('.cv-aprov-aviso'); if (aviso) aviso.textContent = decisao === 'aceitar' ? (a.caminho === 'delegado' ? tx('Aprovado.') : a.caminho === 'claude-code' ? tx('O Claude Code continua.') : tx`O agente continua pelo ${a.caminho === 'whatsapp' ? 'WhatsApp' : tx('Telegram')}.`) : tx('Recusado.'); return; }
     // A mensagem visível é o que faz o agente retomar: ele refaz a chamada ou pergunta o que mudar.
@@ -2368,7 +2373,7 @@ async function resolverAgente(pedido, abrirId) {
 // A cor dos balões do agente (--cv-cor): a escolhida na gaveta de ajustes; sem escolha, azul no Desenvolvedor e grafite no resto.
 function pintarCor() { $('painel-chat').style.setProperty('--cv-cor', corDoAgente(agenteFixo ?? fichaDaRevy)); }
 function pintarAgente() {
-  document.body.classList.toggle('sem-chat', semChat());
+  document.body.classList.toggle('so-texto', soTexto());
   pintarCor(); $('gv-configurar').href = `/agente?id=${encodeURIComponent(agenteFixo ? agenteId : 'revy')}`;
   const cab = $('cabeca-agente');
   cab.hidden = !agenteId;
@@ -2435,7 +2440,7 @@ async function abrir() {
     audioMotivo = audioLigado ? '' : !dados.audio ? tx('Áudio desligado: a transcrição ainda não foi configurada. Avise quem instalou o Revy Agents.') : tx('Áudio indisponível: este navegador não libera o microfone nesta página.');
     $('nome-agente').textContent = !agente.disponivel ? tx('Agente indisponível') : agente.donoNome ? tx`Agente de ${agente.donoNome}` : tx('Agente');
     // Aviso de modelo: o do seletor deste agente; sem ele (agente de teste), o aviso que o agente deu.
-    const msg = semChat() ? '' : agente.disponivel ? (doTipo && 'aviso' in doTipo ? doTipo.aviso : agente.aviso) : (agente.motivo || tx('O agente não está disponível.'));
+    const msg = agente.disponivel ? (doTipo && 'aviso' in doTipo ? doTipo.aviso : agente.aviso) : (agente.motivo || tx('O agente não está disponível.'));
     semModelo = Boolean(agente.disponivel && msg);
     $('agente-motivo').hidden = !msg;
     $('agente-motivo').textContent = msg ?? '';

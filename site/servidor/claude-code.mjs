@@ -38,7 +38,8 @@ import { notaDoNome } from '../../ops/agente/nome-do-agente.mjs';
 import { contextoParaClaudeCode, quemAprende } from '../../ops/empresa/preferencias.mjs';
 import { mcpDaEntrada } from '../../ops/claude-code/conexoes-mcp.mjs';
 import { idDaEntrada, lerAgentes, REVY, tipoDoAgente } from '../../ops/agente/agentes.mjs';
-import { refuseChat } from '../../ops/open-source/guard.mjs';
+import { NO_CHAT } from '../../ops/open-source/config.mjs';
+import { isOpenSourceId, refuseChat } from '../../ops/open-source/guard.mjs';
 import { abrirExecucao, fecharExecucao } from '../../ops/prospeccao/rodadas.mjs';
 import { configMcp as configMcpDoAgenteDeProspeccao } from '../../ops/prospeccao/mcp.mjs';
 import { promptDoAgente } from '../../ops/prospeccao/prompt.mjs';
@@ -221,7 +222,7 @@ const CAMPOS_DO_ERRO = ['cancelado', 'limite', 'janelas', 'gasto'];
 
 // `historico(pessoa, conversa, { limite })`: as últimas mensagens da conversa no banco do painel (conversas.historico), para a
 // sessão que recomeça sem a de antes (historico-da-conversa.mjs). Sem ele, o recomeço segue sem histórico, como antes.
-export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null }) {
+export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null }) {
   const bin = binario ?? BINARIO(env);
   // Todo `claude` daqui (chat, resumo, etapa de card, rotina) conta como uso das contas; a leitura dos limites, não (leitura-do-uso.mjs).
   const usoRecente = criarUsoRecente({ agora }), rodar = (pedido) => usoRecente.durante(() => rodarDeFora(pedido));
@@ -502,8 +503,51 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // `tarefas` (tarefas-do-chat.mjs, paraOTurno): a conversa cuida das tarefas da equipe. Ela só lê, e as mudanças vão pelas tools tarefa_*,
   // que valem enquanto este turno roda. Quem o passa é a rota da mensagem do dono e a retomada dela; nenhum outro turno tem as tools.
   // `canal`: por onde o pedido chegou, para a tela Monitor (null: não conta).
-  // O agente de código aberto não conversa: recusa antes de abrir turno, login ou pasta (ops/open-source/guard.mjs).
-  const enviar = async (pedido) => (refuseChat(raiz, pedido?.agente), comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => rodarTurno(pedido, turno)));
+  const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => (isOpenSourceId(raiz, pedido?.agente) ? talkTo(pedido, turno) : rodarTurno(pedido, turno)));
+  // The open source agent: its own restricted run, with only its reading tools (ops/open-source/talk.mjs). No memory, project, skill,
+  // account or attachment of the owner enters it, whatever the page sent. The model, effort and account are the ones of its card.
+  async function talkTo({ texto, conversa, pessoa, anexos, agente, rotina = null, resumo = null, canal }, turno) {
+    // Only the owner's own message in the dashboard: never a routine, a summary, a channel or another agent.
+    if (rotina || resumo || canal !== undefined || lerPessoas(raiz)[pessoa]?.dono !== true) throw erro(409, NO_CHAT);
+    const { texto: said, arquivos } = conferirMensagem({ texto, anexos, pessoa }), message = semFormatoDoPainel(said).trim();
+    if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
+    if (arquivos.length) throw erro(400, 'Este agente não lê anexos.');
+    const engine = openSource(), card = lerAgentes(raiz)[agente].openSource, conta = card.account, id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
+    if (!engine || !moduloLigado('openSource', raiz)) throw erro(503, 'O agente ainda não está no ar. Tente de novo em um minuto.');
+    if (!contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
+    const login = await estado({ forcar: true, conta });
+    if (login.estado !== 'logado') throw doProduto(503, login.estado === 'ausente' ? login.dica : fraseDoLogin(conta, login.dica, login.nunca));
+    const before = historico ? (await historico(pessoa, id, { limite: 25 }).catch(() => [])).filter((m) => typeof m?.texto === 'string' && m.texto.trim()).map((m) => ({ from: m.papel === 'user' ? 'maintainer' : 'you', text: semFormatoDoPainel(m.texto).trim() })) : [];
+    // The page may have saved the message already: it goes as the request, not as the past.
+    if (before.at(-1)?.from === 'maintainer' && before.at(-1).text === message) before.pop();
+    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    const soltarVaga = vagas.tentar();
+    if (!soltarVaga) throw erro(503, SEM_VAGA_DO_CLAUDE);
+    const parar = new AbortController(), modelo = `${CLAUDE_CODE.ref}:${card.model}`, { guardarUso, fraseDaConta } = motorDoTurno({ modelo, conta });
+    const entrada = { dono: pessoa, conversa: id, texto: message, desde: agora(), parar, fase: 'rodando', conta, esforco: card.effort, modelo, agente, ouvindo: false, meio: [], espera: [] };
+    ocupados.set(trava, entrada);
+    turno.abrir(entrada.desde);
+    falhas.limpar(pessoa, id);
+    const { passo, aoEvento } = passosDoTurno(id, { turno }), gasto = gastoDoTurno({ pessoa, conversa: id, modelo, turno });
+    try {
+      passo({ tipo: 'inicio' });
+      let r;
+      try { r = gasto.contar(await engine.talk({ agent: agente, conversation: id, message, history: before, onEvent: aoEvento, signal: parar.signal })); } catch (e) {
+        gasto.contar(e);
+        if (e?.cancelado || parar.signal.aborted) return { mensagem: '_Parado a pedido._', parado: true, custo: null, modelo, conta };
+        if (e?.status) throw e;
+        r = e;
+      }
+      guardarUso(r?.janelas);
+      if (r?.limite) throw erro(429, fraseDaConta(r.limite));
+      if (r instanceof Error || r?.erro) {
+        const f = await falhaDoClaude(r, { lancou: r instanceof Error, deepseek: false, conta, modelo, dica: () => login.dica });
+        turno.porque(f, r?.message ?? r?.erro);
+        throw doProduto(502, f.frase);
+      }
+      return { mensagem: mascarar(r.texto || '(sem texto)', segredos()), custo: null, modelo, uso: r.uso, conta };
+    } catch (e) { falhas.anotar(pessoa, id, e?.message ?? String(e)); throw e; } finally { passo({ tipo: 'fim' }); soltarTrava(trava, entrada); soltarVaga(); await gasto.gravar(); }
+  }
   async function rodarTurno({ texto, conversa, esforco, pessoa, conta = 'pessoal', anexos, modelo = CLAUDE_CODE.ref, agente = null, skill = null, chamada = false, projeto = null, resumo = null, ouvirNoMeio = false, nota: notaDeFora = null, meioAntes = [], aoMeio = null, aoProcesso = null, rotina = null, tarefas = null }, turno) {
     let arquivos;
     ({ texto, arquivos } = conferirMensagem({ texto, anexos, pessoa }));

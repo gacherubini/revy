@@ -28,7 +28,7 @@ export const PEDEM_O_DONO = Object.freeze(["pergunta", "plano", "travou", "pr-pr
 // O que o sino lê do estado (site/publico/notificacoes.js): não entra no estado/avisos.json, senão aparece duas vezes.
 export const SINO_PELO_ESTADO = Object.freeze(["pergunta", "plano", "pr-pronta", "travou", "lead"]);
 // O nome curto do evento: é o que fica no "Antes:" do sino quando vários avisos da mesma conversa viram um item.
-export const ROTULO_DO_EVENTO = Object.freeze({ pergunta: "Pergunta", plano: "Plano para aprovar", "pr-pronta": "PR pronta", travou: "Travou", conferir: "Conferir no ar", "no-ar": "No ar", "deploy-falhou": "Deploy falhou", resposta: "Respondeu", rotina: "Rotina", "rotina-falhou": "Rotina falhou", lead: "Lead", interrompida: "Resposta interrompida", github: "No GitHub", "github-falhou": "GitHub parado" });
+export const ROTULO_DO_EVENTO = Object.freeze({ pergunta: "Pergunta", plano: "Plano para aprovar", "pr-pronta": "PR pronta", travou: "Travou", conferir: "Conferir no ar", "no-ar": "No ar", "deploy-falhou": "Deploy falhou", resposta: "Respondeu", rotina: "Rotina", "rotina-falhou": "Rotina falhou", lead: "Lead", interrompida: "Resposta interrompida", github: "Novidade no GitHub", "github-falhou": "GitHub parado" });
 export const JANELA_MS = 60_000;
 // A resposta pronta do chat: o push diz o agente no título e isto no corpo. O texto da resposta nunca vai (tela bloqueada).
 export const RESPONDEU = "Respondeu. Toque para ler.";

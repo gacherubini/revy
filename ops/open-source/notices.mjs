@@ -68,6 +68,11 @@ export function roundText({ result, url, how = "rehearsal" }) {
 }
 
 export const askNotice = ({ number, isPull: pull }) => (pull ? tx`Preciso de você na PR #${number}` : tx`Preciso de você na issue #${number}`);
+/** The owner asked for this thread in the chat. */
+export function askedNotice({ number, isPull: pull, action }) {
+  const thread = threadName(number, pull);
+  return action === "reply" ? tx`${thread}: respondi, como você pediu.` : action === "review" ? tx`${thread}: revisei, como você pediu.` : tx`${thread}: olhei, como você pediu, e nada saiu no GitHub.`;
+}
 /** What only the owner can do after a review: merge, or let the tests run. Null: nothing. */
 export function reviewNotice({ number, verdict, tests }) {
   if (tests === "waiting") return verdict === "ready" ? tx`PR #${number}: revisei e está boa. Falta você liberar os testes.` : tx`PR #${number}: os testes esperam você liberar.`;

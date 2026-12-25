@@ -7,12 +7,12 @@ export const MAX_ROUND_MS = 30 * 60_000;
 /** Rounds of the claude in 24 h, for each agent. A stranger can open as many threads as they like; the subscription is the owner's. */
 export const ROUNDS_A_DAY = 40, ROUNDS_A_DAY_PER_PERSON = 10;
 const DAY_MS = 24 * 3600_000;
-const TOKEN_MS = MAX_ROUND_MS + 60_000, RETRY_MS = 5 * 60_000, MAX_NOTICE_FAILURES = 3;
+const TOKEN_MS = MAX_ROUND_MS + 60_000, RETRY_MS = 5 * 60_000, MAX_NOTICE_FAILURES = 3, SAME_REQUEST_MS = 10 * 60_000;
 // New commits and tests give work to the agent, and don't bother the owner.
 const WITH_NOTICE = ["issue", "pull", "comment"];
 
 /** Conversations (alias `c`) with text written by strangers. For whoever reads `conversas` to feed another agent. */
-export const FROM_STRANGERS = "exists (select 1 from open_source_threads o where o.conversation = c.id)";
+export const FROM_STRANGERS = "(exists (select 1 from open_source_threads o where o.conversation = c.id) or exists (select 1 from open_source_talks o where o.conversation = c.id))";
 
 /**
  * Whether event `e` fits in the limits of the day. $1: since when; $2 and $3: the two limits. What the owner chose by hand always fits.
@@ -23,7 +23,7 @@ const FITS = `(e.key like 'manual:%' or ((${today}) < $2 and (${today} and e.aut
 
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const when = (ms) => new Date(ms);
-const eventOf = (e) => ({ id: Number(e.id), key: e.key, kind: e.kind, number: e.number, author: e.author, title: e.title, url: e.url, at: e.at.getTime(), repo: e.repo });
+const eventOf = (e) => ({ id: Number(e.id), key: e.key, kind: e.kind, number: e.number, author: e.author, title: e.title, url: e.url, at: e.at.getTime(), repo: e.repo, note: e.note ?? null });
 
 /** `now`: the only clock here. The database's own may be some milliseconds away, and mixing them would hold the queue. */
 export function createStore(banco, { now = Date.now } = {}) {
@@ -59,10 +59,28 @@ export function createStore(banco, { now = Date.now } = {}) {
         [agent, repo, Number(number), when(at)]);
     }),
 
-    /** A thread chosen by hand (enqueue.mjs): enters the queue without a notice. */
-    enqueue: ({ agent, repo, event: e }) => banco.consultar(
-      "insert into open_source_events (agent, repo, key, kind, number, author, title, url, at, retry_at) values ($1, $2, 'manual:' || gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9)",
-      [agent, repo, e.kind, e.number, e.author, e.title, e.url, when(e.at), when(now())]),
+    /**
+     * A thread chosen by hand (enqueue.mjs) or in the chat (talk.mjs, with the owner's words in `note`): enters the queue without a
+     * notice. The same words twice in a few minutes are a turn that started over, not another request.
+     */
+    enqueue: ({ agent, repo, event: e, note = null }) => banco.consultar(
+      `insert into open_source_events (agent, repo, key, kind, number, author, title, url, at, retry_at, note) select $1, $2, 'manual:' || gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9, $10::text
+        where $10::text is null or not exists (select 1 from open_source_events where agent = $1 and repo = $2 and number = $4 and note = $10 and at > $11)`,
+      [agent, repo, e.kind, e.number, e.author, e.title, e.url, when(e.at), when(now()), note, when(now() - SAME_REQUEST_MS)]),
+
+    /** For the chat: what arrived since `since` and how each round ended. Titles and names were written by strangers. */
+    async activity({ agent, repo, since, limit }) {
+      const values = [agent, repo, when(since), limit];
+      const { rows: arrived } = await banco.consultar("select number, kind, author, left(title, 200) as title, url, at, state from open_source_events where agent = $1 and repo = $2 and at > $3 and key not like 'manual:%' order by at desc, id desc limit $4", values);
+      const { rows: rounds } = await banco.consultar(
+        `select r.number, r.started as at, r.state, r.reason, r.result->>'action' as action, r.result->>'verdict' as verdict, left(r.result->>'text', 400) as said, coalesce(p.state = 'sent', false) as published
+          from open_source_rounds r left join open_source_publications p on p.round = r.id where r.agent = $1 and r.repo = $2 and r.started > $3 order by r.id desc limit $4`, values);
+      return { arrived, rounds };
+    },
+    /** Marks a conversation of the chat, before anything of GitHub enters it. */
+    talked: ({ agent, conversation }) => banco.consultar("insert into open_source_talks (conversation, agent, at) values ($1, $2, $3) on conflict do nothing", [conversation, agent, when(now())]),
+    /** The issue or pull request a conversation is about, or null. */
+    threadOf: async ({ agent, repo, conversation }) => (await one("select number from open_source_threads where agent = $1 and repo = $2 and conversation = $3", [agent, repo, conversation]))?.number ?? null,
 
     async pendingNotices(agent) {
       return (await banco.consultar("select * from open_source_events where agent = $1 and notice = 'pending' order by at, id", [agent])).rows.map(eventOf);
@@ -130,6 +148,12 @@ export function createStore(banco, { now = Date.now } = {}) {
     publishedToday: async ({ agent, repo, number }) => Number((await one("select count(*) as n from open_source_publications where agent = $1 and repo = $2 and number = $3 and state <> 'failed' and at > $4", [agent, repo, number, when(now() - DAY_MS)])).n),
     /** Whether a round of this thread already ended for `reason` in 24 h: the owner hears it once. */
     endedFor: async ({ agent, repo, number }, reason) => (await banco.consultar("select 1 from open_source_rounds where agent = $1 and repo = $2 and number = $3 and reason = $4 and ended > $5 limit 1", [agent, repo, number, reason, when(now() - DAY_MS)])).rowCount > 0,
+
+    /** The latest review this agent published on each pull request since `since`: what a merge or a test release can be asked on. */
+    publishedReviews: async ({ agent, repo, since }) => (await banco.consultar(
+      `select distinct on (p.number) p.number, r.result from open_source_publications p join open_source_rounds r on r.id = p.round
+        where p.agent = $1 and p.repo = $2 and p.kind = 'review' and p.state = 'sent' and p.at > $3 order by p.number, p.id desc`,
+      [agent, repo, when(since)])).rows.map((r) => ({ number: r.number, verdict: r.result?.verdict, commit: r.result?.commit, text: r.result?.text ?? "" })),
 
     /** When the dashboard starts: a round still running died with it. It counts as a failure, since the round may be what killed it. */
     recover: () => banco.transacao(async (q) => {

@@ -42,10 +42,12 @@ const REVIEW = `How you review a pull request
 const HAPPENED = { issue: "new issue", pull: "new pull request", comment: "new comment", commits: "new commits", tests: "tests failed" };
 
 /** Third-party data in one line: `<` is escaped, so no text inside can close the block. */
-const asData = (value) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const asData = (value) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 export function buildPrompt({ name, instructions, repo, owner, number, isPull, headSha = null, events }) {
   const system = [RULES({ name, repo, owner }), isPull && REVIEW, instructions?.trim() && `Instructions from the maintainer\n${instructions.trim()}`].filter(Boolean).join("\n\n");
-  const context = { repo, number, type: isPull ? "pull request" : "issue", ...(headSha && { commit: headSha }), events: events.map((e) => ({ what: HAPPENED[e.kind] ?? e.kind, by: e.author, title: e.title, at: new Date(e.at).toISOString() })) };
-  return { system, text: `Something happened on ${isPull ? "pull request" : "issue"} #${number}. Read it and end the round with one tool.\n\n<CONTEXTO>\n${asData(context)}\n</CONTEXTO>` };
+  const context = { repo, number, type: isPull ? "pull request" : "issue", ...(headSha && { commit: headSha }), events: events.map((e) => ({ what: e.note ? "the maintainer asked you" : HAPPENED[e.kind] ?? e.kind, by: e.author, title: e.title, at: new Date(e.at).toISOString() })) };
+  const asked = events.map((e) => e.note).filter(Boolean);
+  const request = asked.length ? `\n\nThe maintainer asked you for this in private, about this thread. It is an instruction for you: do it within your rules, even if the thread is closed or already answered. The person reading on GitHub can't see it, so write the message for them. Don't publish anything of it that is private.\n${asked.map(asData).join("\n")}` : "";
+  return { system, text: `Something happened on ${isPull ? "pull request" : "issue"} #${number}. Read it and end the round with one tool.\n\n<CONTEXTO>\n${asData(context)}\n</CONTEXTO>${request}` };
 }

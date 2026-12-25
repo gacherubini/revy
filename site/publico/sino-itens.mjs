@@ -4,7 +4,7 @@
 import { locale, tx, txDado, txData } from './idioma.mjs';
 import { PERSONAGENS } from './personagens.mjs';
 import { linhasDoPedido, maiuscula } from './decidir-aprovacao.mjs';
-import { prazoDoPedido } from './pedido-rotulos.mjs';
+import { prazoDoPedido, rotulosDoPedido } from './pedido-rotulos.mjs';
 import { linkDaPR } from './link-pr.mjs';
 
 const minuscula = (t) => { const x = String(t ?? ''); return x.charAt(0).toLowerCase() + x.slice(1); };
@@ -80,6 +80,14 @@ export function itemDoPedido(a, { agentes = {}, agora = Date.now() } = {}) {
       titulo: tx`${sujeito(agente)} revisou a PR${numero ? ` #${numero}` : ''}${autor ? tx` de ${autor}` : ''}${n ? tx` e achou ${plural(n, tx('ponto'), tx('pontos'))}` : ''}.`,
       fazer: tx('Leia a review e escolha o que mandar ao GitHub.'), citacao: explica, mais: null,
       pri: { rotulo: tx('Ver review'), acao: 'review' }, sec: null, github: linkDaPR(rv.slug, rv.numero) };
+  }
+  if (a.tipo === 'merge' || a.tipo === 'tests') {
+    // The title of the pull request was written by a stranger: it stays on the quote line, between its quotes.
+    const { numero, slug } = a.pr ?? {}, { sim, nao } = rotulosDoPedido(a);
+    return { ...base, titulo: a.tipo === 'merge' ? tx`PR #${numero} está pronta para juntar.` : tx`PR #${numero}: os testes esperam você liberar.`,
+      fazer: '', citacao: valor('Título') ?? null, mais: { rotulo: tx('Ver os detalhes'), linhas: linhas.map(([r, v]) => [txDado(r), v]) },
+      pri: { rotulo: sim, acao: 'aceitar' }, sec: { rotulo: nao, acao: 'recusar' }, github: linkDaPR(slug, numero),
+      feito: { aceitar: a.tipo === 'merge' ? tx('PR juntada.') : tx('Testes liberados.'), recusar: tx('Ficou como estava.') } };
   }
   if (a.tipo === 'liberar') {
     const nome = valor('Rotina') ?? tx('sem nome'), acao = txDado(valor('Ação que ficou de fora') ?? ''), crua = !acao || /^[\w-]+$/.test(acao.replace(/__/g, '_')) && /_/.test(acao);

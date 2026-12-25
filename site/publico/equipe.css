@@ -126,6 +126,7 @@
 .espera .pedido-linhas{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:8px 0 0;font-size:15px;line-height:1.45}
 .espera .pedido-linhas dt{color:var(--suave)}
 .espera .pedido-linhas dd{margin:0;text-align:start;overflow-wrap:anywhere;white-space:pre-line}
+.espera .pedido-linhas :is(dt,dd).alerta{color:var(--warn);font-weight:650}
 .aviso .q>:is(.acoes,.erro){grid-column:1/-1}
 .aviso .acoes{gap:6px;margin-top:14px}
 .casa .equipe .acao{display:inline-grid;place-items:center;min-height:44px;padding:0 13px;border:0;border-radius:13px;background:color-mix(in srgb,var(--ink) 11%,transparent);font-size:16px;font-weight:700}

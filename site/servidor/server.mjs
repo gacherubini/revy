@@ -71,7 +71,7 @@ import { createStore as createOpenSourceStore } from '../../ops/open-source/stor
 import { OPEN_SOURCE_TOOL, OPEN_SOURCE_TOOL_LIMIT } from '../../ops/open-source/route.mjs';
 import { retomarNoCanal } from './retomar.mjs';
 import { retomarPedido } from '../../ops/aprovacao/retomar-pedido.mjs';
-import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/aprovacao/aprovacao.mjs';
+import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, isEngineRequest, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/aprovacao/aprovacao.mjs';
 import { criarFontes } from './fontes.mjs';
 import { pastaFontes } from '../../ops/conexoes/fontes-busca.mjs';
 import { definirSenha, lerSenhas, MIN_SENHA, quemEntra } from '../../ops/pessoas/senha.mjs';
@@ -130,7 +130,7 @@ import { motorDoAgente, mesmoAgente } from './conversa-agente.mjs';
 import { criarAvisoDeAgente, preferenciasNoBanco, NIVEIS as NIVEIS_DE_AVISO, RESPONDEU, INTERROMPIDA, avisoDaVoz } from '../../ops/operacao/aviso-de-agente.mjs';
 import { nomeDaAcao } from '../../ops/aprovacao/autonomia.mjs';
 import { comAutonomia, liberarSempre, mudarAutonomia, naTabela, tirarSempre } from '../../ops/aprovacao/autonomia-banco.mjs';
-import { definirCor, idDaEntrada, idValido, lerAgentes, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agente/agentes.mjs';
+import { definirCor, idDaEntrada, idValido, lerAgentes, pessoaDaEntrada, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agente/agentes.mjs';
 import { pedidoDeApresentacao, comFormatoDoPainel, proporRotinaDaFala, rotinasDoAgente } from './apresentacao.mjs';
 import { cuidarDasSessoesPeloGateway, entregaDoAmbiente, gerarConfigPeloGatewayAssincrono } from '../../ops/operacao/timer.mjs';
 import { criarValidador } from '../../ops/operacao/validador.mjs';
@@ -873,7 +873,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         try { dadosTool = JSON.parse(await corpo(pedido, LIMITE_TOOL)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
         return json(200,await rotasProspeccao.tool(rotaTool[1],bearer,dadosTool));
       }
-      // The tools of the open source agent (its MCP, on this machine): the same rules as above, with the token of the round.
+      // The tools of the open source agent (its MCP, on this machine): the same rules as above, with the token of the round or of the talk.
       const openSourceTool = OPEN_SOURCE_TOOL.exec(caminho);
       if (openSourceTool) {
         if (!servidor.openSource || !moduloLigado('openSource', raiz)) return json(404,{erro:'Página não encontrada.'});
@@ -882,7 +882,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (!ehLoopbackDireto(pedido) || !bearer) return json(403,{erro:'Não permitido.'});
         let body;
         try { body = JSON.parse(await corpo(pedido, OPEN_SOURCE_TOOL_LIMIT)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
-        try { return json(200,await servidor.openSource.tool(openSourceTool[1],bearer,body)); }
+        try { return json(200,await servidor.openSource[openSourceTool[1] === 'talk' ? 'talkTool' : 'tool'](openSourceTool[2],bearer,body)); }
         catch (e) { return json(e?.status >= 400 && e.status < 600 ? e.status : 500,{erro:e?.status ? e.message : 'the tool failed'}); }
       }
       if (!aberta) return caminho.startsWith('/api/') ? json(401,{erro:'Sessão encerrada. Entre novamente no painel.'}) : ir(302, '/entrar');
@@ -1841,6 +1841,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             if (!ehDono()) throw erro(403,'Só o dono muda o que o agente faz sozinho.');
             if (dados.decisao !== 'aceitar' || (await lerAprovacao(aprovacoes,dados.id))?.sempre !== true) throw erro(400,'Esta ação sempre pede o seu sim.');
           }
+          // Merge and test release: only the owner, and it is the engine that decides and carries it out (ops/open-source/requests.mjs).
+          const pedidoDoMotor = await lerAprovacao(aprovacoes,dados.id);
+          if (isEngineRequest(pedidoDoMotor)) {
+            if (!ehDono() || pessoaDaEntrada(pedidoDoMotor.agente) !== dono()) throw erro(403,'Só o dono decide este pedido.');
+            const feito = servidor.openSource ? await servidor.openSource.press({id:dados.id,person:dono(),decisao:dados.decisao}) : {erro:'O agente ainda não está no ar. Nada foi feito.'};
+            return json(feito.erro ? 409 : 200,{...(feito.erro && {erro:feito.erro}),...(feito.aprovacao && {aprovacao:publica(feito.aprovacao)})});
+          }
           const r = await decidir(aprovacoes,{id:dados.id,pessoa:dono(),decisao:dados.decisao,evento:dados.evento},agora());
           if (r.erro) return json(/^Quem aprova/.test(r.erro) ? 403 : 409,{erro:r.erro,...(r.aprovacao && {aprovacao:publica(r.aprovacao)})});
           if (r.aprovacao.estado === 'recusado') sinalizar({pessoa:dono(),tipo:'recusa_sim',conversa:r.aprovacao.sessao ?? null,detalhe:{titulo:r.aprovacao.titulo,onde:r.aprovacao.onde,tool:r.aprovacao.tool}});
@@ -1862,6 +1869,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.on('close', () => { if (!resposta.writableEnded) desistiu.abort(); });
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
           const quem = dono(), motor = await motorDaConversa(dados,quem);
+          if (motor?.soClaudeCode) throw erro(409,'Este agente não roda nesse modelo. Escolha outro no seletor.');
           const { escolha, aviso } = await escolhaComTeto(escolhaPermitida(dados), quem);
           const r = await noGateway(escolha, () => agente.resumir({conversa:dados.conversa,escolha,sinal:desistiu.signal,pessoa:sessaoAtual.pessoa ?? undefined,...(motor && {entrada:motor.entrada})}));
           try { await gastos.registrar({pessoa:quem,conversa:dados.conversa.toLowerCase(),modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* sem banco: o custo fica só na resposta */ }
@@ -1979,13 +1987,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const quem = dono(), pedidoEm = agora(), conversaDoTurno = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null;
           // Com `agente`: a entrada vem do registro; o modelo e o esforço são os da conversa, como na Revy.
           const motor = await motorDaConversa(dados,quem);
+          // The open source agent runs with the model, the effort and the account of its card, whatever the page sent.
+          if (motor?.conta) Object.assign(dados,{modelo:motor.modelo,esforco:motor.esforco});
           // Claude Code com DeepSeek (OpenCode Go): só com a chave no ambiente; não usa conta, então não grava nem devolve conta.
           const modeloCC = dados.modelo === undefined || dados.modelo === null ? CLAUDE_CODE.ref : dados.modelo;
           if (!ehClaudeCode(modeloCC) || (ehClaudeCodeOpencode(modeloCC) && !temClaudeCodeDeepseek(env ?? process.env))) throw erro(400,'Modelo indisponível para o Claude.');
           const comConta = contasClaudeLigado() && versaoDoClaude(modeloCC) !== null;
           // Desligado, a conta é sempre a pessoal (o ~/.claude de hoje), venha o que vier do navegador. Ligado, a mesma regra
           // do navegador: a escolhida e, sem ela (aba aberta antes de ligar), a padrão do registro; conta que sumiu cai com aviso.
-          const { conta, aviso: avisoConta } = contasClaudeLigado()
+          const { conta, aviso: avisoConta } = motor?.conta ? { conta: motor.conta, aviso: null } : contasClaudeLigado()
             ? contaEfetiva({ registro: lerContas(raiz), escolhida: typeof dados.conta === 'string' ? dados.conta : null })
             : { conta: 'pessoal', aviso: null };
           // "Resumir e continuar": o resumo sai da sessão da conversa no Claude Code (claude-code.mjs resumir), no modelo e na conta dela.
@@ -2326,7 +2336,7 @@ function iniciar() {
     // O histórico das conversas no banco: a sessão que o motor perdeu recomeça com as últimas mensagens (historico-da-conversa.mjs).
     const conversasDoBanco = criarConversas(banco);
     const historico = (pessoa, id, opcoes) => conversasDoBanco.historico(pessoa, id, opcoes);
-    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico });
+    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico, openSource: () => servidor.openSource });
     let ocupacao = null;
     try { ocupacao = criarOcupacao(arquivoDoMarcador(pastaDeEstado(raizDoPainel)), { limparJa: false }); } catch { /* fora do git: sem deploy automático para segurar */ }
     const validador = criarValidador({ raiz: raizDoPainel });
@@ -2375,7 +2385,7 @@ function iniciar() {
       }
       // The open source agent: reads GitHub and rehearses its answers (ops/open-source/runner.mjs). With the module off it does nothing.
       servidor.openSource = createOpenSourceRunner({
-        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
+        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), approvals: servidor.aprovacoes, slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
         run: (pedido) => claudeCode.usoRecente.durante(() => rodarDoClaude(pedido)), notify: servidor.avisarAgente, sendTelegram: servidor.telegramDoAgente, say: (m) => console.error(`Painel: ${m}`),
       });
       servidor.openSource.start();

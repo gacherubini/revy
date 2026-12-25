@@ -1,7 +1,11 @@
 // Rótulos e prazo dos pedidos de aprovação no painel. O pedido de review troca os botões: Enviar = aceitar (o timer
 // envia depois) e Descartar = recusar.
 import { tx } from './idioma.mjs';
-export const rotulosDoPedido = (a) => a?.tipo === 'review' ? { sim: tx('Enviar'), nao: tx('Descartar') } : { sim: tx('Aceitar'), nao: tx('Recusar') };
+export const rotulosDoPedido = (a) => a?.tipo === 'review' ? { sim: tx('Enviar'), nao: tx('Descartar') }
+  : a?.tipo === 'merge' ? { sim: tx('Juntar'), nao: tx('Agora não') } : a?.tipo === 'tests' ? { sim: tx('Liberar testes'), nao: tx('Agora não') }
+  : { sim: tx('Aceitar'), nao: tx('Recusar') };
+// The row of an engine request that warns about what changes how things run.
+export const eAlerta = (a, rotulo) => (a?.tipo === 'merge' || a?.tipo === 'tests') && rotulo === 'Atenção';
 
 // O pedido de review também se aprova ou pede mudanças pelo painel: o dono escolhe o event do envio (Enviar é comentário).
 // Lista fechada, só rótulos do motor; o servidor confere de novo (ops/rotinas/constantes.mjs). Texto de terceiro nunca entra aqui.

@@ -8,8 +8,8 @@ import { problemOf } from "./check.mjs";
 export const SERVER = "github";
 const MAX_REPLY = 4_000, MAX_REVIEW = 6_000, MAX_LINE_COMMENT = 2_000, MAX_COMMENTS = 30, MAX_REASON = 600;
 
-const text = (description) => ({ type: "string", description });
-const object = (properties, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
+export const text = (description) => ({ type: "string", description });
+export const object = (properties, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
 
 export const DEFINITIONS = Object.freeze([
   { name: "read_thread", description: "Reads this issue or pull request with its comments and reviews. With `number`, reads another one of the same repository (reading only: you can't answer it).", inputSchema: object({ number: { type: "integer", description: "another issue or pull request of this repository" } }, []) },
@@ -28,7 +28,7 @@ export const toolNames = () => DEFINITIONS.map((d) => `mcp__${SERVER}__${d.name}
 const refuse = (message, status = 400) => erro(status, message);
 
 /** The arguments exactly as the schema says: no field missing, none extra. The model's own client doesn't have to be trusted. */
-function checkArgs(definition, args) {
+export function checkArgs(definition, args) {
   if (!ehObjeto(args)) throw refuse("the arguments must be an object");
   const { properties, required } = definition.inputSchema;
   for (const k of Object.keys(args)) if (!Object.hasOwn(properties, k)) throw refuse(`${definition.name} has no field ${JSON.stringify(k.slice(0, 40))}: the thread, the repository and the commit come from the round`);
