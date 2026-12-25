@@ -20,7 +20,7 @@ import { criarClaudeCode } from "../../site/servidor/claude-code.mjs";
 import { criarTelegramNoPainel } from "../../site/servidor/telegram-painel.mjs";
 import { NO_CHAT } from "./config.mjs";
 
-const BLOCK = { repo: "dono/projeto", account: "conta1", state: "rehearsal" };
+const BLOCK = { repo: "dono/projeto", account: "conta1", state: "rehearsal", model: "sonnet", effort: "medium" };
 const CARD = { nome: "Porteiro", personagem: "trabalho", faz: "cuida do repo", instrucoes: "", contas: [] };
 
 function workspace(t, { agentes = {}, modulos = { openSource: true, contasClaude: true } } = {}) {
@@ -53,7 +53,7 @@ test("creating keeps the block, starts stopped and never has accounts, learning 
 });
 
 test("a block with a bad repo, account, state or unknown key is refused", () => {
-  for (const bad of [{ repo: "projeto" }, { repo: "dono/../x" }, { repo: undefined }, { account: "../x" }, { account: undefined }, { state: "working" }, { state: "on" }, { token: "x" }])
+  for (const bad of [{ repo: "projeto" }, { repo: "dono/../x" }, { repo: undefined }, { account: "../x" }, { account: undefined }, { model: "gpt" }, { model: "claude-code:opus" }, { effort: "off" }, { state: "on" }, { token: "x" }])
     assert.throws(() => validarAgente({ ...CARD, openSource: { ...BLOCK, ...bad } }), status400, JSON.stringify(bad));
   assert.throws(() => validarAgente({ ...CARD, openSource: null }), status400);
 });
@@ -88,7 +88,7 @@ test("a hand-written block that is invalid stays closed: same type, stopped, no 
     const raiz = workspace(t, { agentes: { porteiro: { ...CARD, contas: ["navegador"], aprende: true, openSource: bad } } });
     const agent = lerAgentes(raiz).porteiro;
     assert.equal(tipoDoAgente(agent), "open-source");
-    assert.deepEqual(agent.openSource, { repo: null, account: null, state: "stopped" });
+    assert.deepEqual(agent.openSource, { repo: null, account: null, state: "stopped", model: "sonnet", effort: "medium" });
     assert.deepEqual(agent.contas, []);
     assert.equal(agent.aprende, undefined);
   }

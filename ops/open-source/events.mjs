@@ -47,6 +47,6 @@ export async function detect({ gh, saved, owner, now }) {
   }
 
   const answered = {};
-  for (const c of [...comments, ...lines, ...reviews]) if (same(c.author, owner)) answered[c.number] = Math.max(answered[c.number] ?? 0, c.createdAt);
+  for (const c of [...comments, ...lines, ...reviews]) if (same(c.author, owner) && !c.round) answered[c.number] = Math.max(answered[c.number] ?? 0, c.createdAt);
   return { events, answered, next: { baseline: saved.baseline, cursor: now, heads } };
 }

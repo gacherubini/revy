@@ -2,7 +2,9 @@
 // The token stays here: it goes in the header and never in an error, a log or what the model receives.
 // What comes back was written by strangers: it is data, cut to size, and what was cut is said (`truncated`).
 import { repoValido } from "../esteira/config.mjs";
+import { escapar } from "../comum/util.mjs";
 import { temInvisivel } from "../comum/invisivel.mjs";
+import { markOf, unsign } from "./writer.mjs";
 
 const API = "https://api.github.com", PER_PAGE = 100, TIMEOUT_MS = 30_000;
 /** How many open pull requests one check looks at closely (4 requests each). The cache has to hold them all, or nothing in it is ever used. */
@@ -103,12 +105,15 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
     if (!partial) throw fail("too many items since the last reading", { status: 502, tooMany: true });
     return { items, more: true };
   }
+  // The agent writes with the owner's account: its messages carry a mark, which only counts in what that account wrote.
+  let me = null;
+  const roundOf = (x) => (me !== null && login(x.user).toLowerCase() === me ? markOf(x.body) : null);
   const link = (v, fallback) => (typeof v === "string" && v.startsWith(`${web}/`) && !/\s/.test(v) ? v : fallback);
   const numberIn = (url) => { const n = Number(/\/(\d{1,12})$/.exec(String(url ?? ""))?.[1]); return Number.isSafeInteger(n) && n > 0 ? n : null; };
   const author = (x) => ({ author: login(x.user), bot: isBot(x.user) });
 
   const issueOf = (i) => ({ number: i.number, title: String(i.title ?? ""), ...author(i), createdAt: time(i.created_at), isPull: Boolean(i.pull_request), url: link(i.html_url, `${web}/issues/${i.number}`) });
-  const commentOf = (c, url) => { const number = numberIn(url); return { id: c.id, number, ...author(c), createdAt: time(c.created_at), url: link(c.html_url, `${web}/issues/${number}`) }; };
+  const commentOf = (c, url) => { const number = numberIn(url); return { id: c.id, number, ...author(c), round: roundOf(c), createdAt: time(c.created_at), url: link(c.html_url, `${web}/issues/${number}`) }; };
   const pullOf = (p) => ({ number: p.number, title: String(p.title ?? ""), ...author(p), createdAt: time(p.created_at), updatedAt: time(p.updated_at), state: p.state, draft: p.draft === true, merged: p.merged === true, headSha: exactSha(p.head?.sha), baseSha: exactSha(p.base?.sha), baseRef: String(p.base?.ref ?? ""), url: link(p.html_url, `${web}/pull/${p.number}`) });
 
   const pull = async (n) => pullOf(await get(`${base}/pulls/${exactNumber(n)}`));
@@ -127,7 +132,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
   }
 
   return {
-    viewer: async () => { const u = await get("/user"); if (typeof u?.login !== "string") throw fail("GitHub didn't say who the token belongs to", { status: 502 }); return u.login; },
+    viewer: async () => { const u = await get("/user"); if (typeof u?.login !== "string") throw fail("GitHub didn't say who the token belongs to", { status: 502 }); me = u.login.toLowerCase(); return u.login; },
 
     // What arrived, for the check. `since`: ms; the item's creation decides, not its last edit.
     async issues({ since }) {
@@ -152,6 +157,26 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
     },
     pull,
 
+    /** Everyone's messages in a thread, oldest first: { author, round, createdAt, url }. `round`: the one that wrote it, when it was this agent. */
+    async messages(n, isPull) {
+      const items = async (path) => (await all(`${base}/${path}`, {}, { partial: true })).items;
+      const [comments, reviews, lines] = await Promise.all([items(`issues/${exactNumber(n)}/comments`), isPull ? items(`pulls/${n}/reviews`) : [], isPull ? items(`pulls/${n}/comments`) : []]);
+      return [...comments.map((c) => commentOf(c, c.issue_url)), ...reviews.filter((r) => r.state !== "PENDING").map((r) => ({ ...commentOf(r, r.pull_request_url), createdAt: time(r.submitted_at) })), ...lines.map((c) => commentOf(c, c.pull_request_url))]
+        .sort((a, b) => a.createdAt - b.createdAt);
+    },
+    /** Who can be mentioned in a thread: who opened it, who it belongs to and who wrote in it. */
+    async people(n, isPull) {
+      const [i, said] = await Promise.all([get(`${base}/issues/${exactNumber(n)}`), this.messages(n, isPull)]);
+      return [...new Set([login(i.user), ...(i.assignees ?? []).map(login), ...said.map((m) => m.author)])];
+    },
+    /** Whether an issue can be given to someone: open, with no one on it but `person` and no pull request of others that closes it. */
+    async isFree(n, person) {
+      const i = await get(`${base}/issues/${exactNumber(n)}`), theirs = (x) => login(x.user ?? x).toLowerCase() !== person.toLowerCase();
+      if (i.pull_request || i.state !== "open" || (i.assignees ?? []).some((a) => theirs({ user: a }))) return false;
+      const { items } = await all(`${base}/pulls`, { state: "open", sort: "created", direction: "desc" }), closes = new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${escapar(slug)})?#${n}\\b`, "i");
+      return !items.some((p) => theirs(p) && closes.test(String(p.body ?? "")));
+    },
+
     /** What a round needs before it starts. `baseSha`: the code as it is without the pull request; in an issue, the main branch now. */
     async about(n) {
       const i = await get(`${base}/issues/${exactNumber(n)}`), p = i.pull_request ? await pull(n) : null;
@@ -171,7 +196,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
       ]);
       let left = MAX_THREAD, truncated = comments.more || reviews.more || lines.more;
       const text = (v) => { const c = cut(v, Math.min(MAX_BODY, left)); left -= c.text.length; truncated ||= c.truncated; return c.text; };
-      const said = (c, at = c.created_at) => ({ ...author(c), at: String(at ?? ""), text: text(c.body) });
+      const said = (c, at = c.created_at) => ({ ...author(c), at: String(at ?? ""), ...(roundOf(c) === null ? { text: text(c.body) } : { you: true, text: text(unsign(c.body)) }) });
       const body = text(i.body);
       // When it doesn't fit, the newest matter more: the space is spent from the end.
       const newestFirst = (items, map) => [...items].reverse().map(map).reverse();
