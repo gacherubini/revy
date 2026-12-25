@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { criarServidor } from './server.mjs';
+import { filaEmMemoria } from '../../ops/rotinas/fila.mjs';
 
 const CHROME = encontrarChrome(), SHOTS = process.env.OPEN_SOURCE_SHOTS;
 const with_ = { skip: !CHROME, timeout: 90_000 };
@@ -31,7 +32,7 @@ async function open(t, { path, width = 1440, height = 900, theme = 'dark', lang 
   const agents = block ? { github: { nome: 'Cuida do GitHub', personagem: 'medico', faz: 'Responde issues e revisa pull requests.', instrucoes: 'Seja gentil.', contas: [], criadoEm: '2026-12-01T00:00:00.000Z', openSource: block } } : {};
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: agents }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
-  const server = criarServidor({ raiz, senha: 'x', env: {}, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, buscar: async () => ({ json: async () => ({}) }) });
+  const server = criarServidor({ raiz, senha: 'x', env: {}, fila: filaEmMemoria(), sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, buscar: async () => ({ json: async () => ({}) }) });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${server.address().port}`;
   const login = await fetch(`${url}/entrar`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
@@ -136,4 +137,49 @@ test('Configure on a small desktop window: the column fits without scrolling the
   const { page } = await configure(t, { width: 1280, height: 720, accounts: ['pessoal', 'trabalho'] });
   assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
   await shot(page, 'configure-1280-720');
+});
+
+const routines = async (t, options = {}) => {
+  const s = await open(t, { path: '/rotinas', ...options });
+  await s.page.locator('#rotinas[aria-busy="false"]').waitFor();
+  return s;
+};
+const group = (page, title) => page.locator('#rt-faixas section', { has: page.locator('h2', { hasText: title }) });
+
+test('Routines: the agent sits with the event routines, with its face and a switch, and no other control', with_, async (t) => {
+  const { page, saved, raiz, errors } = await routines(t, { block: { ...BLOCK, state: 'rehearsal' } });
+  const events = group(page, 'Quando algo acontece');
+  assert.equal(await events.locator('.rt-pilula').count(), 2);
+  const row = events.locator('.rt-repo');
+  assert.match(await row.locator('.rt-pilula').textContent(), /Cuida do GitHubResponde e revisa em dono\/projetoQuando chegar item novo no GitHub/);
+  assert.equal(await row.locator('img').getAttribute('src'), '/personagens/medico-rosto.png');
+  assert.equal(await row.locator('.rt-pilula').getAttribute('href'), '/agente?id=github');
+  assert.equal(await row.locator('button').count(), 1, 'only the switch');
+  await shot(page, 'routines-1440-dark-pt');
+  const crons = await readFile(join(raiz, 'config', 'crons.json'), 'utf8');
+  await row.getByRole('switch', { name: 'Ligar Cuida do GitHub' }).press('Enter');
+  await group(page, 'Desligadas').locator('.rt-repo').waitFor();
+  assert.equal((await saved()).github.openSource.state, 'stopped');
+  await group(page, 'Desligadas').locator('[role=switch]').click();
+  await events.locator('.rt-repo').waitFor();
+  assert.equal((await saved()).github.openSource.state, 'rehearsal', 'on without a key only rehearses');
+  assert.equal(await readFile(join(raiz, 'config', 'crons.json'), 'utf8'), crons);
+  await events.locator('.rt-repo .rt-pilula').click();
+  await page.waitForURL((u) => u.pathname === '/agente');
+  assert.deepEqual(errors, []);
+});
+
+test('Routines: "Nova rotina" doesn\'t offer it, and its address leads to Configure', with_, async (t) => {
+  const { page, url } = await routines(t);
+  await page.locator('#nova-rotina').click();
+  await page.waitForURL((u) => u.pathname === '/conversa', { timeout: 10_000 });
+  await page.goto(`${url}/rotinas?id=open-source%3Agithub`);
+  await page.waitForURL((u) => u.pathname === '/agente' && u.search === '?id=github');
+});
+
+test('Routines at 390 px, light and in English', with_, async (t) => {
+  const { page } = await routines(t, { width: 390, height: 844, theme: 'light', lang: 'en' });
+  assert.match(await page.locator('.rt-repo').textContent(), /Answers and reviews on dono\/projeto/);
+  assert.ok(await fits(page));
+  await shot(page, 'routines-390-light-en');
 });

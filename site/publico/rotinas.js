@@ -176,6 +176,7 @@ function faixa(titulo, rotinas, frase) {
   const s = elemento('section'), l = elemento('div', undefined, 'rt-faixa');
   s.append(elemento('h2', titulo), l);
   l.append(...rotinas.map((r) => {
+    if (r.tipo === 'open-source') return linhaDoRepositorio(r);
     const a = agenteDe(r), b = botao(undefined, `rt-pilula cor-${a.personagem}`), t = elemento('span'), falhou = r.ligada && r.ultimas[0]?.resultado === 'falha';
     b.dataset.rotina = r.id; b.dataset.foco = `${r.id}|faixa`;
     if (!r.ligada) b.dataset.desligada = '';
@@ -186,6 +187,32 @@ function faixa(titulo, rotinas, frase) {
     return b;
   }));
   return [s];
+}
+// The open source agent's row: it opens its Configure page and has its own switch (on: publishes only with a key).
+function linhaDoRepositorio(r) {
+  const a = agenteDe(r), linha = elemento('div', undefined, 'rt-repo'), abre = elemento('a', undefined, `rt-pilula cor-${a.personagem}`), t = elemento('span');
+  abre.href = `/agente?id=${encodeURIComponent(r.agente)}`; abre.dataset.foco = `${r.id}|faixa`;
+  if (!r.ligada) abre.dataset.desligada = '';
+  t.append(elemento('span', r.nome), ...(r.repo ? [elemento('em', tx`Responde e revisa em ${r.repo}`)] : []), elemento('em', tx('Quando chegar item novo no GitHub')));
+  const cara = elemento('span', undefined, 'rt-cara'); cara.append(rosto(a)); abre.append(cara, t);
+  const liga = botao(undefined, 'rt-liga');
+  liga.setAttribute('role', 'switch'); liga.setAttribute('aria-checked', String(r.ligada)); liga.setAttribute('aria-label', tx`Ligar ${r.nome}`);
+  liga.dataset.liga = r.id; liga.dataset.foco = `${r.id}|liga`;
+  liga.append(elemento('span', undefined, 'rt-chave'));
+  linha.append(abre, liga);
+  return linha;
+}
+async function ligarRepositorio(b) {
+  if (salvando) return;
+  const r = rotinaDe(b.dataset.liga), ligada = !r.ligada;
+  salvando = true; b.setAttribute('aria-checked', String(ligada)); b.setAttribute('aria-disabled', 'true');
+  let d = null, erro = null;
+  try { d = await pedir('/api/rotinas/ligar', { id: r.id, ligada }); } catch (e) { erro = e; }
+  salvando = false;
+  if (d) trocar(d.rotina);
+  desenharLista();
+  document.querySelector(`[data-foco="${r.id}|liga"]`)?.focus({ preventScroll: true });
+  if (erro) mostrarAviso(`${ligada ? tx('Não deu para ligar') : tx('Não deu para desligar')}: ${semPonto(erro.message)}.`, { ms: 8000 });
 }
 function desenharLista() {
   const vazio = !dados.rotinas.length && !dados.eventos.length, seletor = document.activeElement?.dataset?.foco;
@@ -217,7 +244,8 @@ $('rt-vistas').addEventListener('click', (e) => { const b = e.target.closest('bu
 $('lista').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !dados) return;
-  if (b.dataset.rotina) { foco = b.dataset.foco; abrir(b.dataset.rotina); }
+  if (b.dataset.liga) ligarRepositorio(b);
+  else if (b.dataset.rotina) { foco = b.dataset.foco; abrir(b.dataset.rotina); }
   else if (b.dataset.dia) { mudarDia(b.dataset.dia, 'dia'); document.querySelector(`[data-foco="dia|${b.dataset.dia}"]`)?.focus({ preventScroll: true }); }
 });
 // As setas do teclado: um dia no Dia, uma semana na Semana, um mês no Mês.
@@ -232,6 +260,8 @@ document.addEventListener('keydown', (e) => {
 // ---- a página de uma rotina ----
 function mostrar() {
   aberta = new URLSearchParams(location.search).get('id');
+  // The open source row has no page of its own here: its settings are on Configure.
+  if (rotinaDe(aberta)?.tipo === 'open-source') { location.replace(`/agente?id=${encodeURIComponent(rotinaDe(aberta).agente)}`); return; }
   if (aberta && !rotinaDe(aberta)) { aberta = null; history.replaceState(null, '', '/rotinas'); }
   $('lista').hidden = Boolean(aberta); $('rotina').hidden = !aberta;
   detalhe = null; rascunho = null; $('erro').hidden = true;
@@ -395,7 +425,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 // Nova rotina: com um agente só, vai direto para a conversa; com mais, pergunta quem faz.
 function novaRotina() {
   const ir = (id) => (id === 'revy' ? '/conversa?criar=rotina' : `/conversa?agente=${encodeURIComponent(id)}&criar=rotina`);
-  const agentes = dados?.agentes ?? [];
+  const agentes = (dados?.agentes ?? []).filter((x) => !x.semConversa);
   if (agentes.length < 2) { location.href = ir('revy'); return; }
   $('quem').replaceChildren(...agentes.map((x) => {
     const a = agenteDe({ agente: x.id }), n = elemento('a', undefined, 'rt-quem'); n.href = ir(a.id); n.append(rosto(a), elemento('span', a.nome));

@@ -3352,4 +3352,7 @@ export default {
   "Chave do GitHub": "GitHub key",
   "Conectada": "Connected",
   "Salve a chave do GitHub antes de pôr o agente para trabalhar.": "Save the GitHub key before putting the agent to work.",
+  "Responde e revisa em {0}": "Answers and reviews on {0}",
+  "Quando chegar item novo no GitHub": "When something new arrives on GitHub",
+  "Ligar {0}": "Turn on {0}",
 };
