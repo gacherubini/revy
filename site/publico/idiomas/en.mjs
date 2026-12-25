@@ -3378,14 +3378,12 @@ export default {
   "Visão geral": "Overview",
   "Período": "Period",
   "Não consegui ler o Monitor agora.": "Could not read the Monitor right now.",
-<<<<<<< HEAD
   "Juntar": "Merge",
   "Liberar testes": "Release the tests",
   "PR #{0} está pronta para juntar.": "PR #{0} is ready to merge.",
   "PR #{0}: os testes esperam você liberar.": "PR #{0}: the tests are waiting for you to release them.",
   "PR juntada.": "PR merged.",
   "Testes liberados.": "Tests released.",
-=======
   "Ensaio": "Rehearsal",
   "Repositório no GitHub": "GitHub repository",
   "dono/projeto": "owner/project",
@@ -3399,5 +3397,4 @@ export default {
   "Raciocínio": "Thinking",
   "Escreva como dono/projeto.": "Write it as owner/project.",
   "Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.": "This agent doesn't chat here yet: it looks after the GitHub repository and tells you.",
->>>>>>> reviewer-on-screen
 };
