@@ -150,3 +150,13 @@ test("each thread has one conversation, and its text never reaches the nightly r
   const found = await buscar({ raiz, pessoa: "dona", abrirBanco: async () => banco, texto: "regras", onde: "conversas" });
   assert.equal((found.match(/conversa "/g) ?? []).length, 1, found);
 });
+
+test("a thread chosen by hand enters the queue without a notice, as many times as asked", db, async (t) => {
+  const { store } = await open(t);
+  for (let i = 0; i < 2; i++) {
+    await store.enqueue({ agent: AGENT, repo: REPO, event: event("ignored", 64, { kind: "pull" }) });
+    const round = await store.takeRound([AGENT]);
+    assert.equal(round.number, 64); await store.finishRound(round.id, "done");
+  }
+  assert.deepEqual(await store.pendingNotices(AGENT), []);
+});

@@ -47,6 +47,11 @@ export function createStore(banco) {
         [agent, repo, Number(number), when(at)]);
     }),
 
+    /** A thread chosen by hand (enqueue.mjs): enters the queue without a notice. */
+    enqueue: ({ agent, repo, event: e }) => banco.consultar(
+      "insert into open_source_events (agent, repo, key, kind, number, author, title, url, at) values ($1, $2, 'manual:' || gen_random_uuid(), $3, $4, $5, $6, $7, $8)",
+      [agent, repo, e.kind, e.number, e.author, e.title, e.url, when(e.at)]),
+
     async pendingNotices(agent) {
       return (await banco.consultar("select * from open_source_events where agent = $1 and notice = 'pending' order by at, id", [agent])).rows.map(eventOf);
     },

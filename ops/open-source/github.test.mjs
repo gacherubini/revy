@@ -35,7 +35,7 @@ test("every request is a GET to api.github.com inside the repository, with the t
 
 test("the client has no way to write", () => {
   const { gh } = github({});
-  assert.deepEqual(Object.keys(gh).sort(), ["changes", "comments", "file", "issues", "lineComments", "openPulls", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
+  assert.deepEqual(Object.keys(gh).sort(), ["about", "changes", "comments", "file", "issues", "lineComments", "openPulls", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
   assert.equal("request" in module, false);
 });
 
@@ -218,4 +218,10 @@ test("thread: an issue comes with its comments; a PR also with reviews, line com
   assert.equal(t.isPull, true); assert.equal(t.headSha, SHA); assert.equal(t.baseSha, BASE); assert.deepEqual(t.assignees, ["bia"]); assert.deepEqual(t.labels, ["bug"]);
   assert.ok(t.comments[0].text.length < 20_000); assert.equal(t.truncated, true);
   assert.equal(t.reviews.length, 1, "the owner's pending review is private"); assert.equal(t.lineComments[0].path, "a.js");
+});
+
+test("about: what a round needs to know before it starts", async () => {
+  const { gh } = github({ [`${R}/issues/5`]: { number: 5, title: "t", state: "open", pull_request: {}, user: { login: "ana" } }, [`${R}/pulls/5`]: PULL, [`${R}/issues/4`]: { number: 4, title: "i", state: "closed", user: { login: "ana" } }, [`${R}/commits/HEAD`]: { sha: BASE } });
+  assert.deepEqual(await gh.about(5), { number: 5, title: "Muda x", isPull: true, open: true, headSha: SHA, baseSha: BASE });
+  assert.deepEqual(await gh.about(4), { number: 4, title: "i", isPull: false, open: false, headSha: null, baseSha: BASE });
 });

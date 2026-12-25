@@ -141,6 +141,13 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
     },
     pull,
 
+    /** What a round needs before it starts. `baseSha`: the code as it is without the pull request; in an issue, the main branch now. */
+    async about(n) {
+      const i = await get(`${base}/issues/${exactNumber(n)}`), p = i.pull_request ? await pull(n) : null;
+      const baseSha = p ? p.baseSha : exactSha((await get(`${base}/commits/HEAD`))?.sha);
+      return { number: n, title: p?.title ?? String(i.title ?? ""), isPull: Boolean(p), open: (p ?? i).state === "open", headSha: p?.headSha ?? null, baseSha };
+    },
+
     /** The conversation of an issue or PR, oldest first, cut to what fits in a prompt. */
     async thread(n) {
       const i = await get(`${base}/issues/${exactNumber(n)}`);
