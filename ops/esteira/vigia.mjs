@@ -1,5 +1,5 @@
-// Leitura do GitHub pelo vigia de PR, com o gh do servidor. Só lê; a única escrita é `gh run rerun --failed`.
-// Toda falha vira null (ou { erro }): o vigia tenta de novo na próxima volta, nada aqui lança.
+// GitHub reading by the PR watcher, with the server gh. Read only; the only write is `gh run rerun --failed`.
+// Every failure becomes null (or { erro }): the watcher tries again on the next pass, nothing here throws.
 import { executar as executarPadrao } from "../claude-code/proc.mjs";
 import { ambienteGit } from "../claude-code/git-seguro.mjs";
 
@@ -53,12 +53,12 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
   }
 
   async function logDaFalha({ slug, id }) {
-    // `fim`: o executar guarda o fim do log, não os primeiros 4 MB (o fim é onde o job quebrou).
+    // `fim`: executar keeps the end of the log, not the first 4 MB (the end is where the job broke).
     const r = await gh(["run", "view", String(id), "--repo", slug, "--log-failed"], { tempo: 60_000, fim: FIM_DO_LOG });
     return r ? r.stdout.slice(-FIM_DO_LOG) : `(não consegui ler o log do run ${id})`;
   }
 
-  // null: o gh falhou. CORTADA: a saída passou do teto do executar e a lista viria pela metade.
+  // null: gh failed. CORTADA: the output passed executar's cap and the list would come half.
   async function itens(caminho) {
     const r = await gh(["api", "--paginate", caminho, "--jq", ".[] | tojson"]);
     if (!r) return null;
@@ -72,8 +72,8 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
 
   const converter = (prefixo, x, local = null) => ({ id: `${prefixo}-${x.id}`, autor: x.user?.login ?? "", bot: x.user?.type === "Bot", texto: x.body ?? "", url: x.html_url ?? "", local });
 
-  // Lista parcial nunca volta: com a saída cortada, { erro } (o vigia avisa no card); com o gh falhando, null. Para na
-  // primeira fonte que falha.
+  // A partial list never comes back: with cut output, { erro } (the watcher warns on the card); with gh failing, null. Stops at the
+  // first source that fails.
   async function comentarios({ slug, numero }) {
     const base = `repos/${slug}`;
     const fontes = [];

@@ -1,16 +1,16 @@
-// O que sobra do computador agora, para a esteira saber quantos `claude` cabem ao mesmo tempo. Só leitura, sem estado.
-//   medirRecursos() -> { livre, total } em bytes, ou null se não deu para medir (quem chama supõe que não cabe mais nada)
-//   medirRecursos({ cpu: true }) -> também { nucleos, cpu }: quantos processadores há e quanto deles está em uso (0 a 1, null sem medida)
-// Linux: MemAvailable, e o que falta para o limite do cgroup (contêiner) quando ele é menor. macOS: o os.freemem não conta o que o
-// sistema devolve na hora (páginas inativas), então vale o vm_stat. Windows: os.freemem já é a memória disponível.
+// What is left of the computer now, so the pipeline knows how many `claude` fit at once. Read only, stateless.
+//   medirRecursos() -> { livre, total } in bytes, or null if it could not measure (the caller assumes nothing else fits)
+//   medirRecursos({ cpu: true }) -> also { nucleos, cpu }: how many processors there are and how much of them is in use (0 to 1, null without a measure)
+// Linux: MemAvailable, and what is left to the cgroup limit (container) when it is smaller. macOS: os.freemem does not count what the
+// system gives back at once (inactive pages), so vm_stat applies. Windows: os.freemem is already available memory.
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 
 export const GB = 1024 ** 3;
-// Revisores juntos (Review e Segurança): cada um só lê, sem terminal nem navegador. A reserva fica para o painel, o banco e o sistema.
-// Os dois juntos pedem 3 GB livres. Medido num PC com Windows em 23 dez 2026 (claude 2.1): revisando um diff de 5 linhas, cada um chegou a
-// 0,3 GB; três sessões comuns e longas chegaram a 0,3, 0,6 e 0,7 GB. O 0,75 é para o diff grande. No Linux ainda não foi medido.
+// Reviewers together (Review and Security): each only reads, without terminal or browser. The reserve is for the dashboard, database and system.
+// The two together ask for 3 GB free. Measured on a Windows PC on 23 Dec 2026 (claude 2.1): reviewing a 5-line diff, each reached
+// 0.3 GB; three ordinary long sessions reached 0.3, 0.6 and 0.7 GB. The 0.75 is for a big diff. Not measured on Linux yet.
 export const POR_REVISOR = 0.75 * GB;
 export const RESERVA = 1.5 * GB;
 export const cabeMais = (r, n, { cada = POR_REVISOR, reserva = RESERVA } = {}) => Number.isFinite(r?.livre) && r.livre - reserva >= n * cada;
@@ -18,7 +18,7 @@ export const cabeMais = (r, n, { cada = POR_REVISOR, reserva = RESERVA } = {}) =
 const numero = (t) => { const s = String(t ?? "").trim(); return /^\d+$/.test(s) ? Number(s) : null; };
 const campo = (texto, nome) => { const m = new RegExp(`^${nome}:?\\s+(\\d+)`, "m").exec(texto ?? ""); return m ? Number(m[1]) : null; };
 
-// O limite de memória do cgroup e o que dele está em uso. O cache de arquivos inativo sai da conta: o kernel o devolve sozinho.
+// The cgroup memory limit and what of it is in use. The inactive file cache leaves the count: the kernel returns it on its own.
 async function doCgroup(ler) {
   for (const [max, uso, stat, nome] of [
     ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory.stat", "inactive_file"],
@@ -33,7 +33,7 @@ async function doCgroup(ler) {
 
 const vmStat = () => new Promise((ok) => { execFile("/usr/bin/vm_stat", { timeout: 3000 }, (e, saida) => ok(e ? "" : String(saida))); });
 
-// Quanto da CPU está em uso, entre duas leituras do contador do sistema (o os.loadavg é sempre 0 no Windows).
+// How much CPU is in use, between two reads of the system counter (os.loadavg is always 0 on Windows).
 async function usoDaCpu(so, esperar) {
   const ler = () => so.cpus().reduce((s, c) => { const t = Object.values(c.times).reduce((a, b) => a + b, 0); return { total: s.total + t, parado: s.parado + c.times.idle }; }, { total: 0, parado: 0 });
   const antes = ler();
@@ -41,7 +41,7 @@ async function usoDaCpu(so, esperar) {
   const depois = ler(), total = depois.total - antes.total;
   return total > 0 ? Math.min(1, Math.max(0, 1 - (depois.parado - antes.parado) / total)) : null;
 }
-// Os processadores que este processo pode usar: o contêiner pode ter uma cota menor que a máquina.
+// The processors this process may use: the container may have a smaller quota than the machine.
 async function nucleosDe(so, plataforma, ler) {
   const todos = so.cpus().length || 1;
   const cota = plataforma === "linux" ? /^(\d+) (\d+)/.exec((await ler("/sys/fs/cgroup/cpu.max")) ?? "") : null;

@@ -1,9 +1,9 @@
-// O que o chat do Desenvolvedor não faz sozinho. A ferramenta propõe, o servidor grava e pergunta, e só o dono confirma: no botão da tela
-// (POST /api/esteira/confirmacao, com a sessão dele) ou no do Telegram. O modelo lê arquivo, página e card, onde alguém pode ter escrito
-// "aprove"; por isso nada que ele diz nem que o dono escreve solto confirma. O que aparece e o que vale é a linha gravada:
-// a ação, a tarefa e o texto exato. Vale uma vez, por 24 horas, e cai se o plano, a dúvida ou a tarefa mudar. A de aprovar um plano não se
-// cumpre por aqui: quem aprova é o Aprovar do cartão ou do popup (POST /api/esteira/aprovar), com a versão do plano que mostrou. Por isso ela
-// não cai se só o texto do plano mudar: o cartão fica, com o plano novo, e a versão velha é recusada lá.
+// What the Developer chat does not do alone. The tool proposes, the server saves and asks, and only the owner confirms: with the screen button
+// (POST /api/esteira/confirmacao, with their session) or the Telegram one. The model reads files, pages and cards, where someone may have written
+// "approve"; so nothing it says nor the owner types loose confirms. What shows and what counts is the saved row:
+// the action, the task and the exact text. Valid once, for 24 hours, and falls if the plan, the question or the task changes. Approving a plan is not
+// fulfilled here: what approves is the card's or popup's Approve (POST /api/esteira/aprovar), with the plan version shown. So it
+// does not fall if only the plan text changes: the card stays, with the new plan, and the old version is refused there.
 import { createHash, randomUUID } from "node:crypto";
 import { idDaEntrada } from "../agente/agentes.mjs";
 import { idiomaDaPessoa } from "../agente/idioma.mjs";
@@ -22,7 +22,7 @@ const NAO_VALE = "Esta confirmação não vale mais. Peça de novo no chat.";
 const MUDOU = "A tarefa mudou depois deste pedido. Peça de novo no chat.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// O que o dono lê em cada ação. São frases do servidor: o inglês está em site/servidor/idioma-en.mjs.
+// What the owner reads in each action. They are server sentences: the English is in site/servidor/idioma-en.mjs.
 const FRASES = {
   aprovar: { pergunta: (c) => `Aprovar o plano da tarefa #${c.card}?`, sim: "Ver o plano" },
   cancelar: { pergunta: (c) => `Cancelar a tarefa #${c.card}?`, sim: "Cancelar a tarefa", feito: (c) => `Cancelei a tarefa #${c.card}.` },
@@ -39,16 +39,16 @@ const NAO = "Agora não";
 const DA_DUVIDA = ["responder", "criar-repo", "desfazer"];
 const repoDe = (c) => Object.values(c.dados.respostas ?? {}).find((r) => r.startsWith(opcaoDeCriar("")))?.slice(opcaoDeCriar("").length) ?? "";
 
-/** O código que o botão do Telegram leva: um pedaço do id, que é sorteado. */
+/** The code the Telegram button carries: a piece of the id, which is random. */
 export const codigoDe = (id) => id.replaceAll("-", "").slice(0, 12);
-// O OpenClaw entrega o toque no botão como uma mensagem "callback_data: <dado>" de quem tocou, já conferido na lista de quem pode.
+// OpenClaw delivers the button tap as a "callback_data: <data>" message from whoever tapped, already checked against the allowed list.
 const DO_TELEGRAM = /^(?:callback_data: )?rvc:([0-9a-f]{12}):(sim|nao)$|^(?:confirmar|confirm) ([0-9a-f]{12})$/i;
 export function lerCodigo(texto) {
   const m = DO_TELEGRAM.exec(String(texto ?? "").trim());
   return m ? { codigo: (m[1] ?? m[3]).toLowerCase(), sim: m[2]?.toLowerCase() !== "nao" } : null;
 }
 
-// Tudo que a confirmação grava é o que o dono lê: nada escondido, nem empurrado para fora da vista por um vão.
+// Everything the confirmation saves is what the owner reads: nothing hidden, nor pushed out of view by a gap.
 const limpar = (v) => {
   if (typeof v === "string") { if (temInvisivel(v)) throw erro(400, INVISIVEL); return semVao(v); }
   if (Array.isArray(v)) return v.map(limpar);
@@ -56,9 +56,9 @@ const limpar = (v) => {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => { if (temInvisivel(k)) throw erro(400, INVISIVEL); return [k, limpar(x)]; }));
 };
 
-/** A dúvida como o dono a lê: a pergunta e as opções sem o que a tela não mostra. */
+/** The question as the owner reads it: the question and options without what the screen does not show. */
 export const duvidaLimpa = (perguntas) => (perguntas ?? []).map((p) => ({ ...p, question: limpo(p.question), options: (p.options ?? []).filter((o) => typeof o?.label === "string").map((o) => ({ ...o, label: limpo(o.label) })) }));
-// A volta: quem perguntou espera a pergunta e a opção como as escreveu.
+// The return: whoever asked expects the question and the option as they wrote them.
 function comoPerguntaram(duvida, respostas) {
   return Object.fromEntries((duvida?.perguntas ?? []).map((p) => { const dita = respostas[limpo(p.question)]; return [p.question, (p.options ?? []).find((o) => typeof o?.label === "string" && limpo(o.label) === dita)?.label ?? dita]; }));
 }
@@ -66,26 +66,26 @@ function comoPerguntaram(duvida, respostas) {
 const linha = (r) => r && ({ id: r.id, pessoa: r.pessoa, agente: r.agente, conversa: r.conversa, acao: r.acao, card: r.card == null ? null : Number(r.card), dados: r.dados, marca: r.marca, criada: r.criada });
 
 /**
- * `duvidaDe(card)`: a pergunta aberta da tarefa, ou null. `escrever(rota, dados, opcoes)`: as rotas da tela (site/servidor/esteira.mjs).
+ * `duvidaDe(card)`: the task's open question, or null. `escrever(route, data, options)`: the screen routes (site/servidor/esteira.mjs).
  */
 export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () => Date.now() }) {
   const idioma = (pessoa) => idiomaDaPessoa(raiz, pessoa);
 
-  // Como a tarefa está, no que importa para esta ação. Outra marca: a confirmação caiu.
+  // How the task is, in what matters for this action. Another mark: the confirmation fell.
   async function marcaDe(acao, numero) {
     if (numero == null) return null;
     const c = await lerCard(banco, numero);
     if (!c) return "sumiu";
     const partes = [c.estado, c.repo, c.pr];
     if (acao === "aprovar" || acao === "retomar") partes.push(c.despacho, c.motivo);
-    if (acao === "mudar") partes.push(c.motivo === PARADO_PELO_DONO); // o cartão diz que a mudança a retoma
+    if (acao === "mudar") partes.push(c.motivo === PARADO_PELO_DONO); // the card says the change resumes it
     if (c.estado === "spec-para-aprovar" && acao !== "aprovar") partes.push(planoDoDono({ raiz, card: c, lidos: await eventos(banco, numero) }));
     const d = await duvidaDe(c);
     partes.push(d ? [d.id, d.perguntas] : null);
     return createHash("sha256").update(JSON.stringify(partes)).digest("hex");
   }
 
-  // As que ainda valem, da mais velha à mais nova. `conversa` nula: as do Telegram.
+  // The ones still valid, from oldest to newest. Null `conversa`: the Telegram ones.
   async function valendo(pessoa, agente, conversa) {
     const { rows } = await banco.consultar(
       `select * from esteira_confirmacoes where decidida is null and pessoa = $1 and ($2::text is null or agente = $2) and conversa is not distinct from $3::uuid and criada > $4 order by criada, id`,
@@ -97,7 +97,7 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
 
   async function paraATela(c) {
     const f = FRASES[c.acao], diz = (t) => fraseEm(idioma(c.pessoa), t), card = c.card == null ? null : await lerCard(banco, c.card), d = c.dados;
-    // O que o texto sozinho não diz: para quem vale a preferência, que parte muda, e que a tarefa pausada volta a andar.
+    // What the text alone does not say: who the preference applies to, which part changes, and that the paused task moves again.
     const vai = { vale: c.acao === "lembrar" ? d.vale : null, parte: c.acao === "mudar" && card?.estado === "spec-para-aprovar" ? (d.etapa === "design" ? "tela" : "plano") : null,
       retoma: c.acao === "retomar" || (c.acao === "mudar" && card?.estado === "travou" && card.motivo === PARADO_PELO_DONO) };
     return {
@@ -112,14 +112,14 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
   const fechar = (id, resultado) => banco.consultar("update esteira_confirmacoes set decidida = now(), resultado = $2 where id = $1 and decidida is null returning id", [id, resultado]);
 
   /**
-   * Grava o pedido e devolve { id, nova, tela }. O mesmo pedido de novo é o mesmo cartão. Outro texto para a mesma ação e tarefa troca o
-   * cartão por um novo, com outro id: o que o dono tem na tela nunca muda por baixo do dedo dele.
+   * Saves the request and returns { id, nova, tela }. The same request again is the same card. Another text for the same action and task swaps the
+   * card for a new one, with another id: what the owner has on screen never changes under their finger.
    */
   async function propor({ pessoa, agente, conversa, acao, card = null, dados: crus = {} }) {
     const dados = limpar(crus), marca = await marcaDe(acao, card);
     const { rows } = await banco.consultar("select * from esteira_confirmacoes where decidida is null and pessoa = $1 and agente = $2 and conversa is not distinct from $3::uuid and acao = $4 and card is not distinct from $5::bigint",
       [pessoa, agente, conversa, acao, card]);
-    // A preferência não é de tarefa nenhuma: cada texto é um cartão.
+    // A preference belongs to no task: each text is a card.
     for (const velha of rows.map(linha)) {
       const igual = JSON.stringify(emOrdem(velha.dados)) === JSON.stringify(emOrdem(dados));
       if (igual && velha.marca === marca && agora() - new Date(velha.criada).getTime() < VALE_MS) return { id: velha.id, nova: false, tela: await paraATela(velha) };
@@ -130,7 +130,7 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
     return { id: r.id, nova: true, tela: await paraATela(linha(r)) };
   }
 
-  /** Cria uma tarefa do chat: `t` é { titulo, pedido, repo, nivel, escolha }, e `pedido` já é o texto inteiro que o card recebe. */
+  /** Creates a chat task: `t` is { titulo, pedido, repo, nivel, escolha }, and `pedido` is already the whole text the card receives. */
   async function nascer({ pessoa, agente, conversa, turno = null, rotina = null }, crua) {
     const t = limpar(crua);
     const { card } = await escrever("/api/esteira/criar", { agente, repo: t.repo ?? null, pedido: t.pedido, ...(t.escolha ?? {}) }, { dono: pessoa, doChat: { origem: conversa, nivel: t.nivel ?? null, marca: { conversa, turno, pedido: t.resumo ?? t.pedido, ...(rotina && { rotina: rotina.id, nomeDaRotina: rotina.nome ?? null }) } } });
@@ -143,13 +143,13 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
     if (DA_DUVIDA.includes(c.acao)) return rota("responder", { numero, id: d.id, respostas: comoPerguntaram(await duvidaDe(await lerCard(banco, numero)), d.respostas) });
     if (c.acao === "mudar") return (await lerCard(banco, numero)).estado === "spec-para-aprovar" ? rota("mudar", { numero, texto: d.texto, etapa: d.etapa }) : rota("mensagem", { numero, texto: d.texto });
     if (c.acao === "lembrar") return aprender({ raiz, pessoa: c.pessoa, entrada: idDaEntrada(c.pessoa, c.agente), texto: d.texto, vale: d.vale, agora: agora() });
-    // Várias: a que não nasceu fica no cartão, para o dono tentar de novo sem repetir as outras.
+    // Several: the one not born stays on the card, so the owner can try again without repeating the others.
     const faltam = [...d.tarefas];
     try { while (faltam.length) { await nascer(c, faltam[0]); faltam.shift(); } }
     catch (e) { await banco.consultar("update esteira_confirmacoes set dados = $2 where id = $1", [c.id, JSON.stringify({ ...d, tarefas: faltam })]); throw e; }
   }
 
-  /** O dono decidiu. Quem chama já provou que é ele: a sessão da tela com csrf, ou o toque no botão do bot dele. `conversa`: a que ele tem aberta; null só no Telegram. */
+  /** The owner decided. The caller already proved it is them: the screen session with csrf, or the button tap on their bot. `conversa`: the one they have open; null only on Telegram. */
   async function decidir({ pessoa, id, sim, conversa }) {
     if (typeof id !== "string" || !UUID.test(id) || typeof sim !== "boolean" || (conversa !== null && (typeof conversa !== "string" || !UUID.test(conversa)))) throw erro(400, "Confirmação inválida.");
     const c = linha((await banco.consultar("select * from esteira_confirmacoes where id = $1 and pessoa = $2 and decidida is null", [id, pessoa])).rows[0]);
@@ -158,7 +158,7 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
     if (agora() - new Date(c.criada).getTime() >= VALE_MS) { await fechar(c.id, "caiu"); throw erro(409, NAO_VALE); }
     if (c.marca !== await marcaDe(c.acao, c.card)) { await fechar(c.id, "caiu"); throw erro(409, MUDOU); }
     if (c.acao === "aprovar") throw erro(409, ABRA_O_PLANO(c.card));
-    // Dois toques: só o primeiro passa daqui.
+    // Two taps: only the first gets past here.
     if (!(await fechar(c.id, "sim")).rows.length) throw erro(409, NAO_VALE);
     try { await cumprir(c); }
     catch (e) {
@@ -170,14 +170,14 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
 
   return {
     propor, decidir, nascer,
-    /** O que a tela mostra, já no idioma do dono. */
+    /** What the screen shows, already in the owner's language. */
     abertas: async ({ pessoa, agente = null, conversa = null }) => Promise.all((await valendo(pessoa, agente, conversa)).map(paraATela)),
-    /** As tarefas que já esperam no cartão de criar desta conversa. */
+    /** The tasks already waiting on this conversation's create card. */
     tarefasEsperando: async ({ pessoa, agente, conversa }) => (await valendo(pessoa, agente, conversa)).find((c) => c.acao === "criar")?.dados.tarefas ?? [],
     descartar: (id) => fechar(id, "caiu"),
-    /** O dono aprovou o plano, no cartão ou no popup: o que o modelo pediu sobre ele está respondido. */
+    /** The owner approved the plan, on the card or popup: what the model asked about it is answered. */
     planoAprovado: (numero) => banco.consultar("update esteira_confirmacoes set decidida = now(), resultado = 'sim' where card = $1 and acao = 'aprovar' and decidida is null", [numero]),
-    /** O id da confirmação do Telegram com este código, ou null. */
+    /** The id of the Telegram confirmation with this code, or null. */
     async peloCodigo({ pessoa, agente, codigo }) {
       const { rows } = await banco.consultar("select id from esteira_confirmacoes where decidida is null and conversa is null and pessoa = $1 and agente = $2 and replace(id::text, '-', '') like $3", [pessoa, agente, `${codigo}%`]);
       return rows.length === 1 ? rows[0].id : null;
@@ -185,5 +185,5 @@ export function criarConfirmacoes({ raiz, banco, duvidaDe, escrever, agora = () 
   };
 }
 
-// O jsonb não guarda a ordem dos campos: para comparar, a mesma ordem dos dois lados.
+// jsonb does not keep field order: to compare, the same order on both sides.
 const emOrdem = (v) => (Array.isArray(v) ? v.map(emOrdem) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, emOrdem(v[k])])) : v);

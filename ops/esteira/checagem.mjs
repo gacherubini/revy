@@ -1,4 +1,4 @@
-// Roda o comando de checagem do repo depois de cada volta do Dev. Teto de tempo: passou, mata a árvore e conta como falha.
+// Runs the repo's check command after each Dev loop. Time cap: past it, kills the tree and counts as a failure.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -10,8 +10,8 @@ import { MASCARA } from "../comum/mascara.mjs";
 import { ambienteDasFerramentas, falhaDaLinha, tirarAtalhosDeInstalacao } from "./ferramentas.mjs";
 
 const MAX_SAIDA = 8000;
-// As linhas que dizem qual teste falhou, da saída inteira: a `saida` guarda só o fim, e com muitos arquivos o começo da lista de
-// falhas (e o arquivo de cada uma) se perde. É com elas que a falha é comparada com a da main (base.mjs).
+// The lines that say which test failed, from the whole output: `saida` keeps only the end, and with many files the start of the
+// failure list (and each one's file) is lost. It is with them that the failure is compared with main's (base.mjs).
 const LINHA_DE_FALHA = /^(?:# Subtest: |test at |not ok \d+ - |✖ |ℹ fail |# fail )/;
 const MAX_LINHAS_DE_FALHA = 2000;
 export function coletorDeFalhas() {
@@ -28,17 +28,17 @@ export function coletorDeFalhas() {
   };
 }
 const TEMPO_ESGOTADO = "tempo esgotado";
-// O comando saiu, mas algo que ele abriu (um servidor) ainda segura a saída: espera isto pelo resto dela, mata o que sobrou e acaba.
+// The command exited, but something it opened (a server) still holds the output: wait this long for the rest of it, kill what is left and finish.
 const PRAZO_DA_SAIDA_MS = 2000;
 const SEM_MEMORIA = "sem memória";
 const INTERROMPIDA = "checagem interrompida";
 
-// O banco de TESTE do servidor, a única variável do .env que a checagem recebe, e só se o código do card fala dela: sem ele os testes de
-// banco pulam e ela fica verde sem os ter rodado (23 dez 2026: 362 de 578). Apontando para o banco de verdade, ou sem dar para comparar os
-// dois, não vai: esses testes criam e apagam esquema.
+// The server's TEST database, the only .env variable the check receives, and only if the card's code mentions it: without it the database
+// tests skip and it goes green without having run them (23 Dec 2026: 362 of 578). Pointing at the real database, or with no way to compare the
+// two, it does not go: these tests create and delete schema.
 const VARIAVEL = "BRAIN_DB_URL_TESTE";
 const endereco = (url) => { const u = new URL(url); return `${u.hostname.replace(/^(?:localhost|\[::1\])$/i, "127.0.0.1").toLowerCase()}:${u.port || 5432}${u.pathname}`; };
-// No mesmo servidor, o usuário do banco de verdade (ou o administrador) abre os dois: bastaria o teste, escrito pelo modelo, trocar o nome.
+// On the same server, the real database user (or the administrator) opens both: the test, written by the model, would only need to change the name.
 const alcancaOReal = (teste, real) => {
   const [t, r] = [new URL(teste), new URL(real)], servidor = (u) => endereco(u.href).split("/")[0];
   return servidor(t) === servidor(r) && (!t.username || t.username === r.username || t.username === "postgres");
@@ -51,8 +51,8 @@ export function bancoDaChecagem(cwd, { env = process.env, usa = usaOBanco } = {}
   return teste;
 }
 
-// Quantos testes a saída diz que foram pulados: eles não provam nada, mesmo com a checagem verde. Cada `node --test` dá um resumo (soma);
-// dos outros vale a maior conta de uma linha, porque há quem repita o total.
+// How many tests the output says were skipped: they prove nothing, even with the check green. Each `node --test` gives a summary (sum);
+// for the others the largest count of one line applies, because some repeat the total.
 export function testesPulados(saida) {
   const texto = String(saida ?? ""), contas = (re) => [...texto.matchAll(re)].map((m) => Number(m[1] ?? m[2]));
   const doNode = contas(/^(?:#|ℹ) skipped (\d+)\s*$/gm);
@@ -66,15 +66,15 @@ export function assinaturaDaFalha(saida) {
   return createHash("sha1").update(linhas.join("\n")).digest("hex").slice(0, 12);
 }
 
-// Sem systemd (Mac, Docker), a checagem sobrevive ao painel que cai. A `marca` (o despacho do card) fica na linha de comando do shell, que
-// lidera o grupo, para a subida seguinte provar que o pid ainda é dela antes de matar. No Windows o cmd.exe morre com o painel.
+// Without systemd (Mac, Docker), the check survives a dashboard that crashes. The `marca` (the card's dispatch) is on the shell command line, which
+// leads the group, so the next start can prove the pid is still its own before killing. On Windows cmd.exe dies with the dashboard.
 export function comandoComMarca(comando, marca, plataforma = process.platform) {
   if (plataforma === "win32" || typeof marca !== "string" || !/^[\w-]+$/.test(marca)) return comando;
   return `: revy-checagem ${marca}\n{ ${comando}\n}\nexit $?`;
 }
 
-// No Linux com systemd o comando roda num scope próprio (comandoNoEscopo), que é parado em todo fim; a subida do painel para o que sobrar.
-// `sinal` (card cancelado ou parado): mata a árvore e volta como interrompida. `coletor`: recebe a saída inteira (coletorDeFalhas).
+// On Linux with systemd the command runs in its own scope (comandoNoEscopo), which is stopped at every end; the dashboard start stops what is left.
+// `sinal` (card cancelled or stopped): kills the tree and returns as interrupted. `coletor`: receives the whole output (coletorDeFalhas).
 function rodarComando(comando, { cwd, env, limiteMs, sinal, coletor = null, marca = null, aoProcesso = null, escopo = {} }) {
   return new Promise((fim) => {
     if (sinal?.aborted) return fim({ codigo: null, saida: "", passou: false, abortado: true });
@@ -87,7 +87,7 @@ function rodarComando(comando, { cwd, env, limiteMs, sinal, coletor = null, marc
       acabou = true;
       clearTimeout(relogio); clearTimeout(sobra);
       sinal?.removeEventListener("abort", aoAbortar);
-      try { filho?.stdout?.destroy(); filho?.stderr?.destroy(); } catch { /* já fechou */ }
+      try { filho?.stdout?.destroy(); filho?.stderr?.destroy(); } catch { /* already closed */ }
       if (!c.escopo) return fim(r);
       c.parar().then(() => fim({ ...r, ...(r.passou || r.abortado ? {} : c.lerFim({ codigo: r.codigo, saida: r.saida })) }));
     };
@@ -97,7 +97,7 @@ function rodarComando(comando, { cwd, env, limiteMs, sinal, coletor = null, marc
     if (filho.pid && !c.escopo) aoProcesso?.({ pid: filho.pid });
     const relogio = setTimeout(() => { passou = true; matarArvore(filho); concluir({ codigo: null, saida, passou: true }); }, Math.max(1, limiteMs));
     sinal?.addEventListener("abort", aoAbortar, { once: true });
-    filho.stdout.setEncoding("utf8"); // o ✖ não se parte entre dois pedaços
+    filho.stdout.setEncoding("utf8"); // the ✖ does not split between two chunks
     filho.stdout.on("data", (d) => { coletor?.escrever(d); saida = cortar(saida + d); });
     filho.stderr.on("data", (d) => { saida = cortar(saida + d); });
     filho.on("error", (e) => concluir({ codigo: 1, saida: cortar(saida + e.message), passou }));
@@ -106,7 +106,7 @@ function rodarComando(comando, { cwd, env, limiteMs, sinal, coletor = null, marc
   });
 }
 
-// O `python3 -m venv .venv` que falhou por falta do ensurepip: o mesmo preparo, com o ambiente feito pelo venv-sem-pip.py. Senão, null.
+// The `python3 -m venv .venv` that failed for lack of ensurepip: the same preparation, with the environment made by venv-sem-pip.py. Otherwise, null.
 const VENV_SEM_PIP = fileURLToPath(new URL("./venv-sem-pip.py", import.meta.url));
 export function preparoSemEnsurepip(preparo, saida) {
   if (!/ensurepip is not\s+available/i.test(saida ?? "")) return null;
@@ -114,24 +114,24 @@ export function preparoSemEnsurepip(preparo, saida) {
   return outro === preparo ? null : outro;
 }
 
-// `banco` (bancoDaChecagem): vai só ao comando dos testes, nunca ao preparo, que roda script de pacote de fora.
+// `banco` (bancoDaChecagem): goes only to the test command, never to the preparation, which runs outside package scripts.
 export async function rodarChecagem({ cwd, preparo, checagem, tempoMs = 20 * 60_000, ambiente = {}, banco = null, sinal, marca = null, aoProcesso = null, escopo = {} }) {
   const env = { ...ambienteDoFilho(process.env), ...ambienteDasFerramentas(), ...ambiente };
-  // A saída vai ao diário do card e ao Dev: sem o endereço do banco, que leva a senha.
+  // The output goes to the card log and to Dev: without the database address, which carries the password.
   const semSenha = (s) => (banco ? s.replaceAll(banco, MASCARA) : s);
   const fimEm = Date.now() + tempoMs;
   if (preparo && String(preparo).trim()) tirarAtalhosDeInstalacao(cwd);
   let acumulado = "";
   for (const comando of [preparo, checagem]) {
     if (!comando || !String(comando).trim()) continue;
-    // `fase` diz onde quebrou: a falha do preparo (npm ci) nunca é comparada com a base.
+    // `fase` says where it broke: a preparation failure (npm ci) is never compared with the base.
     const fase = comando === preparo && comando !== checagem ? "preparo" : "checagem";
     const coletor = fase === "checagem" ? coletorDeFalhas() : null;
     const rodar = (c) => rodarComando(c, { cwd, env: fase === "checagem" && banco ? { ...env, [VARIAVEL]: banco } : env, limiteMs: fimEm - Date.now(), sinal, coletor, marca, aoProcesso, escopo });
     let r = await rodar(comando);
     const semPip = fase === "preparo" && r.codigo !== 0 && !r.abortado && !r.passou && preparoSemEnsurepip(comando, r.saida);
     if (semPip) {
-      // Também não deu (sem internet, Python antigo): vale a primeira falha, que diz ao dono o que instalar.
+      // Did not work either (no internet, old Python): the first failure counts, which tells the owner what to install.
       const outra = await rodar(semPip);
       if (outra.codigo === 0 || outra.abortado || outra.passou || outra.semMemoria) r = outra;
     }
@@ -147,8 +147,8 @@ export async function rodarChecagem({ cwd, preparo, checagem, tempoMs = 20 * 60_
   return { ok: true, saida: acumulado, assinatura: "", ...(pulados && { pulados }) };
 }
 
-// Card do próprio workspace: a checagem é o portão do próprio brain, no mesmo formato.
-// `sinal` (o Parar do dono): o portão mata o lint ou os testes em curso; volta como a checagem interrompida.
+// Card of the workspace itself: the check is the brain's own gate, in the same format.
+// `sinal` (the owner's Stop): the gate kills the lint or tests in progress; returns as an interrupted check.
 export async function checagemDoBrain({ cwd, raiz, portao = portaoPadrao, sinal }) {
   const r = await portao({ cwd, raiz, ...(sinal && { sinal }) });
   if (r.ok) return { ok: true, saida: "", assinatura: "" };

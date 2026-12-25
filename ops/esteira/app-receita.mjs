@@ -1,7 +1,7 @@
-// Como o app de um repo abre no navegador (o botão "Abrir o app"): a receita que o QA escreve em `app.json` depois de subir o app, ou a que
-// sai dos casos simples do repo. Fica por repo em estado/apps/<dono>__<nome>/receita.json, fora do git: a limpeza do card não a leva.
-// Os comandos são do mesmo tipo dos testes do card: código do repo, rodado no ambiente fechado (abrir-app.mjs). A validação aqui garante a
-// forma (uma linha, tamanho, sem caractere escondido), não que o comando é bom.
+// How a repo's app opens in the browser (the "Open the app" button): the recipe QA writes in `app.json` after starting the app, or the one that
+// comes from the repo's simple cases. Kept per repo in estado/apps/<owner>__<name>/receita.json, outside git: card cleanup does not take it.
+// The commands are of the same kind as the card tests: repo code, run in the closed environment (abrir-app.mjs). The validation here guarantees the
+// shape (one line, size, no hidden character), not that the command is good.
 import { closeSync, existsSync, fstatSync, lstatSync, openSync, readSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pastaApps, pastaEsteira } from "../comum/caminhos.mjs";
@@ -13,7 +13,7 @@ import { preparoDoPacote } from "./linguagens.mjs";
 export const ARQUIVO_DA_RECEITA = "app.json";
 const MAX_ARQUIVO = 16 * 1024, MAX_COMANDO = 2000, MAX_CAMINHO = 300, MAX_ACESSO = 200, MAX_ACESSOS = 5;
 
-// O que o QA lê (etapas.mjs). Um bloco só, para a etapa não ter duas versões do formato.
+// What QA reads (etapas.mjs). A single block, so the stage does not have two versions of the format.
 export const pedirReceita = (pasta) => [
   `Depois de provar que a app sobe, grave ${join(pasta, ARQUIVO_DA_RECEITA)}: com ele o dono abre a app num clique, sem terminal, quando o card entrar na main. Só JSON, neste formato:`,
   '{ "preparo": "<instala o que falta e cria o banco; \\"\\" se nada>", "comando": "./rodar.sh --porta {porta}", "caminho": "/", "acesso": [{ "usuario": "helena", "senha": "exemplo-2026" }] }',
@@ -23,14 +23,14 @@ export const pedirReceita = (pasta) => [
 const umaLinha = (v, max) => typeof v === "string" && v.length <= max && soVisivel(v) === v && !/[\n\t]/.test(v);
 const CAMPOS = new Set(["abre", "preparo", "comando", "caminho", "acesso"]);
 
-/** A receita conferida: { abre: false }, { preparo, comando, caminho, acesso } ou null se não vale. */
+/** The checked recipe: { abre: false }, { preparo, comando, caminho, acesso } or null if not valid. */
 export function validarReceita(d) {
   if (!ehObjeto(d) || Object.keys(d).some((k) => !CAMPOS.has(k))) return null;
   if (d.abre === false) return Object.keys(d).length === 1 ? { abre: false } : null;
   if (d.abre !== undefined && d.abre !== true) return null;
   const { preparo = "", comando, caminho = "/", acesso = [] } = d;
   if (!umaLinha(comando, MAX_COMANDO) || !comando.trim() || !(preparo === null || umaLinha(preparo, MAX_COMANDO))) return null;
-  // "//x" e "/\x" são endereço de outro site para o navegador.
+  // "//x" and "/\x" are another site's address to the browser.
   if (!umaLinha(caminho, MAX_CAMINHO) || !/^\/(?![/\\])[^\s\\]*$/.test(caminho)) return null;
   if (!Array.isArray(acesso) || acesso.length > MAX_ACESSOS) return null;
   const contas = acesso.map((a) => (ehObjeto(a) && Object.keys(a).every((k) => k === "usuario" || k === "senha") && umaLinha(a.usuario, MAX_ACESSO) && a.usuario.trim() && (a.senha === undefined || umaLinha(a.senha, MAX_ACESSO)) ? { usuario: a.usuario, senha: a.senha ?? "" } : null));
@@ -38,7 +38,7 @@ export function validarReceita(d) {
   return { preparo: (preparo ?? "").trim(), comando: comando.trim(), caminho, acesso: contas };
 }
 
-// Só arquivo comum e pequeno: quem escreve a pasta do card é o modelo.
+// Only a regular, small file: whoever writes the card folder is the model.
 function lerArquivoCurto(arquivo) {
   let f = null;
   try {
@@ -50,16 +50,16 @@ function lerArquivoCurto(arquivo) {
     return b.toString("utf8", 0, readSync(f, b, 0, size, 0));
   } catch { return null; } finally { if (f !== null) closeSync(f); }
 }
-/** A receita que o QA deixou na pasta do card, ou null (sem arquivo, torto, grande). */
+/** The recipe QA left in the card folder, or null (no file, malformed, big). */
 export function lerReceitaDoCard(raiz, numero) {
   const texto = lerArquivoCurto(join(pastaEsteira(raiz), String(Number(numero)), ARQUIVO_DA_RECEITA));
   try { return texto === null ? null : validarReceita(JSON.parse(texto.replace(/^\uFEFF/, ""))); } catch { return null; }
 }
 
-// ---------- os casos simples, sem receita ----------
+// ---------- the simple cases, without a recipe ----------
 
-// O script que sobe o app, com a porta na forma que a ferramenta dele entende. As outras leem PORT.
-// Só quando ela é o começo do script: com `concurrently "vite" ...` a porta iria para o concurrently.
+// The script that starts the app, with the port in the form its tool understands. The others read PORT.
+// Only when it is the start of the script: with `concurrently "vite" ...` the port would go to concurrently.
 const NO_COMECO = (ferramenta) => new RegExp(`^(?:cross-env\\s+)?(?:\\w+=\\S+\\s+)*${ferramenta}(?=\\s|$)`);
 const PORTA_NA_LINHA = [
   [NO_COMECO("vite"), "--port {porta} --strictPort --host 127.0.0.1"],
@@ -67,7 +67,7 @@ const PORTA_NA_LINHA = [
   [NO_COMECO("next"), "-p {porta} -H 127.0.0.1"],
   [NO_COMECO("ng serve"), "--port {porta} --host 127.0.0.1"],
 ];
-/** A receita de um app que se abre do jeito de sempre: package.json com `dev` ou `start`, ou um index.html solto. Senão, null. */
+/** The recipe of an app that opens the usual way: package.json with `dev` or `start`, or a loose index.html. Otherwise, null. */
 export function detectarReceita(pasta) {
   const pkg = lerJson(join(pasta, "package.json"));
   const script = ehObjeto(pkg?.scripts) ? ["dev", "start"].find((s) => typeof pkg.scripts[s] === "string" && pkg.scripts[s].trim()) : null;
@@ -75,18 +75,18 @@ export function detectarReceita(pasta) {
     const { gerenciador, preparo } = preparoDoPacote(pasta, pkg), extra = PORTA_NA_LINHA.find(([re]) => re.test(pkg.scripts[script].trim()))?.[1];
     return { preparo, comando: `${gerenciador} run ${script}${extra ? `${gerenciador === "npm" ? " --" : ""} ${extra}` : ""}`, caminho: "/", acesso: [], detectada: true };
   }
-  // Com package.json e sem script, o index.html costuma ser a fonte de um build, não a página pronta.
+  // With package.json and no script, index.html is usually the source of a build, not the finished page.
   if (!pkg && existsSync(join(pasta, "index.html"))) return { estatico: true, preparo: "", comando: "", caminho: "/", acesso: [], detectada: true };
   return null;
 }
 
-// ---------- por repo ----------
+// ---------- per repo ----------
 
 export const chaveDoRepo = (repo) => { const r = repoValido(repo); return r ? r.toLowerCase().replace("/", "__") : null; };
 export const pastaDoApp = (raiz, repo) => { const k = chaveDoRepo(repo); return k ? join(pastaApps(raiz), k) : null; };
 const arquivoDoRepo = (raiz, repo) => { const p = pastaDoApp(raiz, repo); return p ? join(p, "receita.json") : null; };
 
-/** A receita guardada do repo, com `numero` (o card de onde ela veio), ou null. */
+/** The repo's saved recipe, with `numero` (the card it came from), or null. */
 export function receitaDoRepo(raiz, repo) {
   const a = arquivoDoRepo(raiz, repo), d = a ? lerJson(a) : null;
   if (!ehObjeto(d)) return null;
@@ -97,8 +97,8 @@ export function receitaDoRepo(raiz, repo) {
 }
 
 /**
- * O card entrou na main: guarda a receita dele para o repo. A do QA vale sobre a detectada, e sobre a de um card anterior. "Não abre" só
- * vale enquanto o repo não tem receita: um card que não mexe na tela não apaga a que já abre o app. Devolve a que ficou valendo.
+ * The card entered main: saves its recipe for the repo. QA's beats the detected one, and that of an earlier card. "Does not open" only
+ * counts while the repo has no recipe: a card that does not touch the screen does not erase the one that already opens the app. Returns the one that stood.
  */
 export function guardarReceita({ raiz, card, codigo = null }) {
   const arquivo = arquivoDoRepo(raiz, card?.repo);
@@ -111,8 +111,8 @@ export function guardarReceita({ raiz, card, codigo = null }) {
   return { ...nova, numero: card.numero };
 }
 
-// O dono pediu ao Desenvolvedor que arrume o app, ou que descubra como abrir: { tipo: "arrumar" | "descobrir", numero }. Vale até ele abrir
-// de novo ou outro card entrar. Enquanto vale, o QA do repo escreve a receita mesmo em card sem tela: o conserto pode ser só dela.
+// The owner asked the Developer to fix the app, or to find out how to open it: { tipo: "arrumar" | "descobrir", numero }. Holds until it opens
+// again or another card enters. While it holds, the repo's QA writes the recipe even on a card without a screen: the fix may be only that.
 const arquivoDoPedido = (raiz, repo) => { const p = pastaDoApp(raiz, repo); return p ? join(p, "pedido.json") : null; };
 export function pedidoDoRepo(raiz, repo) {
   const a = arquivoDoPedido(raiz, repo), d = a ? lerJson(a) : null;

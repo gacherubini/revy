@@ -1,7 +1,7 @@
-// Pasta de cada card. O trabalho acontece em estado/esteira/<numero>/ (fora do git); as decisões e a spec
-// são publicadas no workspace, em Projects/<projeto>/esteira/<numero>-<título>/ (nunca no repo do card).
-// Os comandos de checagem e preparo moram no INSTRUCOES.md do projeto. `sincronizar` é o commit do brain
-// ({ raiz, mensagem, apenas }), injetado para os testes não tocarem num git de verdade.
+// Folder of each card. The work happens in estado/esteira/<number>/ (outside git); decisions and spec
+// are published in the workspace, in Projects/<project>/esteira/<number>-<title>/ (never in the card repo).
+// The check and preparation commands live in the project's INSTRUCOES.md. `sincronizar` is the brain commit
+// ({ raiz, mensagem, apenas }), injected so tests do not touch a real git.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { slugDoNome } from "../agente/agentes.mjs";
@@ -33,7 +33,7 @@ export function pastaDeTrabalho(raiz, numero) {
   return pasta;
 }
 
-// Anexos do dono (prints, PDFs): cópias em anexos/, dentro da pasta que toda etapa já pode ler. Devolve os caminhos das cópias.
+// Owner attachments (screenshots, PDFs): copies in anexos/, inside the folder every stage may already read. Returns the copy paths.
 const pastaDosAnexos = (raiz, numero) => join(pastaEsteira(raiz), String(exigirNumero(numero)), PASTA_DOS_ANEXOS);
 export function guardarAnexos(raiz, numero, arquivos = []) {
   if (!arquivos?.length) return [];
@@ -43,14 +43,14 @@ export function guardarAnexos(raiz, numero, arquivos = []) {
 }
 export const anexosDoCard = (raiz, numero) => anexosDaPasta(join(pastaEsteira(raiz), String(exigirNumero(numero))));
 
-// Navegador da etapa de QA (Chromium próprio): os prints ficam (o painel e a PR mostram); o perfil é temporário,
-// apagado pelo rodarEtapa no fim da etapa. Só os caminhos: quem roda a etapa cria as pastas.
+// Browser of the QA stage (own Chromium): the screenshots stay (the dashboard and PR show them); the profile is temporary,
+// deleted by rodarEtapa at the end of the stage. Only the paths: whoever runs the stage creates the folders.
 export function pastasDoNavegador(raiz, numero) {
   const base = join(pastaEsteira(raiz), String(exigirNumero(numero)));
   return { saida: join(base, "prints"), perfil: join(base, "navegador-perfil") };
 }
 
-// Perfil que sobrou de uma etapa interrompida (deploy, queda do painel): o recuperar apaga antes de retomar o card.
+// Profile left over from an interrupted stage (deploy, dashboard crash): recuperar deletes it before resuming the card.
 export function apagarPerfilQueSobrou(raiz, numero) {
   const { perfil } = pastasDoNavegador(raiz, numero);
   if (!existsSync(perfil)) return false;
@@ -58,12 +58,12 @@ export function apagarPerfilQueSobrou(raiz, numero) {
   return true;
 }
 
-// Card sem projeto no brain (repo que nenhum Projects/<slug> cita): não há onde publicar.
+// Card without a project in the brain (repo no Projects/<slug> cites): there is nowhere to publish.
 export const pastaNoBrain = (card) => (card.projeto == null ? null : `Projects/${exigirProjeto(card.projeto)}/esteira/${exigirNumero(card.numero)}-${slugDoNome(card.titulo)}`);
 
 const commit = (r) => (r?.status === "ocupado" ? "pendente" : r?.status === "limpo" ? "sem-mudanca" : "feito");
 
-// `pulados`: o design.html que o Design não aceitaria (reescrito depois por outra etapa) fica fora do brain, com o motivo.
+// `pulados`: the design.html Design would not accept (rewritten later by another stage) stays out of the brain, with the reason.
 export async function publicar(raiz, card, { sincronizar, tentativas = 3, pausaMs = 2000 }) {
   const origem = join(pastaEsteira(raiz), String(exigirNumero(card.numero)));
   const rel = pastaNoBrain(card);
@@ -76,12 +76,12 @@ export async function publicar(raiz, card, { sincronizar, tentativas = 3, pausaM
       const d = conferirDesign(de);
       if (!d.ok) { pulados.push({ arquivo: nome, motivo: d.motivo }); continue; }
     }
-    // No brain a tela é lida fora do painel: as fontes vão dentro dela.
+    // In the brain the screen is read outside the dashboard: the fonts go inside it.
     gravarAtomico(join(raiz, rel, nome), nome === "design.html" ? comFontes(readFileSync(de, "utf8")) : readFileSync(de));
     caminhos.push(`${rel}/${nome}`);
   }
   if (!caminhos.length) return { commit: "sem-mudanca", pulados };
-  // Toda pasta do brain tem índice: sem ele a pasta do card é um erro de lint na main, que aparecia para todo agente.
+  // Every brain folder has an index: without it the card folder is a lint error on main, which showed up for every agent.
   caminhos.push(...indexar(raiz, caminhos));
   let r;
   for (let i = 0; i < tentativas; i++) {
@@ -95,11 +95,11 @@ export async function publicar(raiz, card, { sincronizar, tentativas = 3, pausaM
 const LINHA = (campo) => new RegExp(`^${campo}:[ \\t]*\`(.*)\`[ \\t]*$`, "m");
 const arquivoInstrucoes = (raiz, projeto) => join(raiz, "Projects", exigirProjeto(projeto), "INSTRUCOES.md");
 
-// `arquivo`: as instruções que o dono aprovou, na tarefa do chat (plano-do-dono.mjs); null é sem instruções. Sem ele, valem as do projeto.
+// `arquivo`: the instructions the owner approved, on a chat task (plano-do-dono.mjs); null is no instructions. Without it, the project's apply.
 export function lerComandos(raiz, projeto, arquivo = undefined) {
   if (projeto == null || arquivo === null) return { checagem: "", preparo: "" };
   let texto = "";
-  try { texto = readFileSync(arquivo ?? arquivoInstrucoes(raiz, projeto), "utf8"); } catch { /* sem arquivo: tudo vazio */ }
+  try { texto = readFileSync(arquivo ?? arquivoInstrucoes(raiz, projeto), "utf8"); } catch { /* without a file: all empty */ }
   return { checagem: texto.match(LINHA("Checagem"))?.[1] ?? "", preparo: texto.match(LINHA("Preparo"))?.[1] ?? "" };
 }
 
@@ -116,7 +116,7 @@ function lerTexto(arquivo) { try { return readFileSync(arquivo, "utf8"); } catch
 
 const nomesDosProjetos = (raiz) => {
   let nomes = [];
-  try { nomes = readdirSync(join(raiz, "Projects"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { /* sem Projects */ }
+  try { nomes = readdirSync(join(raiz, "Projects"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { /* without Projects */ }
   return nomes.filter((n) => n.toLowerCase() !== "repos" && PROJETO_VALIDO.test(n) && !n.includes("..")).sort();
 };
 function citaORepo(raiz, projeto, slug) {
@@ -125,22 +125,22 @@ function citaORepo(raiz, projeto, slug) {
     const j = JSON.parse(lerTexto(join(pasta, "projeto.json")));
     const lista = [j?.repo, ...(Array.isArray(j?.repos) ? j.repos : [])];
     if (lista.some((r) => typeof r === "string" && r.trim().toLowerCase() === slug)) return true;
-  } catch { /* sem projeto.json ou ilegível: cai no INSTRUCOES.md */ }
+  } catch { /* without projeto.json or unreadable: falls back to INSTRUCOES.md */ }
   const palavra = new RegExp(`(^|[\\s\`(,/])${escapar(slug)}(?=$|[\\s\`),;:]|\\.(?:\\s|$))`, "i");
   return lerTexto(join(pasta, "INSTRUCOES.md")).split(/\r?\n/).some((l) => LINHA_REPO.test(l) && palavra.test(l));
 }
 
-// Os projetos do workspace com os repos que cada um nomeia (projeto.json ou a linha Repo:/Repos:); [] no que não diz nenhum.
+// The workspace projects with the repos each one names (projeto.json or the Repo:/Repos: line); [] for one that says none.
 export function projetosComRepos(raiz) {
   return nomesDosProjetos(raiz).map((nome) => {
     const pasta = join(raiz, "Projects", nome), achados = [];
-    try { const j = JSON.parse(lerTexto(join(pasta, "projeto.json"))); achados.push(j?.repo, ...(Array.isArray(j?.repos) ? j.repos : [])); } catch { /* sem projeto.json */ }
+    try { const j = JSON.parse(lerTexto(join(pasta, "projeto.json"))); achados.push(j?.repo, ...(Array.isArray(j?.repos) ? j.repos : [])); } catch { /* without projeto.json */ }
     for (const l of lerTexto(join(pasta, "INSTRUCOES.md")).split(/\r?\n/)) if (LINHA_REPO.test(l)) achados.push(...l.replace(/https?:\/\/(?:www\.)?github\.com\//gi, "").split(/[\s`(),;:]+/).map((x) => x.replace(/\.git$|\.$/i, "")));
     return { nome, repos: [...new Map(achados.map((r) => (typeof r === "string" ? repoValido(r.trim()) : null)).filter(Boolean).map((r) => [r.toLowerCase(), r])).values()] };
   });
 }
 
-// Projects/<slug> cujo projeto.json ou linha Repo:/Repos: do INSTRUCOES.md nomeia o repo. O índice Projects/repos nunca casa.
+// Projects/<slug> whose projeto.json or the Repo:/Repos: line of INSTRUCOES.md names the repo. The Projects/repos index never matches.
 export function projetoDoRepo(raiz, slug) {
   const alvo = String(slug ?? "").trim().toLowerCase();
   if (!alvo) return { projeto: null, outros: [] };
@@ -161,10 +161,10 @@ export async function limpar(raiz, banco, agora, { sincronizar }) {
       const numero = exigirNumero(card.numero);
       const baseBrain = semProjeto ? null : real(join(raiz, "Projects", card.projeto, "esteira"));
       const trabalho = join(base, String(numero));
-      // Só apaga dentro de Projects/<projeto>/esteira/ e de estado/esteira/ (caminhos reais).
+      // Only deletes inside Projects/<project>/esteira/ and estado/esteira/ (real paths).
       const alvos = [];
       let nomes = [];
-      try { if (baseBrain) nomes = readdirSync(baseBrain); } catch { /* sem pasta */ }
+      try { if (baseBrain) nomes = readdirSync(baseBrain); } catch { /* without folder */ }
       for (const n of nomes) if (n.startsWith(`${numero}-`) && dentro(baseBrain, join(baseBrain, n))) alvos.push(n);
       if (!dentro(base, trabalho)) throw new Error("pasta de trabalho fora de estado/esteira");
       for (const n of alvos) {

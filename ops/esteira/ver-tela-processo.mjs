@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Filho do ver-tela: abre o design.html num Chromium sem rede e grava uma foto por tela. O JavaScript da página é do modelo: roda
-// ligado, numa origem opaca (a CSP do painel), e só o próprio documento e data:/blob: carregam. Fala por uma linha JSON no stdout.
+// Child of ver-tela: opens design.html in a Chromium without network and saves one photo per screen. The page's JavaScript is the model's: runs
+// enabled, in an opaque origin (the dashboard's CSP), and only the document itself and data:/blob: load. Talks through one JSON line on stdout.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -26,7 +26,7 @@ async function abrirNavegador() {
   return chromium.launch({
     ...(executavel && { executablePath: executavel }),
     chromiumSandbox: process.platform !== "linux",
-    // Cinto e suspensório: o que escapar da rota (WebSocket, WebRTC) bate num proxy morto.
+    // Belt and braces: what escapes the route (WebSocket, WebRTC) hits a dead proxy.
     proxy: { server: "http://127.0.0.1:9" },
     args: ["--disable-extensions", "--disable-background-networking", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
   });

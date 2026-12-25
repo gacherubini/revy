@@ -1,6 +1,6 @@
-// Skills da esteira que vêm com o motor (vendor/esteira; origem e licenças no ORIGEM.md de lá). Uma instalação nova, sem
-// plugin nem skill na pasta da conta, roda a esteira com elas. Só entram as que a pessoa não tem: a etapa recebe um plugin
-// montado na hora com essas, e a skill da conta (ou de um plugin dela) continua valendo primeiro, sem nome repetido.
+// Pipeline skills shipped with the engine (vendor/esteira; origin and licenses in its ORIGEM.md). A new installation, without a
+// plugin or skill in the account folder, runs the pipeline with them. Only those the person does not have get in: the stage receives a plugin
+// built on the spot with these, and the account skill (or one of its plugin) still wins first, without a repeated name.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ export const NOME_DO_PLUGIN = "skills-da-esteira";
 
 export const temNoMotor = (nome, motor = PASTA_SKILLS_DO_MOTOR) => Boolean(motor) && existsSync(join(motor, "skills", nome, "SKILL.md"));
 
-// O plugin do Claude Code com só `nomes`, copiados do motor para `destino` (refeito a cada etapa). Sem nome: apaga e devolve null.
+// The Claude Code plugin with only `nomes`, copied from the engine to `destino` (remade every stage). Without names: deletes and returns null.
 export function montarPluginDoMotor(nomes, destino, motor = PASTA_SKILLS_DO_MOTOR) {
   rmSync(destino, { recursive: true, force: true });
   if (!nomes?.length) return null;

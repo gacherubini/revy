@@ -1,8 +1,8 @@
-// O que o quadro e o chat mostram de um card: quanto do trabalho já foi feito, o que ele faz agora, o modo e a contagem da lista.
-// Funções puras sobre o card e o diário de eventos. A barra conta só trabalho concluído (etapas e partes do plano), nunca o relógio.
-// Ela não diminui porque é o maior valor que os eventos já deram, cada um com o nível, o tamanho do plano e as etapas ligadas daquele
-// momento (o evento `etapa` leva `ligadas`). O que muda fora dos eventos, como o Configurar, só entra na etapa seguinte.
-// A ordem das etapas vem do `seguinte` (etapas.mjs): aqui ninguém a copia. `proxima` pode devolver uma etapa ou várias que rodam juntas.
+// What the board and chat show of a card: how much of the work is done, what it is doing now, the mode and the list count.
+// Pure functions over the card and the event log. The bar counts only finished work (stages and plan parts), never the clock.
+// It does not go down because it is the highest value the events have given, each with the level, plan size and stages on at that
+// moment (the `etapa` event carries `ligadas`). What changes outside events, like Configure, only takes effect at the next stage.
+// The stage order comes from `seguinte` (etapas.mjs): nobody copies it here. `proxima` may return one stage or several that run together.
 import { tx } from "../../site/publico/idioma.mjs";
 import { ETAPAS } from "./config.mjs";
 import * as ordem from "./etapas.mjs";
@@ -10,22 +10,22 @@ import { cardDaEspera, ehEspera } from "./lugar.mjs";
 import { assuntoDe, nivelDo } from "./nivel.mjs";
 
 const MIN = 60_000;
-// Quanto pesa cada etapa sem histórico, em ms: a ordem de grandeza de um card normal. Com cards terminados, valem as medianas deles
-// (pesosDe, tempo.mjs). A aprovação é tempo do dono: não pesa.
+// How much each stage weighs without history, in ms: the order of magnitude of a normal card. With finished cards, their medians apply
+// (pesosDe, tempo.mjs). Approval is owner time: weighs nothing.
 export const PESOS = Object.freeze({ grill: 4 * MIN, produto: 5 * MIN, design: 6 * MIN, dev: 25 * MIN, qa: 10 * MIN, review: 6 * MIN, seguranca: 6 * MIN, pr: MIN });
-// As que conferem o trabalho do Dev, em qualquer ordem.
+// Those that check Dev's work, in any order.
 export const CONFERENCIAS = Object.freeze(ETAPAS.slice(ETAPAS.indexOf("dev") + 1));
 const { COM_O_DONO, ehFecho } = ordem;
 const PRONTOS = ["pr-pronta", "conferir", "feito"];
 const inteiro = (n) => Number.isInteger(n) && n >= 0;
 
-// A etapa seguinte de um card que passa de primeira, ou as que rodam juntas. O `seguinte` diz só a primeira da revisão; quando o
-// etapas.mjs exporta a dupla (DA_REVISAO e precisa: Review e Segurança ao mesmo tempo), ela vem inteira.
+// The next stage of a card that passes first time, or those that run together. `seguinte` says only the first of the review; when
+// etapas.mjs exports the pair (DA_REVISAO and precisa: Review and Security at once), it comes whole.
 export function proximasEtapas(card, ligadas, { seguinte, DA_REVISAO, precisa } = ordem) {
   const etapa = seguinte(card, ligadas);
   return DA_REVISAO?.includes(etapa) && precisa ? DA_REVISAO.filter((e) => precisa(card, e, ligadas)) : etapa;
 }
-// As etapas que este card faz, em grupos: [["grill"], ["dev"], ["review", "seguranca"], ["pr"]]. Um grupo de duas roda junto.
+// The stages this card does, in groups: [["grill"], ["dev"], ["review", "seguranca"], ["pr"]]. A group of two runs together.
 export function caminhoDoCard(card, ligadas, proxima = proximasEtapas) {
   const grupos = [["grill"]], vistas = new Set(["grill"]);
   for (let etapa = "grill"; ;) {
@@ -37,8 +37,8 @@ export function caminhoDoCard(card, ligadas, proxima = proximasEtapas) {
   }
 }
 
-// As etapas abertas agora: a do card e a que roda junto com ela. A que já deu o resultado sai, mesmo sendo a do card (o Review fechou e
-// a Segurança segue); o Dev e uma rodada nova (outro `despacho`) derrubam as conferências que ficaram abertas.
+// The stages open now: the card's and the one running along with it. One that already gave its result goes, even the card's (Review closed and
+// Security goes on); Dev and a new run (another `despacho`) drop the checks left open.
 export function emAndamento(card, eventos) {
   if (card?.estado !== "fazendo" && card?.estado !== "grill") return [];
   const abertas = new Set();
@@ -58,14 +58,14 @@ export function emAndamento(card, eventos) {
   return abertas.has(card.etapa) || !outras.length ? [card.etapa, ...outras] : outras;
 }
 
-// A volta que o Dev atende agora: a última que não é da checagem dele mesmo, enquanto nenhuma conferência reabriu. Senão null.
+// The loop Dev is serving now: the last one not from its own check, while no check has reopened. Otherwise null.
 export function voltaAberta(card, eventos) {
   if (card?.etapa !== "dev" || !["fazendo", "na-fila"].includes(card.estado)) return null;
   const i = eventos.findLastIndex((e) => e.tipo === "volta" && e.dados?.origem && e.dados.origem !== "checagem");
   return i >= 0 && !eventos.slice(i + 1).some((e) => e.tipo === "etapa" && CONFERENCIAS.includes(e.dados?.etapa)) ? eventos[i].dados : null;
 }
 
-// As partes do plano já entregues (índices) e o total, evento a evento. Card de antes do evento `entregas` vale pelo ticket (`subcard`).
+// The plan parts already delivered (indexes) and the total, event by event. A card from before the `entregas` event counts by ticket (`subcard`).
 function anotarPartes(e, partes) {
   const d = e.dados ?? {};
   if (e.tipo === "entregas" && inteiro(d.de) && inteiro(d.ate)) for (let i = d.de; i < d.ate; i++) partes.feitas.add(i);
@@ -90,10 +90,10 @@ function porcento(etapas, feitas, partes) {
 }
 
 const comoObjeto = (lista) => Object.fromEntries(ETAPAS.map((e) => [e, lista.includes(e)]));
-// { pct, corrigindo, frase }. `partes`: quantas o plano tem hoje (lerTickets do spec.md), ou null. `pesos(nivel)`: o peso de cada etapa.
-// `ligadas`: só vale até o primeiro evento `etapa` que diz as dele (card antigo). Quem mostra a barra não passa o Configurar de agora
-// aqui: ele muda no meio do card e a puxaria para trás.
-// `fase`: o nome da fase do servidor (voz.mjs); `pergunta`, `parado`, `respondendo`: o que a rota já sabe do card.
+// { pct, corrigindo, frase }. `partes`: how many the plan has today (lerTickets of spec.md), or null. `pesos(nivel)`: each stage's weight.
+// `ligadas`: only counts until the first `etapa` event that says its own (old card). Whoever shows the bar does not pass the current Configure
+// here: it changes mid-card and would pull it back.
+// `fase`: the server phase name (voz.mjs); `pergunta`, `parado`, `respondendo`: what the route already knows of the card.
 export function progressoDoCard({ card, eventos = [], ligadas, partes: total = null, pesos = () => PESOS, proxima = proximasEtapas, agora = Date.now(), ...mais }) {
   const niveis = eventos.filter((e) => e.tipo === "nivel");
   let nivel = niveis.length ? niveis[0].dados?.de ?? card.nivel : card.nivel;
@@ -126,7 +126,7 @@ export function progressoDoCard({ card, eventos = [], ligadas, partes: total = n
   }
   nivel = card.nivel;
   medir();
-  partes.total = total ?? partes.total; // para a frase; na barra, o plano reescrito entra na próxima entrega
+  partes.total = total ?? partes.total; // for the sentence; on the bar, the rewritten plan counts at the next delivery
   const volta = mais.respondendo ? null : voltaAberta(card, eventos);
   return { pct: pronta ? 100 : Math.min(99, pct), corrigindo: volta !== null, frase: fraseDoCard({ card, eventos, partes, volta, agora, ...mais }) };
 }
@@ -144,7 +144,7 @@ const DO_ESTADO = {
   "spec-para-aprovar": tx("Plano pronto, esperando você aprovar"), "pr-pronta": tx("Pronto para você ver"), conferir: tx("No ar, falta você conferir"),
   feito: tx("Pronto"), cancelado: tx("Cancelado"),
 };
-// Em português: quem responde o pedido a põe no idioma da pessoa (traduzirResposta, site/servidor/idioma.mjs, campo `frase`).
+// In Portuguese: whoever answers the request puts it in the person's language (traduzirResposta, site/servidor/idioma.mjs, field `frase`).
 function fraseDoCard({ card, eventos, partes, volta, agora, fase = null, pergunta = false, parado = false, respondendo = false }) {
   if (pergunta) return tx("Esperando a sua resposta");
   if (card.estado === "travou") return parado ? tx("Parado por você") : tx("Travou e precisa de você");
@@ -156,7 +156,7 @@ function fraseDoCard({ card, eventos, partes, volta, agora, fase = null, pergunt
   }
   if (DA_FASE[fase]) return DA_FASE[fase];
   if (respondendo) return tx("Respondendo você");
-  // A revisão junta grava a origem "review" e, em `conferentes`, quem reprovou.
+  // The joint review saves origin "review" and, in `conferentes`, who failed.
   if (volta) return CORRIGINDO[volta.conferentes?.join() === "seguranca" ? "seguranca" : volta.origem] ?? tx("Fazendo o que você pediu");
   const abertas = emAndamento(card, eventos);
   if (abertas.includes("review") && abertas.includes("seguranca")) return tx("Revisando o código e a segurança");
@@ -164,8 +164,8 @@ function fraseDoCard({ card, eventos, partes, volta, agora, fase = null, pergunt
   return DA_ETAPA[abertas[0] ?? card.etapa] ?? tx("Trabalhando");
 }
 
-// { nivel, motivo, por }: o último evento `nivel` que levou o card ao nível de agora. Card antigo (o Grill não dizia por quê) vem com
-// motivo null. null enquanto o Grill não escolheu. O motivo do Grill é texto dele; os outros são frases nossas.
+// { nivel, motivo, por }: the last `nivel` event that took the card to the current level. An old card (Grill did not say why) comes with
+// motivo null. null while Grill has not chosen. Grill's reason is its own text; the others are our sentences.
 export function modoDoCard(card, eventos = []) {
   if (!card.nivel && card.etapa === "grill") return null;
   const nivel = nivelDo(card), d = eventos.findLast((e) => e.tipo === "nivel" && e.dados?.para === nivel)?.dados;
@@ -174,7 +174,7 @@ export function modoDoCard(card, eventos = []) {
   return { nivel, motivo: motivo ?? null, por: motivo ? d.por : null };
 }
 
-// "2 prontas, 1 esperando você": cada card da lista num lugar só. Feito e cancelado ficam de fora, senão a conta só cresceria.
+// "2 ready, 1 waiting for you": each card of the list in one place only. Done and cancelled stay out, otherwise the count would only grow.
 export function contagemDosCards(cards) {
   const n = { prontas: 0, esperando: 0, trabalhando: 0, fila: 0 };
   for (const c of cards) {

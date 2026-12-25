@@ -1,9 +1,9 @@
-// Regras puras do vigia de PR: quando repetir o CI, quando devolver o card ao Dev e quem escreveu cada comentário.
+// Pure rules of the PR watcher: when to repeat CI, when to return the card to Dev and who wrote each comment.
 import { limpo } from "../comum/invisivel.mjs";
 
 export const FALHAS_DE_CI = Object.freeze(["failure", "timed_out", "startup_failure"]);
 
-// runs: do commit da cabeça, { id, nome, status, conclusao, tentativa }. rerun: Map id -> "ok"|"falhou" das tentativas novas já pedidas.
+// runs: of the head commit, { id, nome, status, conclusao, tentativa }. rerun: Map id -> "ok"|"falhou" of the new attempts already requested.
 export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true } = {}) {
   if (runs.length === 0) return { acao: "nada", ids: [] };
   if (runs.some((r) => r.status !== "completed")) return { acao: "esperar", ids: [] };
@@ -17,8 +17,8 @@ export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true
   return { acao: "esperar", ids: [] };
 }
 
-// comentarios: { id, autor, bot, texto, url, local }. vistos: Set de ids. eu: login do gh do servidor (o dono).
-// O texto sai como a tela o mostra: o dono manda atender o que leu, e o Dev não recebe nada escondido.
+// comentarios: { id, autor, bot, texto, url, local }. vistos: Set of ids. eu: server gh login (the owner).
+// The text comes out as the screen shows it: the owner orders handling what they read, and Dev receives nothing hidden.
 export function separarComentarios(comentarios = [], { vistos = new Set(), eu = "" } = {}) {
   const doDono = [];
   const deTerceiros = [];

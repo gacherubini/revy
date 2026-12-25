@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Quanto a previsão de tempo do card acerta neste banco: cada card terminado é previsto só com os outros (deixarUmDeFora, tempo.mjs)
-// e comparado com o que levou. Só lê: a transação é `read only` e o banco recusa qualquer escrita. Não mostra título, repo nem pedido.
+// How well the card time forecast does on this database: each finished card is forecast only from the others (deixarUmDeFora, tempo.mjs)
+// and compared with what it took. Read only: the transaction is `read only` and the database refuses any write. Shows no title, repo or request.
 //
-// Uso (na raiz do motor):  BRAIN_WORKSPACE=<workspace> node ops/esteira/medir-tempo.mjs
+// Usage (at the engine root):  BRAIN_WORKSPACE=<workspace> node ops/esteira/medir-tempo.mjs
 import { pathToFileURL } from "node:url";
 import { lerAgentes } from "../agente/agentes.mjs";
 import { abrir, urlDoBanco } from "../comum/banco.mjs";

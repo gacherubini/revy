@@ -1,5 +1,5 @@
-// Quem avisa que o commit de um card chegou à produção. Roda a cada tique da esteira e guarda tudo no banco
-// (o deploy reinicia o painel): cada linha sai uma vez por `entrou` e por conteúdo, o `no-ar` é um por `entrou`.
+// Who tells that a card's commit reached production. Runs on every pipeline tick and keeps everything in the database
+// (the deploy restarts the dashboard): each line goes out once per `entrou` and content, `no-ar` is one per `entrou`.
 import { mascarar, segredosPadrao } from "../comum/mascara.mjs";
 import { uma } from "./avisos.mjs";
 import { esperandoDeploy, evento, eventos } from "./cards.mjs";
@@ -8,7 +8,7 @@ import { tx } from "../comum/texto.mjs";
 
 const LIMITE_MOTIVO = 200;
 
-// Esperas sem hora marcada (estado-do-deploy.mjs). Só a linha no card: quem alerta o dono é o próprio deploy.
+// Waits without a set time (estado-do-deploy.mjs). Only the line on the card: the deploy itself alerts the owner.
 const SEM_HORA = {
   "esperando-testes": "Esperando os testes para subir.",
   "testes-falharam": "Os testes falharam e não subiu. O que estava no ar continua.",
@@ -19,10 +19,10 @@ const SEM_HORA = {
 const hora = (data) => new Intl.DateTimeFormat("pt-BR", { timeZone: fuso(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(data);
 
 export function criarNoAr({ banco, deploy, avisos, anotar = (numero, tipo, dados) => evento(banco, numero, tipo, dados), agora = () => Date.now(), segredos = segredosPadrao }) {
-  // `entrou` que já não precisa de olhar (no ar, ou de outro repo e já dito): evita reler o banco a cada tique.
+  // `entrou` that no longer needs looking at (live, or of another repo and already said): avoids rereading the database on every tick.
   const encerrados = new Set();
 
-  // `evento` (no-ar, deploy-falhou): com ele o aviso vai também ao push e ao sino (avisos.mjs, alemDoTelegram).
+  // `evento` (no-ar, deploy-falhou): with it the notice also goes to push and the bell (avisos.mjs, alemDoTelegram).
   async function telegram(texto, conversa, evento) {
     try { await avisos?.dizer(texto, conversa, { evento }); } catch (e) { console.error(`no-ar: aviso no Telegram falhou: ${e?.message ?? e}`); }
   }
@@ -31,7 +31,7 @@ export function criarNoAr({ banco, deploy, avisos, anotar = (numero, tipo, dados
     const doCard = (await eventos(banco, card.numero)).filter((e) => e.tipo === "andamento").map((e) => e.dados);
     const tem = (prefixo) => doCard.some((d) => String(d.chave).startsWith(prefixo));
     const base = `entrou:${entrou.id}:`;
-    // Diz a linha uma vez. Devolve true só quando acabou de gravá-la.
+    // Says the line once. Returns true only when it has just saved it.
     const dizer = async (chave, texto) => {
       if (doCard.some((d) => d.chave === base + chave)) return false;
       doCard.push({ chave: base + chave });
@@ -71,7 +71,7 @@ export function criarNoAr({ banco, deploy, avisos, anotar = (numero, tipo, dados
   }
 
   return {
-    // Nunca lança: roda dentro do tique e não pode atrasar o despacho.
+    // Never throws: runs inside the tick and must not delay dispatch.
     async olhar() {
       try {
         const pendentes = (await esperandoDeploy(banco, agora())).filter((p) => !encerrados.has(p.entrou.id));

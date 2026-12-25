@@ -1,6 +1,6 @@
-// O que o dono aprova: tudo o que o Dev recebe, num lugar só. O popup mostra este objeto, a versão é a marca dele inteiro e o sim vale para ela.
-// Um texto novo no pedido do Dev ou das etapas seguintes entra em ONDE_FICA: ou o popup já o mostra (e ele entra aqui), ou nasce depois do sim, ou é
-// frase do servidor. O teste (plano-do-dono.test.mjs) quebra quando falta.
+// What the owner approves: everything Dev receives, in one place. The popup shows this object, the version is its whole mark and the yes counts for it.
+// A new text in the Dev or later-stage request goes into ONDE_FICA: either the popup already shows it (and it goes in here), or it is born after the yes, or it is
+// a server sentence. The test (plano-do-dono.test.mjs) breaks when one is missing.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { idiomaDaPessoa } from "../agente/idioma.mjs";
@@ -12,14 +12,14 @@ import { CONFERENCIAS, falasDoDono, pendentes, textoDaVolta, ultimoRetorno } fro
 import { instrucoesDoProjeto, pastaDeTrabalho } from "./pasta.mjs";
 import { lerPlano, versaoDoPlano } from "./plano.mjs";
 
-// Os campos de pedidoDaEtapa e pedidoDeContinuacao (etapas.mjs), e os do card que eles leem. `plano`: a parte daqui em que o dono o lê.
+// The fields of pedidoDaEtapa and pedidoDeContinuacao (etapas.mjs), and those of the card they read. `plano`: the part here where the owner reads it.
 const noPlano = (parte) => ({ plano: parte }), depois = (porque) => ({ depois: porque }), servidor = (porque) => ({ servidor: porque });
 export const ONDE_FICA = Object.freeze({
   "card.titulo": noPlano("titulo"), "card.pedido": noPlano("pedido"),
   pasta: noPlano("arquivos"), anexos: noPlano("anexos"), instrucoes: noPlano("instrucoes"),
   mensagens: noPlano("falas"), falasDoDono: noPlano("falas"), retorno: noPlano("voltas"), falha: noPlano("voltas"),
   ticket: noPlano("arquivos"), tickets: noPlano("arquivos"),
-  comandos: noPlano("instrucoes"), // o preparo: a linha dele nas instruções do projeto, ou o comando que o servidor achou no repo
+  comandos: noPlano("instrucoes"), // the preparation: its line in the project instructions, or the command the server found in the repo
   anterior: depois("o relatório da conferência de antes"), descartados: depois("os achados que o dono descartou"), diff: depois("o que o Dev mudou"),
   conflitos: depois("os arquivos em conflito com a branch padrão"), testes: depois("os arquivos de teste que a checagem roda"), naoRodou: depois("o que a checagem não rodou aqui"), passaram: depois("os testes que a checagem já passou neste commit"),
   designAnterior: servidor("o caminho da tela de antes, só na etapa do Designer"), situacao: servidor("a PR e o deploy"), estado: servidor("a entrega e o contexto"), padrao: servidor("a branch padrão do repo"),
@@ -29,14 +29,14 @@ export const ONDE_FICA = Object.freeze({
   "card.exigePlano": servidor("nasceu no chat"), "card.origem": servidor("nasceu no chat"),
 });
 
-// De quem é o pedido, do evento que o card do chat grava ao nascer. Sem ele, foi escrito na tela.
+// Whose request it is, from the event the chat card saves at birth. Without it, it was written on screen.
 function origemDoPedido(card, lidos) {
   const m = lidos.find((e) => e.tipo === "origem")?.dados;
   if (m?.rotina != null) return { de: "rotina", rotina: typeof m.nomeDaRotina === "string" ? m.nomeDaRotina : null };
   return { de: m?.conversa || card.origem ? "chat" : m || card.exigePlano != null ? "telegram" : "tela" };
 }
 
-// O que o dono disse na tarefa e o Dev lê: as falas depois do plano, as que esperam resposta e as da última etapa.
+// What the owner said on the task and Dev reads: the speeches after the plan, those awaiting reply and those of the last stage.
 function oQueODonoDisse(lidos) {
   const etapa = lidos.findLastIndex((e) => e.tipo === "etapa"), esperam = new Set(pendentes(lidos).map((m) => m.id));
   const falas = falasDoDono(lidos), semData = new Set(falas.map((f) => f.replace(/^\[[^\]]*\] /, "")));
@@ -46,12 +46,12 @@ function oQueODonoDisse(lidos) {
 
 const ler = (arquivo) => { try { return arquivo ? readFileSync(arquivo, "utf8") : null; } catch { return null; } };
 
-// No card do chat, o que a tela não desenha sai dos dois lados: daqui e do que a etapa recebe (textoDaEtapa e instrucoesDaEtapa). Os arquivos do
-// plano já foram limpos quando a etapa os fechou (limparPlano).
+// On a chat card, what the screen does not draw leaves both sides: here and what the stage receives (textoDaEtapa and instrucoesDaEtapa). The plan
+// files were already cleaned when the stage closed them (limparPlano).
 const comoSeLe = (card) => (nasceuNoChat(card) ? (x) => (typeof x === "string" ? soVisivel(x) : x) : (x) => x);
 export const textoDaEtapa = (card, texto) => comoSeLe(card)(texto);
 
-/** { titulo, pedido: { texto, de, rotina? }, arquivos, anexos, instrucoes, falas, voltas }. `lidos`: os eventos do card, todos. Só lê: não cria a pasta. */
+/** { titulo, pedido: { texto, de, rotina? }, arquivos, anexos, instrucoes, falas, voltas }. `lidos`: the card events, all. Read only: does not create the folder. */
 export function planoDoDono({ raiz, card, lidos }) {
   const lido = comoSeLe(card);
   return {
@@ -60,9 +60,9 @@ export function planoDoDono({ raiz, card, lidos }) {
   };
 }
 
-// As instruções do projeto podem mudar depois do sim, e a tarefa do chat vale pelo que o dono leu: o Aprovar guarda o texto delas no evento
-// `aprovado`, e o Dev, quem confere e a checagem leem uma cópia na pasta do card. Ela é refeita do evento a cada leitura: a etapa que mexer
-// nela não muda o que a seguinte recebe. O card que não nasceu no chat, o do modo rápido (sem plano) e as etapas do plano leem as do projeto.
+// The project instructions may change after the yes, and the chat task holds by what the owner read: Approve saves their text in the
+// `aprovado` event, and Dev, the checkers and the check read a copy in the card folder. It is remade from the event on every read: a stage that touches
+// it does not change what the next one receives. A card not born in chat, a quick-mode one (no plan) and the plan stages read the project's.
 const COPIA = "instrucoes-aprovadas.md";
 export function instrucoesDaEtapa({ raiz, card, lidos, etapa }) {
   const aprovadas = nasceuNoChat(card) && card.exigePlano !== true && ["dev", ...CONFERENCIAS].includes(etapa) ? lidos.findLast((e) => e.tipo === "aprovado")?.dados?.instrucoes : undefined;
@@ -73,7 +73,7 @@ export function instrucoesDaEtapa({ raiz, card, lidos, etapa }) {
   return arquivo;
 }
 
-/** A versão que o popup mostrou por último a esta pessoa, se ainda é a de agora; senão null. `pessoa`: quem fala, que pode não ser a dona do card. */
+/** The version the popup last showed this person, if it is still the current one; otherwise null. `pessoa`: who is speaking, who may not be the card owner. */
 export function versaoVista({ raiz, card, lidos, pessoa }) {
   const versao = pessoa && lidos.findLast((e) => e.tipo === "plano-visto" && e.dados?.pessoa === pessoa)?.dados.versao;
   return versao && versao === versaoDoPlano(planoDoDono({ raiz, card, lidos })) ? versao : null;
