@@ -278,8 +278,8 @@ const ENDERECOS_ANTIGOS = {
   '/icone-192.png': '/icon-192.png', '/icone-512.png': '/icon-512.png', '/icone-apple.png': '/icon-apple.png', '/icone-mascara.png': '/icon-maskable.png',
   // What the open page only loads on demand.
   '/claude-contas.js': '/claude-accounts.js', '/ajustes-skills.mjs': '/settings-skills.mjs', '/agente-sozinho.mjs': '/agent-autonomy.mjs',
-  '/tarefa-popup.mjs': '/task-popup.mjs', '/tarefa-acoes.mjs': '/task-actions.mjs', '/pegar-rapido.mjs': '/quick-fetch.mjs', '/fila.js': '/queue.js',
-  '/voz-perfil.js': '/voice-profile.js', '/voz-tela.js': '/voice-screen.js', '/voz-worklet.js': '/voice-worklet.js',
+  '/tarefa-popup.mjs': '/task-popup.mjs', '/tarefa-popup.css': '/task-popup.css', '/tarefa-acoes.mjs': '/task-actions.mjs', '/pegar-rapido.mjs': '/quick-fetch.mjs', '/fila.js': '/queue.js',
+  '/voz-perfil.js': '/voice-profile.js', '/voz-tela.js': '/voice-screen.js', '/voz-worklet.js': '/voice-worklet.js', '/voz.css': '/voice.css',
   '/personagens/team-all-caught-up.webp': '/characters/team-all-caught-up.webp',
 };
 // Base64 takes 4/3 of the audio, plus the JSON frame.

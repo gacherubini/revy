@@ -21,7 +21,7 @@ const SESSAO = { voiceSessionId: 'vs-1', provider: 'google', transport: 'provide
 const ROTAS = ['iniciar', 'contexto', 'ferramenta', 'fala', 'encerrar'].map((r) => `/api/agente/voz/${r}`);
 const ESTATICOS = ['/voice-screen.js', '/voice.css', '/voice.mjs', '/voice-worklet.js'];
 // Addresses from before the English names, still asked for by a tab left open.
-const ANTIGOS = ['/voz-tela.js', '/voz-worklet.js', '/voz-perfil.js'];
+const ANTIGOS = ['/voz-tela.js', '/voz-worklet.js', '/voz-perfil.js', '/voz.css'];
 // Other spellings of same file (percent and case): off must 404 on all.
 const GRAFIAS = ['/%76oice.mjs', '/%76oice-worklet.js', '/Voice.mjs'];
 
