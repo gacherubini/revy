@@ -292,6 +292,7 @@ comBanco("routine: queries and creates, with its request on card; rest no", asyn
   const m = chat(t, banco), c = await m.comPlano();
   const sessao = m.tarefas.paraOTurno({ pessoa: PESSOA, agente: "dev", conversa: CHAT, porta: () => 1, desde: Date.now(), rotina: { id: "r1", pedido: "Abra uma tarefa por erro novo" } });
   const { servidores } = sessao.abrir({ falas: () => ["PREÂMBULO"], repo: () => "acme/x" }), token = servidores.tarefas.env.BRAIN_TAREFAS_TOKEN;
+  assert.equal(servidores.tarefas.env.BRAIN_MCP_AGENTE, "dev");
   const usar = (nome, args = {}) => m.tarefas.pelaSessao(token, `tarefa_${nome}`, args);
   assert.equal(JSON.parse((await usar("listar")).texto).tarefas.length, 1);
   for (const nome of ["aprovar_plano", "cancelar", "pausar", "retomar", "pedir_mudanca", "responder", "ordenar", "lembrar"]) await assert.rejects(usar(nome, { numero: c.numero, texto: "x" }), recusa(403, /Numa rotina/));

@@ -132,7 +132,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       nota: async () => [await nota({ pessoa, conversa: id }).catch(() => ""), notaDaLigada(sobre)].filter(Boolean).join("\n"),
       abrir: (t) => {
         const { token, fechar } = abrirTurno({ pessoa, agente, conversa: id, escolha, desde, refeito, rotina, sobre: sobre?.numero ?? null, ...t, ...(rotina && { falas: () => [rotina.pedido] }) });
-        return { servidores: configMcpTarefas({ raiz, pessoa, token, porta: porta() }), fechar };
+        return { servidores: configMcpTarefas({ raiz, pessoa, agente, token, porta: porta() }), fechar };
       },
     };
   }
