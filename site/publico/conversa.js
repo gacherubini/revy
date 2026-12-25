@@ -15,7 +15,7 @@ import { citarPergunta, estadoDasPerguntas, juntarEscolhas, lerCitada, lerPergun
 import { lerBlocos } from './blocos.mjs';
 import { semFormatoDoPainel } from './formato-do-painel.mjs';
 import { inscreverPush } from './push.js';
-import { atalhoDeEnvio, criarFilas, ehConversaOcupada, ESPERA_OCUPADA_MS, jaLeu, ondeLeu, tentarDeNovo } from './fila-envio.mjs';
+import { atalhoDeEnvio, CLOSING_TRIES, CLOSING_WAIT_MS, criarFilas, ehConversaOcupada, ESPERA_OCUPADA_MS, jaLeu, ondeLeu, tentarDeNovo } from './fila-envio.mjs';
 import { itemDaFila, dicaRodarAgora } from './fila-lista.mjs';
 import { acharModelo, bolinha, CLAUDE_CODE, CLAUDE_CODE_DEEPSEEK, contaDaConversa, corpoDoClaudeCode, ehClaudeCode, nomeDoLogin, podeEnviar, rotaDaMensagem, rotaDeCancelar, usaConta, usoDaConta } from './claude-code.mjs';
 import { avisoDeTroca, barraDeContexto, usd, usoValido } from './contexto.mjs';
@@ -4041,7 +4041,14 @@ async function enviar(evento, daFila) {
     const doContinuar = daFila?.continuar === true ? { continuar: true } : {};
     const envio = () => pedir(rotaDaMensagem(modeloAtual), { ...doContinuar, ...(ehClaudeCode(modeloAtual) ? corpoDoClaudeCode({ texto, conversa: id, esforco: esforcoAtual, conta: contaDoEnvio, anexos: anexos.map(a => a.nome), modelo: modeloAtual, agente: agenteId, skill, projeto: projetoAtual && projetos[projetoAtual] ? projetoAtual : undefined, resumo, tarefa }) : { texto, conversa: id, ...daConversa(), ...(anexos.length && { anexos: anexos.map(a => a.nome) }), ...(criar && { criar }), ...(projetoAtual && projetos[projetoAtual] && { projeto: projetoAtual }), ...(skill && { skill, chamada: true }), ...(telaAtual && { tela: { de: telaAtual.de, ...(telaAtual.skill && { skill: telaAtual.skill }), ...(telaAtual.pessoa && { pessoa: telaAtual.pessoa }) } }), ...(resumo && { resumo }), navegador, ...(modeloAtual && { modelo: modeloAtual, esforco: esforcoAtual }) }) }, abortar.signal);
     let r;
-    r = await envio();
+    for (let tries = 0; ; tries++) {
+      try { r = await envio(); break; } catch (e) {
+        // Sent in the instant the previous reply was closing: nothing to join on the server, only a moment to wait.
+        // A queue item has its own wait (below, in the catch).
+        if ((daFila && !doCartao) || !ehConversaOcupada(e) || tries >= CLOSING_TRIES || await turnRunning(id)) throw e;
+        await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
+      }
+    }
     limparFechando();
     // The server found the requested account out of the registry and used another: the conversation goes on with it, and the notice stays in view.
     if (r?.escolha?.avisoConta && conversa === id) { contaFixa = r.escolha.conta; pintarEstadoClaudeCode(); avisoConta = r.escolha.avisoConta; pintarConta(); }
@@ -4080,13 +4087,15 @@ async function enviar(evento, daFila) {
     if (e.name !== 'AbortError') recuperar(id, tinha, texto);
   } finally { segurarSeParou(id, turno); renderHist(); controles(); if (conversa === id) { focarSemTeclado(); pintarFila(); } setTimeout(() => seguirFila(id), 0); }
 }
+const isTurnOf = (id) => (t) => t.conversa === id && t.card === undefined && (t.agente ?? null) === agenteId;
+const turnRunning = async (id) => { try { return Boolean((await pedir('/api/agente/andamento')).andamento?.some(isTurnOf(id))); } catch { return false; } };
 // The server refused because the conversation is already answering another send (from another screen, or this one before reload), and this screen did
 // not know. Not a failure: the screen starts showing the running turn and the message enters it, like any sent midway.
 // Returns false, touching nothing, when the server has no such turn running.
 async function entrarNoTurnoEmCurso(id, { texto, skill, anexos, usuario, tarefa, doCartao }) {
   let lido;
   try { lido = await pedir('/api/agente/andamento'); } catch { return false; }
-  if (emCurso.has(id) || !lido.andamento?.some(t => t.conversa === id && t.card === undefined && (t.agente ?? null) === agenteId)) return false;
+  if (emCurso.has(id) || !lido.andamento?.some(isTurnOf(id))) return false;
   // The stored conversation may have speeches this screen did not see; without database, the screen's stays, without the just refused speech.
   const salva = (await lerHist(agenteId, true)).itens.find(x => x.id === id);
   if (emCurso.has(id)) return false;

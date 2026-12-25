@@ -56,7 +56,7 @@ test('code refused by CLI returns ok false; crooked code and closed login refuse
 
 test('CLI exiting without link becomes 502; reopening ends account previous login', async () => {
   const sem = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: processoFalso({ imprime: null }).iniciar });
-  await assert.rejects(sem.comecar('trabalho'), { status: 502 });
+  await assert.rejects(sem.comecar('trabalho'), { status: 502, codigo: 'no-login-link' });
   const f = processoFalso();
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await l.comecar('trabalho'); await l.comecar('trabalho');

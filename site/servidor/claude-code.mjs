@@ -76,6 +76,7 @@ import { LIMITE as LIMITE_DE_AJUDANTES, orientacao } from '../../ops/agente/ajud
 import { esquecerAjudantes, pastaDosAjudantes } from '../../ops/claude-code/ajudantes-pasta.mjs';
 import { semFormatoDoPainel } from '../publico/formato-do-painel.mjs';
 import { AVISO_RETOMOU, lerNotaDoHistorico } from './historico-da-conversa.mjs';
+import { busyChat } from './busy-chat.mjs';
 import { criarVisto, ehTrabalho, trocaDe } from './visto-por-motor.mjs';
 
 // `alvo` stays below `base` (it is not the base itself nor leaves it through ..).
@@ -520,7 +521,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     const before = historico ? (await historico(pessoa, id, { limite: 25 }).catch(() => [])).filter((m) => typeof m?.texto === 'string' && m.texto.trim()).map((m) => ({ from: m.papel === 'user' ? 'maintainer' : 'you', text: semFormatoDoPainel(m.texto).trim() })) : [];
     // The page may have saved the message already: it goes as the request, not as the past.
     if (before.at(-1)?.from === 'maintainer' && before.at(-1).text === message) before.pop();
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     const soltarVaga = vagas.tentar();
     if (!soltarVaga) throw erro(503, SEM_VAGA_DO_CLAUDE);
     const parar = new AbortController(), modelo = `${CLAUDE_CODE.ref}:${card.model}`, { guardarUso, fraseDaConta } = motorDoTurno({ modelo, conta });
@@ -571,7 +572,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     conta = motor.conta;
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
     const id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     // Card conversation (marked by rodarEtapa in the cycle state), with or without a stage running: never through the common route.
     if (naEtapa(id) || ciclo.estadoDe(id)?.card != null) throw erro(409, DO_CARD);
     const login = deepseek ? { estado: 'logado', dica: '' } : await estado({ forcar: true, conta });
@@ -581,7 +582,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
     // Another send in the same conversation may have passed the first check and taken the lock during login (as in resumir):
     // without checking again, both would start a `claude --resume` on the same session.
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     if (naEtapa(id) || ciclo.estadoDe(id)?.card != null) throw erro(409, DO_CARD);
     const { envConta, provedor } = motor.preparar();
 
@@ -993,13 +994,13 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     conta = motor.conta;
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
     const id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     const salvo = ciclo.estadoDe(id);
     if (naEtapa(id) || salvo?.card != null) throw erro(409, DO_CARD);
     if (!salvo?.iniciada || typeof salvo.cwd !== 'string' || !existsSync(salvo.cwd)) throw erro(409, 'Esta conversa ainda não tem o que resumir.');
     const login = deepseek ? { estado: 'logado', dica: '' } : await estado({ forcar: true, conta });
     if (login.estado !== 'logado') throw erro(503, login.estado === 'ausente' ? login.dica : fraseDoLogin(conta, login.dica, login.nunca));
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     const { envConta, provedor } = motor.preparar();
     const soltarVaga = vagas.tentar();
     if (!soltarVaga) throw erro(503, SEM_VAGA_DO_CLAUDE);
