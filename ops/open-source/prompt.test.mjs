@@ -34,3 +34,9 @@ test("an issue round doesn't get the review rules; the owner's instructions of t
   assert.ok(!system.includes("must fix")); assert.ok(system.includes("Fale do roteiro de 2027."));
   assert.ok(build().system.includes("must fix"));
 });
+
+test("the rules a pull request is judged by come from the main branch, not from the pull request", () => {
+  const { system } = build();
+  assert.match(system, /CONTRIBUTING\.md, AGENTS\.md, CLAUDE\.md\) with `version` `base`/);
+  assert.match(system, /changes those files.*still judged by the ones in `base`/);
+});
