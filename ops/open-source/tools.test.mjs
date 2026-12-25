@@ -13,7 +13,7 @@ function bench({ isPull = true, truncated = false, notes = {}, result = null, gh
     setResult: async (_id, r) => { if (round.result) return false; round.result = r; return true; },
   };
   const say = (name, value) => async (...args) => { calls.push([name, ...args]); return value; };
-  const github = { thread: say("thread", { number: 5 }), changes: say("changes", { files: [{ path: "a.js", patch: PATCH }], truncated }), file: say("file", { text: "x" }), searchCode: say("searchCode", {}), searchThreads: say("searchThreads", {}), tests: say("tests", { state: "green" }), ...gh };
+  const github = { thread: say("thread", { number: 5 }), changes: say("changes", { files: [{ path: "a.js", patch: PATCH }], truncated }), file: say("file", { text: "x" }), searchCode: say("searchCode", {}), searchThreads: say("searchThreads", {}), tests: say("tests", { state: "green" }), people: async () => ["ana", "dona"], ...gh };
   return { calls, round, run: (name, args = {}) => runTool({ round, name, args, gh: github, store }) };
 }
 const refused = (e) => e.status >= 400 && e.status < 500;

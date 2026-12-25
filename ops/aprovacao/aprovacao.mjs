@@ -20,7 +20,7 @@ import { cartaoDoEnvio } from "../conexoes/whatsapp-pessoal/envio.mjs";
 import { MAX_TEXTO_COMENTARIO, REVIEW_EM_PAUTA_MS, VALIDADE_REVIEW_MS, eventoDoReview } from "../rotinas/constantes.mjs";
 import { lerEscolha, limpo, responderNoCanal, escolhas as escolhasDoSim } from "./escolha-do-sim.mjs";
 import { SIM } from "../canal/proposta-de-card.mjs";
-import { linhasDoDestino, semSegredo } from "./destinos-do-cartao.mjs";
+import { destroysSomething, linhasDoDestino, semSegredo, touchedItem } from "./destinos-do-cartao.mjs";
 import { noFuso, fuso } from "../comum/fuso.mjs";
 import { locale, noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 
@@ -138,6 +138,9 @@ const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Títu
 // (destinos-do-cartao.mjs); do resto, o que couber em 5 linhas, e ao menos 2.
 function detalhesDoMcp(toolName, params, { conta = false } = {}) {
   const saida = [...(conta && params?.conta ? [["Conta", corta(params.conta, 160)]] : []), ...linhasDoDestino(toolName, params)];
+  // What gets deleted always shows. In any other action, the item only fills a card that would say nothing.
+  const item = touchedItem(params), saysNothing = !linhasDoDestino(toolName, params).length && !CAMPOS.some(([campo]) => params?.[campo]);
+  if (item && (saysNothing || destroysSomething(toolName))) saida.push(["Item", item]);
   const teto = Math.max(5, saida.length + 2);
   for (const [campo, rotulo] of CAMPOS) {
     if (saida.length >= teto) break;

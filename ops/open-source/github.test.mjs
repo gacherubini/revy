@@ -36,7 +36,7 @@ test("every request is a GET to api.github.com inside the repository, with the t
 
 test("the client has no way to write", () => {
   const { gh } = github({});
-  assert.deepEqual(Object.keys(gh).sort(), ["about", "changes", "comments", "file", "issues", "lineComments", "openPulls", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
+  assert.deepEqual(Object.keys(gh).sort(), ["about", "changes", "comments", "file", "isFree", "issues", "lineComments", "messages", "openPulls", "people", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
   assert.equal("request" in module, false);
 });
 
@@ -267,4 +267,29 @@ test("with many open pull requests, a check where nothing changed costs almost n
   let saved = null, now = Date.parse(at);
   for (let i = 0; i < 6; i++) { paid = 0; saved = (await detect({ gh, saved, owner: "dona", now })).next; now += 120_000; }
   assert.ok(paid <= 5, `${paid} requests`);
+});
+
+const MARK = (round) => `Hi.\n\n_Written by this project's AI assistant. A maintainer follows the thread too._\n\n<!-- revy-round:${round} -->`;
+test("the agent recognises its own messages by the mark, and only in the owner's account", async () => {
+  const at = "2026-12-25T10:00:00Z", said = (login, body, over) => ({ id: 1, user: { login }, body, created_at: at, issue_url: `https://api.github.com${R}/issues/5`, ...over });
+  const { gh } = github({
+    "/user": { login: "Dona" }, [`${R}/issues/5`]: { number: 5, title: "t", body: "b", user: { login: "ana" }, state: "open", assignees: [{ login: "bia" }], pull_request: {} }, [`${R}/pulls/5`]: { ...PULL, number: 5 },
+    [`${R}/issues/5/comments`]: [said("ana", MARK(9)), said("dona", MARK(3)), said("dona", "I decided.")],
+    [`${R}/pulls/5/reviews`]: [said("dona", MARK(4), { state: "COMMENTED", submitted_at: at, pull_request_url: `https://api.github.com${R}/pulls/5` })], [`${R}/pulls/5/comments`]: [],
+  });
+  await gh.viewer();
+  assert.deepEqual((await gh.messages(5, true)).map((m) => [m.author, m.round]), [["ana", null], ["dona", 3], ["dona", null], ["dona", 4]]);
+  assert.deepEqual((await gh.people(5, true)).sort(), ["ana", "bia", "dona"]);
+  const { comments, reviews } = await gh.thread(5);
+  assert.deepEqual(comments.map((c) => [c.author, c.you ?? false]), [["ana", false], ["dona", true], ["dona", false]]);
+  assert.equal(comments[1].text, "Hi."); assert.match(comments[0].text, /revy-round:9/); assert.equal(reviews[0].you, true);
+});
+
+test("an issue is free when it is open, no one else has it and no pull request of others closes it", async () => {
+  const free = (issue, pulls = []) => github({ [`${R}/issues/5`]: { number: 5, state: "open", assignees: [], user: { login: "ana" }, ...issue }, [`${R}/pulls`]: pulls }).gh.isFree(5, "Ana");
+  const pr = (login, body) => ({ number: 9, user: { login }, body });
+  assert.equal(await free({}), true); assert.equal(await free({ assignees: [{ login: "ana" }] }), true);
+  assert.equal(await free({}, [pr("ana", "Fixes #5"), pr("bia", "Fixes #55, see #5"), pr("bia", null)]), true);
+  assert.equal(await free({ state: "closed" }), false); assert.equal(await free({ assignees: [{ login: "bia" }] }), false); assert.equal(await free({ pull_request: {} }), false);
+  for (const body of ["Fixes #5", "closes: #5.", `Resolved ${REPO}#5`]) assert.equal(await free({}, [pr("bia", body)]), false, body);
 });

@@ -58,8 +58,8 @@ test('dono: duas linhas, Finanças sem .contas vazio, link para a conversa e asi
   assert.equal(await mais.isVisible(), true);
   assert.equal(await mais.getAttribute('href'), '/agentes/novo');
   assert.equal(await p.locator('.eq-link', { hasText: 'Novo agente' }).count(), 0, 'o cartão Novo agente saiu da lista');
-  await p.waitForFunction(() => document.getElementById('espera').textContent.includes('Nada esperando por você.'));
-  assert.equal((await p.locator('#espera .nada').textContent()).trim(), 'Nada esperando por você.');
+  await p.locator('#espera .sky').waitFor();
+  assert.equal(await p.locator('#espera .nada').textContent(), 'Tudo em dia');
 });
 
 test('dono: cada linha tem o botão Configurar, visível, focável e que leva a /agente?id=', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -118,7 +118,7 @@ test('aside: pedido pendente com Aceitar/Recusar/Abrir conversa, .eq-cracha na l
   assert.deepEqual(decididos[0].corpo, { id: 'ap1', decisao: 'aceitar' });
   assert.ok(decididos[0].csrf);
   assert.equal(await fin.locator('.eq-cracha').count(), 0);
-  assert.match(await p.locator('#espera').textContent(), /Nada esperando por você/);
+  assert.equal(await p.locator('#espera .sky .nada').textContent(), 'Tudo em dia');
 });
 
 test('aside: pedido de review mostra só a PR, quantos comentários e "Ver review"; as decisões ficam escondidas na linha, sem Abrir conversa; tudo como texto', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -394,11 +394,11 @@ test('módulo desligado: /api/esteira/esperando dá 404 e a Equipe desenha sem e
   const erros = [];
   const p = await subir(t, { rotas: async ctx => { ctx.on('page', pg => pg.on('pageerror', e => erros.push(e.message))); } });
   assert.equal(await p.locator('.equipe a.eq-link').count(), 2);
-  assert.equal(await p.locator('#espera .nada').textContent(), 'Nada esperando por você.');
+  assert.equal(await p.locator('#espera .nada').textContent(), 'Tudo em dia');
   assert.deepEqual(erros, []);
 });
 
-// "Esperando você" fica ao lado da Revy, com o mesmo topo (embaixo dela no celular); vazio, é uma frase no mesmo painel.
+// "Esperando você" fica ao lado da Revy, com o mesmo topo (embaixo dela no celular); vazio, é o desenho de tudo em dia.
 const CONVERSA = '00000000-0000-4000-8000-000000000007';
 const comItens = { rotas: async ctx => { await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela de contas', tipo: 'aprovar', conversa: CONVERSA }, { numero: 8, titulo: 'Qual repositório?', tipo: 'pergunta', conversa: CONVERSA.replace(/7$/, '8') }] } })); } };
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
@@ -412,7 +412,7 @@ for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
       assert.ok(c.dentro, 'dentro da tela da Equipe');
       assert.ok(c.rolagem <= 0, 'sem rolagem lateral');
       assert.ok(c.x + c.w <= largura + 0.5, 'painel dentro da tela');
-      if (largura >= 1440) assert.ok(c.x >= c.revyDireita && Math.abs(c.topo - c.revyTopo) <= 1 && (estado === 'lista' || Math.abs(c.fundo - c.revyFundo) <= 1), 'ao lado da Revy, mesmo topo; vazio, a mesma altura');
+      if (largura >= 1440) assert.ok(c.x >= c.revyDireita && Math.abs(c.topo - c.revyTopo) <= 1 && (estado === 'lista' || (c.fundo - c.topo >= 340 && c.fundo - c.topo <= 400)), 'ao lado da Revy, mesmo topo; vazio, a altura do desenho');
       else assert.ok(c.topo >= c.revyFundo - 1, 'embaixo da Revy');
       if (estado === 'lista') {
         assert.equal(await p.locator('#espera-n').textContent(), '2');
@@ -421,7 +421,7 @@ for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
         assert.match(await p.locator('#espera a.card-esperando').first().textContent(), /Abrir conversa/);
       } else {
         assert.equal(await p.locator('#espera-n').isHidden(), true);
-        assert.match(await p.locator('#espera .vazio').textContent(), /Nada esperando por você\./);
+        assert.equal(await p.locator('#espera .vazio').textContent(), 'Tudo em dia');
       }
     });
   }
@@ -611,13 +611,13 @@ test('A 1920 a Equipe usa a largura toda, igual a Conexões', { skip: !CHROME, t
   assert.deepEqual(equipe, await bordas('#tela'));
 });
 
-test('Esperando você vazio é uma frase só, e o título aparece quando há pedido', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Esperando você vazio é o desenho, sem o título à vista, que aparece quando há pedido', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1280, 390]) {
     const vazio = await subir(t, { largura, altura: 844 });
     await vazio.locator('#espera .vazio').waitFor();
     const v = await vazio.evaluate(() => ({ titulo: document.querySelector('#t-espera').getBoundingClientRect().width, altura: document.querySelector('aside.lado-espera').getBoundingClientRect().height }));
     assert.ok(v.titulo <= 1, `a ${largura}, sem pedido o título sai da vista (fica para leitor de tela)`);
-    assert.equal(v.altura, largura === 390 ? 64 : 100, 'a altura da Revy; no celular, uma faixa');
+    assert.equal(v.altura, largura === 390 ? 196 : 360, 'altura fixa; no celular, compacto');
     assert.equal(await vazio.locator('aside.lado-espera').getAttribute('aria-labelledby'), 't-espera');
   }
   const pedido = { id: 'ap1', agente: 'financas', caminho: 'telegram', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
@@ -679,4 +679,77 @@ test('esqueleto no formato da tela: a linha da Revy e as dos agentes, sem vazar 
   await p.locator('.eq-item', { hasText: 'Finanças' }).waitFor();
   assert.equal(await p.locator('.osso-tela:visible').count(), 0);
   assert.deepEqual(await onde(), antes, 'nada pula quando os dados chegam');
+});
+
+// Tudo em dia: o desenho que ocupa o painel quando nada espera a pessoa.
+const nine = { agentes: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`x${i}`, reg(`Agente ${i}`, 'financas', { criadoEm: `2026-12-01T00:00:0${i}.000Z` })])) };
+const measure = (p) => p.evaluate(async () => {
+  const box = (s) => document.querySelector(s).getBoundingClientRect();
+  const img = document.querySelector('.sky-team img'); await img.decode();
+  const sky = box('.sky'), pic = img.getBoundingClientRect(), orb = box('.sky-orb'), word = box('.sky .nada');
+  // The pixel of the picture under the centre of the sun or moon has to be Revy's light.
+  const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  const g = canvas.getContext('2d'); g.drawImage(img, 0, 0);
+  const x = (orb.left + orb.width / 2 - pic.left) / pic.width, y = (orb.top + orb.height / 2 - pic.top) / pic.height;
+  const light = [...g.getImageData(Math.round(x * img.naturalWidth), Math.round(y * img.naturalHeight), 1, 1).data];
+  return {
+    natural: [img.naturalWidth, img.naturalHeight], light, height: sky.height,
+    inside: [pic, word].every((r) => r.left >= sky.left - .5 && r.right <= sky.right + .5 && r.top >= sky.top - .5 && r.bottom <= sky.bottom + .5),
+    apart: word.top >= pic.bottom - 1,
+    sideways: document.documentElement.scrollWidth - innerWidth, down: document.documentElement.scrollHeight - innerHeight,
+  };
+});
+for (const [width, height, dark] of [[1440, 900, true], [1440, 900, false], [1280, 800, false], [760, 900, true], [390, 844, false], [360, 780, true]]) {
+  test(`all caught up: the picture fits at ${width}px, ${dark ? 'dark' : 'light'}`, { skip: !CHROME, timeout: 60000 }, async t => {
+    const p = await subir(t, { largura: width, altura: height, escuro: dark, agentes: nine.agentes, rotas: comModelo });
+    await p.locator('#espera .sky').waitFor();
+    const m = await measure(p);
+    assert.deepEqual(m.natural, [800, 289]);
+    assert.ok(m.light[3] > 240 && m.light[0] > 245 && m.light[1] > 230 && m.light[2] > 180, `centred on the light: ${m.light}`);
+    assert.ok(m.inside && m.apart, 'team and words inside the scene, words below the team');
+    assert.ok(m.sideways <= 0, 'no sideways scroll');
+    if (width >= 1280) assert.ok(m.height >= 340 && m.height <= 400, `height ${m.height}`);
+    else assert.ok(m.height <= 200, `compact, got ${m.height}`);
+    if (width === 1440) assert.ok(m.down <= 0, `nine agents, no page scroll: ${m.down}`);
+  });
+}
+
+test('all caught up: follows the clock of the device and changes by itself at the border', { skip: !CHROME, timeout: 60000 }, async t => {
+  const p = await subir(t, { rotas: async ctx => { await ctx.clock.install({ time: new Date(2026, 11, 25, 11, 59, 0) }); } });
+  const sky = p.locator('#espera .sky');
+  await sky.waitFor();
+  assert.equal(await sky.getAttribute('data-part'), 'morning');
+  const morning = await sky.evaluate(e => getComputedStyle(e).backgroundColor);
+  await p.clock.fastForward('02:00');
+  assert.equal(await sky.getAttribute('data-part'), 'afternoon');
+  assert.notEqual(await sky.evaluate(e => getComputedStyle(e).backgroundColor), morning);
+});
+
+const oneRequest = (asked, extra) => async ctx => {
+  let pending = [{ id: 'ap1', agente: 'financas', caminho: 'telegram', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 }];
+  ctx.on('request', r => { if (r.url().includes('team-all-caught-up')) asked.push(r.url()); });
+  await ctx.route('**/api/aprovacoes/pendentes', r => r.fulfill({ json: { aprovacoes: pending } }));
+  await ctx.route('**/api/aprovacoes/decidir', r => { pending = []; r.fulfill({ json: { ok: true } }); });
+  await extra?.(ctx);
+};
+for (const reduced of [false, true]) {
+  test(`all caught up: answering the last request ${reduced ? 'never moves with reduced motion' : 'brings the sun or moon up once'}`, { skip: !CHROME, timeout: 60000 }, async t => {
+    const asked = [];
+    const p = await subir(t, { rotas: oneRequest(asked) });
+    if (reduced) await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.locator('#espera .aviso').waitFor();
+    assert.deepEqual(asked, [], 'the picture is not downloaded while something waits');
+    await p.locator('#espera button[data-d=aceitar]').click();
+    await p.locator('#espera .sky').waitFor();
+    const moving = () => p.evaluate(() => document.querySelector('.sky').getAnimations({ subtree: true }).map(a => a.animationName).sort());
+    assert.deepEqual(await moving(), reduced ? [] : ['sky-orb', 'sky-team']);
+    if (!reduced) await p.waitForFunction(() => !document.querySelector('.sky.rise'));
+  });
+}
+
+test('all caught up: nothing moves on a normal page load', { skip: !CHROME, timeout: 60000 }, async t => {
+  const p = await subir(t);
+  await p.locator('#espera .sky').waitFor();
+  assert.equal(await p.locator('.sky.rise').count(), 0);
+  assert.equal(await p.evaluate(() => document.querySelector('.sky').getAnimations({ subtree: true }).length), 0);
 });
