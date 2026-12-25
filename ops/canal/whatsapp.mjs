@@ -1,8 +1,8 @@
-// Canal WhatsApp das pessoas do registro (peça 3 da fase 2). Só vale com `whatsappAtivo(raiz)`. Todo envio do motor pelo WhatsApp passa por `enviarWhatsapp`. `BRAIN_WHATSAPP_SAIDA` é o transporte falso dos testes: só dentro de estado/ e nunca num .env.
-// A forma do número que o WhatsApp usa para cada pessoa. Conta antiga de celular brasileiro segue
-// identificada sem o nono dígito (+55 51 0000-0001), e o envio para a forma com 9 é aceito e não
-// chega a ninguém (medido em 24 out 2026). O WhatsApp não diz qual forma existe, então o plugin
-// anota a que chegou numa mensagem e o envio usa essa. Mora no estado do perfil, fora do repo.
+// WhatsApp channel of the registry people (piece 3 of phase 2). Only applies with `whatsappAtivo(raiz)`. Every engine send over WhatsApp goes through `enviarWhatsapp`. `BRAIN_WHATSAPP_SAIDA` is the tests' fake transport: only inside estado/ and never in a .env.
+// The number form WhatsApp uses for each person. An old Brazilian mobile account is still
+// identified without the ninth digit (+55 51 0000-0001), and sending to the form with 9 is accepted and reaches
+// nobody (measured on 24 Oct 2026). WhatsApp does not say which form exists, so the plugin
+// notes the one that arrived in a message and sending uses it. Lives in the profile state, outside the repo.
 import { execFile } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,7 +17,7 @@ export function formasDoNumero(numero) {
   return m ? [numero, `+55${m[1]}${m[2]}`] : [numero];
 }
 
-// ---- Forma do número ----
+// ---- Number form ----
 
 const arquivoDe = (estado) => join(estado, "whatsapp-numeros.json");
 
@@ -25,7 +25,7 @@ function ler(estado) {
   try { const d = JSON.parse(readFileSync(arquivoDe(estado), "utf8")); return d && typeof d === "object" ? d : {}; } catch { return {}; }
 }
 
-// Anota a forma de `remetente` se ela é uma das formas do número de alguém do cadastro. Devolve se mudou.
+// Notes the form of `remetente` if it is one of the forms of someone's number in the registry. Returns whether it changed.
 export function anotarNumero(estado, pessoas, remetente) {
   const r = String(remetente ?? "");
   if (!/^\+\d{10,15}$/.test(r)) return false;
@@ -43,19 +43,19 @@ export function numeroParaEnvio(estado, numero) {
   return ler(estado)[numero] ?? numero;
 }
 
-// ---- Predicado e envio ----
+// ---- Predicate and sending ----
 
 const NUMERO = /^\+[1-9]\d{7,14}$/;
 
-// Slugs com número no cadastro, na ordem do registro.
+// Slugs with a number in the registry, in registry order.
 export function pessoasComWhatsapp(pessoas) {
   return Object.entries(pessoas ?? {})
     .filter(([, p]) => typeof p?.numero === "string" && NUMERO.test(p.numero))
     .map(([pessoa]) => pessoa);
 }
 
-// O canal da Revy (a conta padrão do gateway). Lido a cada chamada: ligar o módulo ou cadastrar um número vale sem
-// reiniciar o motor. Todo envio do motor sem conta sai por ela, então quem manda sem conta confere este, não o de agente.
+// The Revy channel (the gateway's default account). Read on every call: turning on the module or registering a number applies without
+// restarting the engine. Every engine send without an account goes out through it, so whoever sends without an account checks this one, not the agent one.
 export function whatsappAtivo(raiz) {
   try {
     return moduloLigado("whatsapp", raiz) && pessoasComWhatsapp(lerPessoas(raiz)).length > 0;
@@ -64,15 +64,15 @@ export function whatsappAtivo(raiz) {
   }
 }
 
-// ---- Um número por agente ----
-// A Revy fica na conta padrão ("default", a pasta de sessão de sempre). Outro agente ganha a conta agente-<id>, ligada por
-// `whatsapp: true` na ficha dele. Agente de esteira ou de prospecção não entra: pelo WhatsApp ele não trabalha.
+// ---- One number per agent ----
+// Revy stays on the default account ("default", the usual session folder). Another agent gets the account agente-<id>, turned on by
+// `whatsapp: true` on its sheet. A pipeline or prospecting agent does not get in: it does not work over WhatsApp.
 export const CONTA_PADRAO = "default";
 export const contaDoZap = (agente) => (agente === REVY ? CONTA_PADRAO : `agente-${agente}`);
 export const zapNaFicha = (ficha) => ficha?.whatsapp === true && tipoDoAgente(ficha) === "comum";
 
-// Pura. As contas de agente que entram no gateway: ficha com o WhatsApp ligado, um dono no registro e alguém com número
-// entre quem usa o agente (o dono primeiro). `usam` é a lista de quem pode escrever, como no bot do agente no Telegram.
+// Pure. The agent accounts that go into the gateway: sheet with WhatsApp on, an owner in the registry and someone with a number
+// among those who use the agent (owner first). `usam` is the list of who may write, as in the agent's Telegram bot.
 export function contasDeAgente(pessoas, agentes) {
   const nomes = Object.keys(pessoas ?? {}).sort();
   const dono = nomes.find((p) => pessoas[p]?.dono === true);
@@ -85,21 +85,21 @@ export function contasDeAgente(pessoas, agentes) {
   });
 }
 
-// O WhatsApp de um agente está no gateway? A Revy é o canal de sempre; os outros, `contasDeAgente`.
+// Is an agent's WhatsApp on the gateway? Revy is the usual channel; the others, `contasDeAgente`.
 export function whatsappDoAgente(raiz, agente) {
   if (agente === REVY) return whatsappAtivo(raiz);
   try { return contasDeAgente(lerPessoas(raiz), lerAgentes(raiz)).some((c) => c.agente === agente); } catch { return false; }
 }
 
-// Algum WhatsApp no gateway, da Revy ou de agente: histórico, sessões e o campo de cada pessoa.
+// Any WhatsApp on the gateway, Revy's or an agent's: history, sessions and each person's field.
 export function whatsappLigado(raiz) {
   if (whatsappAtivo(raiz)) return true;
   try { return contasDeAgente(lerPessoas(raiz), lerAgentes(raiz)).length > 0; } catch { return false; }
 }
 
-// A conta de uma entrada pessoa--agente cujo WhatsApp está no gateway e que a pessoa usa; null para a Revy (conta padrão,
-// sem --account, como sempre) e para agente fora do gateway. Quem recebe null numa conversa de agente não envia nada:
-// nunca pelo número da Revy.
+// The account of a person--agent entry whose WhatsApp is on the gateway and that the person uses; null for Revy (default account,
+// without --account, as always) and for an agent outside the gateway. Whoever gets null in an agent conversation sends nothing:
+// never through Revy's number.
 export function contaDoZapDaEntrada(raiz, entrada) {
   const i = typeof entrada === "string" ? entrada.indexOf("--") : -1;
   if (i < 0) return null;

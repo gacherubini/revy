@@ -1,18 +1,18 @@
-// Envio pela Bot API do Telegram (rotinas, alertas e perguntas de aprovação do dono)
-// e mensagens ao privado de cada pessoa (peça 4).
-// Pura: sem rede própria, o `buscar` (fetch) entra por injeção. O token nunca aparece em erro.
+// Sending through the Telegram Bot API (routines, alerts and the owner's approval questions)
+// and messages to each person's private chat (piece 4).
+// Pure: no network of its own, `buscar` (fetch) comes in by injection. The token never appears in an error.
 import { randomBytes } from "node:crypto";
 
 const API = "https://api.telegram.org";
 export const LIMITE_TELEGRAM = 4096;
 
-// O primeiro dono na ordem do registro (o dono do bot), com o slug e o perfil; undefined se não houver.
+// The first owner in registry order (the bot owner), with slug and profile; undefined if there is none.
 export function donoDoTelegram(pessoas) {
   return Object.entries(pessoas ?? {}).find(([, p]) => p?.dono);
 }
 
-// Config do dono (a pessoa com `dono: true` em config/pessoas.json). null se faltar token ou `telegram`.
-// `grupo` e `topicos` são opcionais: sem eles, só "dono" envia.
+// Owner config (the person with `dono: true` in config/pessoas.json). null if the token or `telegram` is missing.
+// `grupo` and `topicos` are optional: without them, only "dono" sends.
 export function configDoTelegram(ambiente = process.env, pessoas = {}) {
   const token = ambiente.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
@@ -22,7 +22,7 @@ export function configDoTelegram(ambiente = process.env, pessoas = {}) {
   return { token, dono: tg.id, grupo: tg.grupo, topicos: { ...tg.topicos } };
 }
 
-// Parte o texto no último espaço/quebra de linha antes do limite; palavra maior que o limite é cortada à força.
+// Splits the text at the last space/line break before the limit; a word longer than the limit is cut by force.
 export function partirTexto(texto, max = LIMITE_TELEGRAM) {
   if (texto.length <= max) return texto ? [texto] : [];
   const partes = [];
@@ -31,7 +31,7 @@ export function partirTexto(texto, max = LIMITE_TELEGRAM) {
     const janela = resto.slice(0, max + 1);
     const espaco = janela.search(/\s\S*$/);
     let corte = espaco > 0 ? espaco : max;
-    if (espaco <= 0 && /[\ud800-\udbff]/.test(resto[corte - 1])) corte -= 1; // não separa par substituto
+    if (espaco <= 0 && /[\ud800-\udbff]/.test(resto[corte - 1])) corte -= 1; // does not split a surrogate pair
     partes.push(resto.slice(0, corte).trimEnd());
     resto = resto.slice(corte).trimStart();
   }
@@ -39,8 +39,8 @@ export function partirTexto(texto, max = LIMITE_TELEGRAM) {
   return partes;
 }
 
-// O agente escreve Markdown (a conversa direta passa pelo OpenClaw, que já converte). Aqui, na entrega dos crons,
-// só o pedaço que as rotinas usam: **negrito**, [texto](https://…) e `código`. Todo o resto é escapado.
+// The agent writes Markdown (the direct conversation goes through OpenClaw, which already converts). Here, in cron delivery,
+// only the piece routines use: **bold**, [text](https://…) and `code`. Everything else is escaped.
 const PECA_MD = /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|`[^`\n]+`)/;
 const escapar = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function markdownParaHtml(texto) {
@@ -52,7 +52,7 @@ export function markdownParaHtml(texto) {
     return `<a href="${escapar(url)}">${escapar(rotulo)}</a>`;
   }).join("");
 }
-// Parte com folga quando vai como HTML: as tags somam caracteres depois do corte.
+// Splits with slack when going as HTML: tags add characters after the cut.
 const LIMITE_MD = 3500;
 
 function destino(cfg, para, chat) {
@@ -67,9 +67,9 @@ function destino(cfg, para, chat) {
   return { chat_id: cfg.grupo, message_thread_id: thread };
 }
 
-// Envia em sequência; devolve os message_id. O erro leva só o código HTTP e a description do Telegram.
-// Cada parte tem `tempoMs` para responder: api.telegram.org pendurado não prende o alerta nem a entrega.
-// `cru`: texto de terceiro (rotina por evento) vai sempre em texto puro e sem prévia de link: nada nele vira link ou negrito.
+// Sends in sequence; returns the message_ids. The error carries only the HTTP code and Telegram's description.
+// Each part has `tempoMs` to answer: a hung api.telegram.org does not hold the alert or the delivery.
+// `cru`: third-party text (event routine) always goes as plain text and without link preview: nothing in it becomes a link or bold.
 export async function enviarTelegram(cfg, { para, chat, texto, cru = false, botoes = null }, { buscar = fetch, tempoMs = 20_000 } = {}) {
   const base = { ...destino(cfg, para, chat), ...(cru && { link_preview_options: { is_disabled: true } }) };
   const ids = [];
@@ -88,14 +88,14 @@ export async function enviarTelegram(cfg, { para, chat, texto, cru = false, boto
     }
     return { resposta, corpo: await resposta.json().catch(() => ({})) };
   };
-  // `botoes`: [{ texto, dado }] ou [{ texto, url }], numa linha, embaixo do último pedaço. O toque em `dado` volta pelo gateway como mensagem de quem tocou; `url` abre no navegador dele.
+  // `botoes`: [{ texto, dado }] or [{ texto, url }], in one row, under the last piece. A tap on `dado` comes back through the gateway as a message from whoever tapped; `url` opens in their browser.
   const pedacos = partirTexto(texto, comMarkdown ? LIMITE_MD : LIMITE_TELEGRAM);
   for (const [i, parte] of pedacos.entries()) {
     if (botoes?.length && i === pedacos.length - 1) base.reply_markup = { inline_keyboard: [botoes.map((b) => ({ text: b.texto, ...(b.url ? { url: b.url } : { callback_data: b.dado }) }))] };
     let { resposta, corpo } = comMarkdown
       ? await mandar({ ...base, text: markdownParaHtml(parte), parse_mode: "HTML", link_preview_options: { is_disabled: true } })
       : await mandar({ ...base, text: parte });
-    // HTML recusado (entidade que o Telegram não entende): a mensagem vai crua, mas vai.
+    // HTML refused (an entity Telegram does not understand): the message goes raw, but it goes.
     if (comMarkdown && resposta.status === 400) ({ resposta, corpo } = await mandar({ ...base, text: parte }));
     if (!resposta.ok) throw new Error(`Telegram ${resposta.status}: ${corpo.description ?? "sem descrição"}`);
     const id = corpo.result?.message_id;
@@ -105,8 +105,8 @@ export async function enviarTelegram(cfg, { para, chat, texto, cru = false, boto
   return { ids };
 }
 
-// Pergunta ao Telegram quem é o bot (getMe): prova que o token vale e a API responde. Nunca lança; o token
-// não sai daqui em nenhum caso. `bot` é o @usuário sem o arroba.
+// Asks Telegram who the bot is (getMe): proves the token is valid and the API answers. Never throws; the token
+// does not leave here in any case. `bot` is the @username without the at sign.
 export async function consultarBot(token, { buscar = fetch, tempoMs = 5_000 } = {}) {
   if (!token) return { conectado: false, bot: null };
   try {
@@ -121,8 +121,8 @@ export async function consultarBot(token, { buscar = fetch, tempoMs = 5_000 } = 
 
 export const TOKEN_BOT = /^\d{5,15}:[A-Za-z0-9_-]{30,80}$/;
 
-// Lê o bot por trás do token (getMe). Nunca lança e nunca devolve o token nem a URL (ela o contém).
-// `motivo: "rede"` quer dizer que não deu para conferir (fetch que falha, 429 ou 5xx) e não diz nada do token; o resto é "recusado".
+// Reads the bot behind the token (getMe). Never throws and never returns the token or the URL (it contains it).
+// `motivo: "rede"` means it could not be checked (failing fetch, 429 or 5xx) and says nothing about the token; the rest is "recusado".
 export async function lerBot(token, { buscar = fetch, tempoMs = 5_000 } = {}) {
   if (typeof token !== "string" || !TOKEN_BOT.test(token)) return { ok: false, motivo: "formato" };
   try {
@@ -144,7 +144,7 @@ export async function lerBot(token, { buscar = fetch, tempoMs = 5_000 } = {}) {
   }
 }
 
-// Sugere nome e @ para o bot de um agente: `<id>_<4 letras/dígitos>_bot`, no máximo 32 caracteres, começando por letra.
+// Suggests a name and @ for an agent's bot: `<id>_<4 letters/digits>_bot`, at most 32 characters, starting with a letter.
 export function sugestaoDeBot({ id, nome }, aleatorio = randomBytes) {
   const alfabeto = "abcdefghijklmnopqrstuvwxyz0123456789";
   const sufixo = Array.from(aleatorio(4), (b) => alfabeto[b % alfabeto.length]).join("");
@@ -155,9 +155,9 @@ export function sugestaoDeBot({ id, nome }, aleatorio = randomBytes) {
   return { nome, usuario: `${base}${fim}` };
 }
 
-// Lê as mensagens pendentes do bot (getUpdates) para o pareamento da conta do dono. `offset` confirma tudo antes dele.
-// Só mensagens: nada de edição, canal nem callback. Nunca devolve o token nem a URL (ela o contém). Erros por `motivo`:
-// "conflito" (outro leitor no mesmo bot, 409), "recusado" (token), "rede" (o resto, inclusive o sinal cancelado).
+// Reads the bot's pending messages (getUpdates) to pair the owner's account. `offset` confirms everything before it.
+// Messages only: no edit, channel or callback. Never returns the token or the URL (it contains it). Errors by `motivo`:
+// "conflito" (another reader on the same bot, 409), "recusado" (token), "rede" (the rest, including the cancelled signal).
 export async function lerAtualizacoes(token, { offset, esperaS = 0, buscar = fetch, sinal } = {}) {
   if (typeof token !== "string" || !TOKEN_BOT.test(token)) return { ok: false, motivo: "recusado" };
   const parametros = new URLSearchParams({ timeout: String(Math.max(0, Math.min(50, Math.trunc(esperaS)))), limit: "100", allowed_updates: JSON.stringify(["message"]) });

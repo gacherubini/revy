@@ -1,7 +1,7 @@
-// Cuida das conversas do Telegram (e do WhatsApp, com o canal ligado) sem esperar a próxima mensagem (passo do timer rápido):
-// limpa a parada há mais de 2 h (e avisa a pessoa), compacta a que passou de 400 mil tokens e recomeça a do agente que perdeu
-// um projeto (o que ele já leu está nela).
-// Lê o SQLite do OpenClaw só leitura; quem limpa e compacta é o gateway.
+// Looks after Telegram conversations (and WhatsApp ones, with the channel on) without waiting for the next message (fast timer step):
+// clears the one idle for more than 2 h (and tells the person), compacts the one past 400 thousand tokens and restarts that of an agent that lost
+// a project (what it already read is in it).
+// Reads the OpenClaw SQLite read only; the gateway is what clears and compacts.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { arquivoSessoesGuarda } from "../comum/caminhos.mjs";
@@ -14,16 +14,16 @@ import { deslocamento } from "../comum/fuso.mjs";
 import { noIdiomaDe, tx } from "../comum/texto.mjs";
 
 export const PARADA_MS = 2 * 3_600_000;
-// O mesmo ponto de todo agente (modelo.mjs): acima de 400 mil tokens a conversa do canal é compactada.
+// The same point for every agent (modelo.mjs): above 400 thousand tokens the channel conversation is compacted.
 export const LIMITE_TOKENS = JANELA_DE_COMPACTACAO;
 export const AVISO = "Nossa conversa ficou parada por 2 horas, então comecei uma nova. Para começar do zero a qualquer hora, mande /new.";
 export const AVISO_APROVACAO = 'O pedido que esperava o seu "sim" venceu; se ainda quiser, é só pedir de novo.';
 const CHAVE_TELEGRAM = /^agent:([a-z0-9_-]+):telegram:direct:(\d+)$/;
 const CHAVE_ZAP = /^agent:([a-z0-9_-]+):whatsapp:direct:(\+\d{10,15})$/;
 
-// Pura: o que fazer com cada conversa. Limpar ganha de compactar. A guarda impede repetir a ação
-// enquanto o lastInteractionAt for o mesmo (o totalTokens só muda na próxima chamada do modelo).
-// `perdas`: { <agente>: quando perdeu um projeto }. A sessão que começou depois disso (o reset também a começa) segue.
+// Pure: what to do with each conversation. Clearing wins over compacting. The guard prevents repeating the action
+// while lastInteractionAt is the same (totalTokens only changes on the next model call).
+// `perdas`: { <agent>: when it lost a project }. A session that started after that (a reset also starts it) goes on.
 export function decidir({ sessoes, guarda, agora, perdas = {} }) {
   const saida = [];
   for (const s of sessoes) {
@@ -50,10 +50,10 @@ export function decidir({ sessoes, guarda, agora, perdas = {} }) {
   return saida;
 }
 
-// As conversas de uma pessoa nos `canais` (padrão: só o Telegram). `temMensagemDepoisDoReset`: há mensagem user depois do último
-// evento reset da sessão atual (sessão vazia depois de reset ou /new não tem o que limpar).
-// A transcrição só cresce (o OpenClaw reaproveita o id da sessão a cada reset), então ela só é lida
-// para a conversa candidata a limpar: parada há mais de 2 h e ainda não limpa nesse lastInteractionAt.
+// A person's conversations in the `canais` (default: Telegram only). `temMensagemDepoisDoReset`: there is a user message after the last
+// reset event of the current session (an empty session after reset or /new has nothing to clear).
+// The transcript only grows (OpenClaw reuses the session id on each reset), so it is only read
+// for the conversation that is a candidate to clear: idle for more than 2 h and not yet cleared at that lastInteractionAt.
 export function lerSessoes(arquivoSqlite, { abrir, descomprimir, guarda = {}, agora = Date.now(), canais = ["telegram"] }) {
   const db = abrir(arquivoSqlite);
   try {
@@ -82,13 +82,13 @@ export function lerSessoes(arquivoSqlite, { abrir, descomprimir, guarda = {}, ag
   }
 }
 
-// Lê, decide e executa. Falha numa conversa vai para `falhas` e não para as outras.
-// `enviar` recebe `{ para: "dono", texto }` (forma de enviarTelegram, ops/canal/telegram.mjs) no Telegram e
-// `{ canal: "whatsapp", numero, texto }` no WhatsApp: o aviso vai à conversa que foi limpa. Com `telegramPorPessoa`
-// (telegramMultipessoa, peça 4) o do Telegram leva `{ canal: "telegram", pessoa, chat, texto }`. A conversa com o bot de um agente
-// leva sempre `{ canal: "telegram", pessoa, entrada, chat, texto }`.
-// Limpeza: reset primeiro (se falhar, nada mais), depois vence os pedidos, avisa e grava a guarda.
-// `so`: só as decisões dessa ação (o painel recomeça as conversas na hora em que o dono tira um projeto).
+// Reads, decides and executes. A failure in one conversation goes to `falhas` and does not stop the others.
+// `enviar` receives `{ para: "dono", texto }` (enviarTelegram shape, ops/canal/telegram.mjs) on Telegram and
+// `{ canal: "whatsapp", numero, texto }` on WhatsApp: the notice goes to the conversation that was cleared. With `telegramPorPessoa`
+// (telegramMultipessoa, piece 4) the Telegram one takes `{ canal: "telegram", pessoa, chat, texto }`. The conversation with an agent's bot
+// always takes `{ canal: "telegram", pessoa, entrada, chat, texto }`.
+// Cleanup: reset first (if it fails, nothing else), then expires the requests, notifies and writes the guard.
+// `so`: only the decisions of that action (the dashboard restarts conversations the moment the owner removes a project).
 export async function cuidarDasSessoes({ raiz, agora = Date.now(), pessoas, estado, abrir, descomprimir, chamar, enviar, registro, lerSessoes: ler = lerSessoes, canais = ["telegram"], telegramPorPessoa = false, so = null }) {
   const arquivo = arquivoSessoesGuarda(raiz);
   const guarda = lerJson(arquivo, {}) ?? {};
@@ -101,7 +101,7 @@ export async function cuidarDasSessoes({ raiz, agora = Date.now(), pessoas, esta
   }
   let perdas = {};
   try { perdas = anotarPerdas(raiz, agora); } catch (err) { falhas.push({ causa: `projetos dos agentes: ${err.message}` }); }
-  // d.pessoa é a entrada do gateway (agentId das chamadas); aprovação e aviso são da pessoa.
+  // d.pessoa is the gateway entry (the calls' agentId); approval and notice are the person's.
   for (const d of decidir({ sessoes: sessoes.filter((s) => pessoas.includes(pessoaDaEntrada(s.chave.split(":")[1]))), guarda, agora, perdas }).filter((x) => canais.includes(x.canal) && (!so || x.acao === so))) {
     try {
       if (d.acao === "compactar") {
@@ -109,18 +109,18 @@ export async function cuidarDasSessoes({ raiz, agora = Date.now(), pessoas, esta
         compactadas.push(d.chave);
         guarda[d.chave] = { ...guarda[d.chave], compactadaEm: d.lastInteractionAt };
       } else {
-        // O gateway só aceita reason "new" ou "reset" (SessionsResetParamsSchema, OpenClaw 2026.9.9).
+        // The gateway only accepts reason "new" or "reset" (SessionsResetParamsSchema, OpenClaw 2026.9.9).
         await chamar("sessions.reset", { key: d.chave, agentId: d.pessoa, reason: "reset", expectedSessionId: d.sessionId });
         limpas.push(d.chave);
-        // Reset feito: daqui em diante qualquer falha ainda grava a guarda, para não limpar duas vezes.
+        // Reset done: from here on any failure still writes the guard, so as not to clear twice.
         guarda[d.chave] = { ...guarda[d.chave], limpaEm: d.lastInteractionAt };
         const vencidos = registro ? await vencerDaConversa(registro, d.pessoa, d.chave, agora).catch(() => 0) : 0;
         if (d.avisar) {
-          // Conversa com o bot de um agente (entrada pessoa--agente): o aviso leva a entrada e sai pelo mesmo bot, com ou sem
-          // telegramPorPessoa. Nunca vai ao privado do dono pelo bot da Revy.
+          // Conversation with an agent's bot (person--agent entry): the notice takes the entry and goes out through the same bot, with or without
+          // telegramPorPessoa. It never goes to the owner's private chat through the Revy bot.
           const telegram = d.pessoa.includes("--") ? { canal: "telegram", pessoa: pessoaDaEntrada(d.pessoa), entrada: d.pessoa, chat: d.chat }
             : telegramPorPessoa ? { canal: "telegram", pessoa: pessoaDaEntrada(d.pessoa), chat: d.chat } : { para: "dono" };
-          // No WhatsApp, a conversa com o número de um agente leva a entrada: o aviso sai pela conta dele.
+          // On WhatsApp, the conversation with an agent's number takes the entry: the notice goes out through its account.
           const zap = { canal: "whatsapp", numero: d.numero, ...(d.pessoa.includes("--") ? { pessoa: pessoaDaEntrada(d.pessoa), entrada: d.pessoa } : {}) };
           await enviar({ ...(d.canal === "whatsapp" ? zap : telegram), texto: noIdiomaDe(d.pessoa, () => (vencidos ? `${tx(AVISO)}\n${tx(AVISO_APROVACAO)}` : tx(AVISO))) }).catch((err) => { falhas.push({ chave: d.chave, causa: `aviso: ${err.message}` }); });
         }

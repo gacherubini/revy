@@ -1,4 +1,4 @@
-// Telegram das pessoas do registro (peça 4 da fase 2). Só vale com `telegramMultipessoaLigado(raiz)`, menos o bot de um agente (`enviarPeloBotDoAgente`), que depende só do módulo telegramAgentes. O dono do bot segue pelo caminho de sempre (`para: "dono"`). Mensagem fora da conversa para outra pessoa passa por `enviarAPessoaNoTelegram`, que relê o registro. `BRAIN_TELEGRAM_SAIDA` é o transporte falso dos testes: só dentro de estado/ e nunca num .env.
+// Telegram of the registry people (piece 4 of phase 2). Only applies with `telegramMultipessoaLigado(raiz)`, except an agent's bot (`enviarPeloBotDoAgente`), which depends only on the telegramAgentes module. The bot owner goes on through the usual path (`para: "dono"`). A message outside the conversation to another person goes through `enviarAPessoaNoTelegram`, which rereads the registry. `BRAIN_TELEGRAM_SAIDA` is the tests' fake transport: only inside estado/ and never in a .env.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { agenteDaEntrada, contaDoBot, lerAgentes, pessoaDaEntrada, REVY, variavelDoBot } from "../agente/agentes.mjs";
@@ -11,7 +11,7 @@ import { configDoTelegram, donoDoTelegram, enviarTelegram } from "./telegram.mjs
 
 const idValido = (id) => (Number.isSafeInteger(id) && id > 0 ? id : null);
 
-// Lido a cada chamada: ligar o módulo vale sem reiniciar o motor.
+// Read on every call: turning the module on applies without restarting the engine.
 export function telegramMultipessoaLigado(raiz) {
   try {
     return moduloLigado("telegramMultipessoa", raiz);
@@ -20,7 +20,7 @@ export function telegramMultipessoaLigado(raiz) {
   }
 }
 
-// O id do dono do bot: primeiro `dono: true` na ordem do registro, como `configDoTelegram`.
+// The bot owner's id: first `dono: true` in registry order, like `configDoTelegram`.
 function idDoDono(pessoas) {
   const [, perfil] = donoDoTelegram(pessoas) ?? [];
   return idValido(perfil?.telegram?.id);
@@ -35,7 +35,7 @@ function idDoChat(chat) {
   return m ? idValido(Number(m[1])) : null;
 }
 
-// Para quem vai uma mensagem fora da conversa endereçada à pessoa.
+// Who gets a message outside the conversation addressed to the person.
 export function alvoDaPessoa(raiz, pessoa) {
   const pessoas = lerRegistro(raiz);
   if (!pessoas) return null;
@@ -46,8 +46,8 @@ export function alvoDaPessoa(raiz, pessoa) {
   return perfil.dono && perfil.telegram ? { para: "dono" } : null;
 }
 
-// Para quem vai uma mensagem fora da conversa ligada a uma conversa do Telegram.
-// O `chat` chega como número, texto de dígitos ou texto com prefixo.
+// Who gets a message outside the conversation tied to a Telegram conversation.
+// The `chat` arrives as a number, digit text or text with a prefix.
 export function alvoDaConversa(raiz, pessoa, chat) {
   if (!telegramMultipessoaLigado(raiz)) return { para: "dono" };
   const id = idDoChat(chat);
@@ -59,7 +59,7 @@ export function alvoDaConversa(raiz, pessoa, chat) {
   return idPessoa != null && id === idPessoa ? { pessoa, chat: id } : null;
 }
 
-// Transporte falso dos testes: grava a linha e devolve true. Sem a variável, devolve false e o envio segue pela API.
+// Tests' fake transport: writes the line and returns true. Without the variable, returns false and sending goes on through the API.
 function gravarNaSaida(raiz, ambiente, linha) {
   const saida = ambiente.BRAIN_TELEGRAM_SAIDA;
   if (!saida) return false;
@@ -70,8 +70,8 @@ function gravarNaSaida(raiz, ambiente, linha) {
   return true;
 }
 
-// Envio à pessoa: relê o registro e só manda se o módulo está ligado, o id cadastrado dela é o `chat`
-// e esse chat não é o do dono do bot. Quem chama nunca passa um id livre.
+// Sending to the person: rereads the registry and only sends if the module is on, their registered id is the `chat`
+// and that chat is not the bot owner's. The caller never passes a free id.
 export async function enviarAPessoaNoTelegram(raiz, { pessoa, chat }, texto, { ambiente = process.env, buscar } = {}) {
   const pessoas = lerRegistro(raiz);
   if (!pessoas || !telegramMultipessoaLigado(raiz)) throw new Error("destino do Telegram fora do cadastro");
@@ -83,10 +83,10 @@ export async function enviarAPessoaNoTelegram(raiz, { pessoa, chat }, texto, { a
   await enviarTelegram(cfg, { para: "pessoa", chat, texto }, buscar ? { buscar } : undefined);
 }
 
-// A conta do gateway (agente-<id>) do bot do agente da entrada, para a resposta fora do turno sair pelo mesmo bot da conversa.
-// Segue montarConfig (ops/agente/config.mjs): a conta e o binding da entrada só existem com o módulo telegramAgentes, um dono
-// com Telegram, o agente em agentesComBot (bot no registro, token no .env, sem bot repetido) e a pessoa da entrada com Telegram e
-// acesso ao agente. Fora disso, null: nunca nomeia uma conta que o gateway não tem. A Revy também é null (conta padrão).
+// The gateway account (agente-<id>) of the bot of the entry's agent, so the out-of-turn reply goes out through the same bot of the conversation.
+// Follows montarConfig (ops/agente/config.mjs): the entry's account and binding only exist with the telegramAgentes module, an owner
+// with Telegram, the agent in agentesComBot (bot in the registry, token in .env, no repeated bot) and the entry's person with Telegram and
+// access to the agent. Otherwise, null: never names an account the gateway does not have. Revy is also null (default account).
 export function contaDaEntrada(raiz, entrada) {
   if (typeof entrada !== "string" || !entrada.includes("--")) return null;
   const agente = agenteDaEntrada(entrada), pessoa = pessoaDaEntrada(entrada);
@@ -104,9 +104,9 @@ export function contaDaEntrada(raiz, entrada) {
   }
 }
 
-// Envio pelo bot do agente da entrada (conversa com o bot dele). Relê o registro e só manda ao id cadastrado da pessoa da
-// entrada, com o token do bot no .env: nunca pelo da Revy. Vale com telegramMultipessoa desligado, porque o bot do agente
-// fala com quem usa o agente sem ele. O dono também conversa com o bot, então o chat dele vale para a entrada dele.
+// Sending through the bot of the entry's agent (conversation with its bot). Rereads the registry and only sends to the registered id of the entry's
+// person, with the bot token in .env: never through Revy's. Works with telegramMultipessoa off, because the agent's bot
+// talks to whoever uses the agent without it. The owner also talks to the bot, so their chat counts for their entry.
 export async function enviarPeloBotDoAgente(raiz, { entrada, chat }, texto, { ambiente = process.env, buscar, cru = false, botoes = null } = {}) {
   if (!contaDaEntrada(raiz, entrada)) throw new Error("bot do agente desligado");
   const pessoas = lerRegistro(raiz);

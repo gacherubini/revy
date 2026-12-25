@@ -1,10 +1,10 @@
-// O que a conversa do Telegram do dono com um agente do painel lembra (estado/telegram-cards.json, fora do git):
-// - `foco[agente]`: o card de que se fala agora (o da última notificação que saiu pelo bot, ou o último que o dono criou ou
-//   tocou por lá) e quando. A mensagem seguinte vai para ele (site/servidor/telegram-painel.mjs).
-// - `cards[numero]`: o card cuja última mensagem do dono veio do Telegram. As falas que respondem ao dono e as perguntas do
-//   card vão também para lá. Uma mensagem do dono pelo painel tira a marca: a resposta fica onde ele escreveu por último.
-// - `conversas[agente]`: a conversa do dia da Prospecção pelo Telegram ({ id, dia }).
-// Arquivo quebrado vale vazio; a gravação é atômica. Só o painel escreve aqui.
+// What the owner's Telegram conversation with a dashboard agent remembers (estado/telegram-cards.json, outside git):
+// - `foco[agent]`: the card being talked about now (that of the last notification sent by the bot, or the last the owner created or
+//   touched there) and when. The next message goes to it (site/servidor/telegram-painel.mjs).
+// - `cards[number]`: the card whose last message from the owner came from Telegram. The speeches answering the owner and the card
+//   questions go there too. A message from the owner through the dashboard removes the mark: the reply stays where they wrote last.
+// - `conversas[agent]`: the day's Prospecting conversation over Telegram ({ id, dia }).
+// A broken file counts as empty; writing is atomic. Only the dashboard writes here.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gravarAtomico } from "../comum/util.mjs";
@@ -23,7 +23,7 @@ function ler(raiz) {
 const gravar = (raiz, d) => gravarAtomico(arquivo(raiz), JSON.stringify(d) + "\n");
 const numeroValido = (n) => Number.isSafeInteger(n) && n > 0;
 
-/** O card em foco do agente: { numero, quando } ou null. */
+/** The agent's focused card: { numero, quando } or null. */
 export function lerFoco(raiz, agente) {
   const f = ler(raiz).foco[agente];
   return f && numeroValido(f.numero) && Number.isFinite(f.quando) ? { numero: f.numero, quando: f.quando } : null;
@@ -36,7 +36,7 @@ export function marcarFoco(raiz, agente, numero, agora = Date.now()) {
   gravar(raiz, d);
 }
 
-/** A última mensagem do dono para o card veio do Telegram. */
+/** The owner's last message to the card came from Telegram. */
 export function ligarCard(raiz, numero, agora = Date.now()) {
   if (!numeroValido(numero)) return;
   const d = ler(raiz);
@@ -44,7 +44,7 @@ export function ligarCard(raiz, numero, agora = Date.now()) {
   gravar(raiz, d);
 }
 
-/** O dono escreveu ao card pelo painel: as respostas ficam no painel. */
+/** The owner wrote to the card through the dashboard: replies stay on the dashboard. */
 export function desligarCard(raiz, numero) {
   if (!numeroValido(numero)) return;
   const d = ler(raiz);
@@ -55,7 +55,7 @@ export function desligarCard(raiz, numero) {
 
 export const cardLigado = (raiz, numero) => numeroValido(numero) && Object.hasOwn(ler(raiz).cards, String(numero));
 
-/** A conversa do dia ({ id, dia }) do agente pelo Telegram, ou null se não há uma deste dia. */
+/** The agent's conversation of the day ({ id, dia }) over Telegram, or null if there is none for this day. */
 export function conversaDoDia(raiz, agente, dia) {
   const c = ler(raiz).conversas[agente];
   return c && c.dia === dia && typeof c.id === "string" ? c.id : null;
