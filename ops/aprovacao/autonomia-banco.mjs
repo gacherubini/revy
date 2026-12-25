@@ -5,6 +5,7 @@ import { registrarAviso } from "../operacao/avisos.mjs";
 import { lerCliente } from "../comum/cliente.mjs";
 import { erro } from "../comum/util.mjs";
 import { tx, txFrase } from "../comum/texto.mjs";
+import { OPEN_SOURCE } from "../open-source/config.mjs";
 
 export const SOZINHO = "sozinho", PERGUNTA = "pergunta";
 // `nascido` é o criadoEm do agente: o que foi dado a um agente apagado não vale para outro com o mesmo id.
@@ -100,7 +101,7 @@ export async function liberarSempre({ raiz, banco, por, pedido, acao, frase }) {
 }
 
 // O agente alcança um terminal em algum dos motores? Aí nada do que ele faz por ali passa por esta regra, e a tela avisa ao ligar.
-const temTerminal = (raiz, agente) => lerCliente(raiz).terminal === true && tipoDoAgente(agente) !== "prospeccao";
+const temTerminal = (raiz, agente) => lerCliente(raiz).terminal === true && !["prospeccao", OPEN_SOURCE].includes(tipoDoAgente(agente));
 
 // Junta à lista de agentes da tela o que está no banco (`comLista`, a ficha de um só: as liberações e se ele tem terminal). Banco fora: todos perguntam, que é o que eles fazem.
 export async function comAutonomia({ raiz, banco, agentes, frase, comLista = false }) {

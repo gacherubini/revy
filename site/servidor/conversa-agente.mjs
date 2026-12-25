@@ -3,10 +3,13 @@
 import { lerAgentes, tipoDoAgente, idDaEntrada, idValido, REVY } from '../../ops/agente/agentes.mjs';
 import { moduloLigado } from '../../ops/comum/cliente.mjs';
 import { erro } from '../../ops/comum/util.mjs';
+import { refuseChat } from '../../ops/open-source/guard.mjs';
 
 export function motorDoAgente(raiz, dono, agenteId) {
   const agentes = lerAgentes(raiz);
   if (!idValido(agenteId) || !Object.hasOwn(agentes, agenteId)) throw erro(404, 'Esse agente não existe mais.');
+  // O de código aberto não conversa ainda, com o módulo ligado ou não: nunca cai no caminho do agente comum.
+  refuseChat(raiz, agenteId);
   // Agente com esteira (o Desenvolvedor) ou de Prospecção só roda no Claude Code: o servidor recusa o gateway para ele.
   // Prospecção só com o módulo ligado: desligado, o agente é comum aqui também, como na tela (estadoAgentes).
   const lido = tipoDoAgente(agentes[agenteId]), tipo = lido === 'prospeccao' && !moduloLigado('prospeccao', raiz) ? 'comum' : lido;

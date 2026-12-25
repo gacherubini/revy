@@ -14,16 +14,19 @@ import { REVY, agenteDaEntrada, lerAgentes, pessoaDaEntrada, tipoDoAgente } from
 import { moduloLigado } from "../comum/cliente.mjs";
 import { gravarAtomico } from "../comum/util.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
+import { OPEN_SOURCE } from "../open-source/config.mjs";
 
 export const ROTA_CANAL_TELEGRAM = "/api/canal/telegram";
 export const LIMITE_CANAL = 16 * 1024;
 const arquivoCanal = (raiz) => join(raiz, "estado", "canal-interno.json");
 
-// O tipo de agente que trabalha no painel pelo Telegram, com o módulo dele ligado: "desenvolvedor", "prospeccao" ou null.
+// O tipo de agente que trabalha no painel pelo Telegram, com o módulo dele ligado: "desenvolvedor", "prospeccao", "open-source" ou null.
 export function tipoNoPainel(raiz, agente) {
   const tipo = tipoDoAgente(agente);
   if (tipo === "desenvolvedor") return moduloLigado("desenvolvedor", raiz) ? tipo : null;
   if (tipo === "prospeccao") return moduloLigado("prospeccao", raiz) ? tipo : null;
+  // Sempre: o painel responde que ele não conversa, sem passar por modelo nenhum.
+  if (tipo === OPEN_SOURCE) return tipo;
   return null;
 }
 

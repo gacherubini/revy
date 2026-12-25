@@ -152,11 +152,11 @@ export const AVISO_SEM_CHAVE_DEEPSEEK = 'Falta a chave. Conecte no passo OpenCod
 // DeepSeek e Ember sem a chave: o mesmo aviso nos dois, que a tela mostra uma vez só, embaixo deles (seletor-modelo.mjs).
 export const AVISO_SEM_CHAVE_DOS_DOIS = 'DeepSeek e Ember usam a mesma chave. Conecte no passo OpenCode da Configuração.';
 export const AVISO_SEM_CLAUDE = 'Falta entrar no Claude. Conecte no passo Claude da Configuração.';
-export const TIPOS_SO_CLAUDE_CODE = Object.freeze(['desenvolvedor', 'prospeccao']);
+export const TIPOS_SO_CLAUDE_CODE = Object.freeze(['desenvolvedor', 'prospeccao', 'open-source']);
 const DO_CLAUDE_CODE = [CLAUDE_CODE_DEEPSEEK, CLAUDE_CODE_EMBER, CLAUDE_CODE];
 // O que vem marcado numa conversa nova de quem só roda no Claude Code: o Desenvolvedor abre o card no Claude (o padrão da
 // esteira, ops/esteira/config.mjs); a Prospecção, no DeepSeek (o padrão do bloco dela, ops/prospeccao/config.mjs).
-const PADRAO_DO_TIPO = { desenvolvedor: CLAUDE_CODE.ref, prospeccao: CLAUDE_CODE_DEEPSEEK.ref };
+const PADRAO_DO_TIPO = { desenvolvedor: CLAUDE_CODE.ref, prospeccao: CLAUDE_CODE_DEEPSEEK.ref, 'open-source': CLAUDE_CODE.ref };
 const itemDoSeletor = ({ ref, nome, esforcos, padrao, contexto, entrada = null }, aviso, env) => ({ ref, nome, esforcos: [...esforcos], padrao, contexto, entrada, disponivel: !aviso, aviso: aviso || null, ...(ref === CLAUDE_CODE.ref && versoesDoSeletor(env)) });
 // Só o Claude da assinatura: as versões na ordem dos botões e a que vem marcada de fábrica (null: BRAIN_CLAUDE_MODELO fora das quatro).
 function versoesDoSeletor(env) {

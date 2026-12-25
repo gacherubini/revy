@@ -19,6 +19,7 @@ import { contarDoDia, registrarErro } from "../comum/erros.mjs";
 import { registrarSinal } from "./sinais.mjs";
 import { agentesDaPessoa, lerPessoas, paraPerfil } from "../pessoas/pessoa.mjs";
 import { idDaEntrada, lerAgentes, REVY } from "../agente/agentes.mjs";
+import { isOpenSource } from "../open-source/guard.mjs";
 import { aprender, anotarRecusaDeSkill } from "./preferencias.mjs";
 import { idiomaDaPessoa } from "../agente/idioma.mjs";
 import { fraseDaOferta } from "../agente/oferta-skill.mjs";
@@ -447,13 +448,15 @@ const comTarefas = () => SO_TAREFAS || (!SO && ehDono(RAIZ, PESSOA) && algumChat
 const TURNO_DO_PROCESSO = randomUUID();
 // perguntar_ao_agente só aparece para quem tem agente a quem passar o pedido (a reflexão, quem não tem equipe e o registro ilegível ficam sem ela).
 // Lido a cada tools/list: um agente liberado depois vale sem reiniciar o servidor.
-const temEquipe = () => { try { return agentesDaPessoa(lerPessoas(RAIZ)[PESSOA], lerAgentes(RAIZ)).length > 0; } catch { return false; } };
+// O agente de código aberto fica fora: ninguém o chama (ops/open-source/guard.mjs).
+const chamaveis = (agentes) => agentesDaPessoa(lerPessoas(RAIZ)[PESSOA], agentes).filter((id) => !isOpenSource(agentes[id]));
+const temEquipe = () => { try { return chamaveis(lerAgentes(RAIZ)).length > 0; } catch { return false; } };
 const visivel = (t) => (t.name !== "recusou_skill" || moduloLigado("guardarSkill", RAIZ)) && (!["prospeccao_pausar", "prospeccao_retomar"].includes(t.name) || moduloLigado("prospeccao", RAIZ)) && (!SO_PROSPECCAO || t.name.startsWith("prospeccao_")) && (!SO_APRENDER || t.name === "aprender") && (!SO_ROTINA || ["propor_cron", "crons"].includes(t.name)) && (!SO_EQUIPE || t.name === "perguntar_ao_agente") && (ehDeTarefa(t.name) ? comTarefas() : !SO_TAREFAS) && (t.name !== "perguntar_ao_agente" || temEquipe());
 // O texto do perguntar_ao_agente: quando chamar e a quem (a Revy e os agentes que a pessoa usa, com o que cada um faz).
 function descricaoDaEquipe() {
   let lista = "";
   try {
-    const agentes = lerAgentes(RAIZ), ids = [REVY, ...agentesDaPessoa(lerPessoas(RAIZ)[PESSOA], agentes)];
+    const agentes = lerAgentes(RAIZ), ids = [REVY, ...chamaveis(agentes)];
     lista = ids.map((id) => `${agentes[id].nome} ("${id}")${agentes[id].faz ? `: ${String(agentes[id].faz).replace(/\s+/g, " ").slice(0, 120)}` : ""}`).join("; ");
   } catch { /* sem a lista: vale o resto do texto */ }
   return "Pergunta a outro agente da equipe e devolve a resposta dele. Use quando o assunto é de outro agente ou quando você precisa de algo que só ele tem (uma conta, uma pasta, um dado). "
