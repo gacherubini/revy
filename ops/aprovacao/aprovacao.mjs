@@ -133,7 +133,7 @@ export function dataLegivel(v, agora = Date.now()) {
 }
 
 // The card details: what the person needs to see to decide. Never a field that looks like a secret.
-const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Título"], ["name", "Nome"], ["file_name", "Arquivo"], ["start_datetime", "Início"], ["start", "Início"], ["date", "Data"], ["amount", "Valor"], ["valor", "Valor"], ["horas", "Horas"], ["obra", "Obra"], ["body", "Conteúdo"], ["message", "Conteúdo"], ["text", "Conteúdo"], ["commentary", "Conteúdo"]];
+const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Título"], ["name", "Nome"], ["file_name", "Arquivo"], ["start_datetime", "Início"], ["start", "Início"], ["date", "Data"], ["amount", "Valor"], ["valor", "Valor"], ["horas", "Horas"], ["obra", "Obra"], ["body", "Conteúdo"], ["message", "Conteúdo"], ["text", "Conteúdo"], ["commentary", "Conteúdo"], ["image", "Imagem"]];
 // With `conta` (Composio per owner), the card says which account the action goes out from, before the other fields. Recipients come all and whole
 // (destinos-do-cartao.mjs); of the rest, what fits in 5 lines, and at least 2.
 function detalhesDoMcp(toolName, params, { conta = false } = {}) {
@@ -162,6 +162,7 @@ function perguntaDaAcao(tool, p, onde, composio) {
   if (/calendar/.test(t) && /create|insert|quick_add/.test(t)) return `Você quer criar o evento${titulo ? ` "${titulo}"` : ""} na agenda?`;
   if (/shar(e|ing)|permission/.test(t)) return `Você quer compartilhar o arquivo${para ? ` com ${para}` : ""}?`;
   if (/linkedin/.test(t) && /post|share/.test(t)) return "Você quer publicar no LinkedIn?";
+  if (t === "reddit_create_image_post") return "Você quer publicar um post com imagem no Reddit?";
   const verbo = VERBOS.find(([v]) => new RegExp(`(^|_)${v}(_|$)`).test(t));
   // In Composio the slug starts with the app (GMAIL_, CUSTOM_RD_STATION_CRM_): the card's "where" already says which.
   const resto = (composio ? t.replace(/^(custom_rd_station_crm|custom_[a-z0-9]+|[a-z0-9]+)_/, "") : t).replace(/_/g, " ");

@@ -8,6 +8,7 @@ const ROTULOS = [
   ["Cópia", /^(cc(_\w+)?|extra_recipients)$/],
   ["Cópia oculta", /^bcc(_\w+)?$/],
   ["Canal", /^(channels?|channel_(ids?|name)|canal|chat_id|thread_id_to|group_id|room_id|conversation_id)$/],
+  ["Comunidade", /^subreddit(_name)?$/],
   ["Repositório", /^(repository|repo_full_name|full_name|template_repo|head_repo)$/],
   ["Agenda", /^(calendar_?ids?)$/],
   ["Pasta", /^(folder_?ids?|folder_name|parents?|parent_(folder_)?id|folder_to_upload_to|add_parents|destination(_\w+)?|drive_id)$/],
@@ -65,7 +66,7 @@ export function linhasDoDestino(toolName, params = {}) {
   return [...linhas].sort(([x], [y]) => ordem.indexOf(x) - ordem.indexOf(y)).map(([r, v]) => [r, v.join(", ")]);
 }
 
-const LUGAR = new Set(["Permissão", "Quem pode ver"]), GENTE = new Set(["Para", "Convidados", "Cópia", "Cópia oculta", "Canal", "Repositório"]);
+const LUGAR = new Set(["Permissão", "Quem pode ver"]), GENTE = new Set(["Para", "Convidados", "Cópia", "Cópia oculta", "Canal", "Comunidade", "Repositório"]);
 /** The destination in one line, for the usage log ("" when the call carries none). */
 export const destinoDaAcao = (toolName, params) => linhasDoDestino(toolName, params).filter(([r]) => !LUGAR.has(r)).map(([, v]) => v).join(", ").slice(0, 500);
 

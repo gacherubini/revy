@@ -9,6 +9,14 @@ import { ehObjeto as objeto } from "../comum/util.mjs";
 // Composio's read and write rules live in ops/aprovacao/aprovacao.mjs, next to the "yes" rule.
 export { ehLeituraComposio, ehEscritaComposio };
 
+// The Reddit post with an image is ours (reddit-imagem.mjs): Composio only posts text and links. It exists where the text post exists and
+// nowhere else, even if someone writes its name in the config: who may not post text may not post images.
+export const POST_DE_TEXTO = "REDDIT_CREATE_REDDIT_POST", POST_COM_IMAGEM = "REDDIT_CREATE_IMAGE_POST";
+function comPostDeImagem(toolkits) {
+  const com = (tools) => { const outras = tools.filter((t) => t !== POST_COM_IMAGEM); return outras.includes(POST_DE_TEXTO) ? [...outras, POST_COM_IMAGEM].sort() : outras; };
+  return Object.fromEntries(Object.entries(toolkits).map(([app, tools]) => [app, com(tools)]).filter(([, tools]) => tools.length));
+}
+
 const daComposio = (t, k) => ehLeituraComposio(t, k) || ehEscritaComposio(t, k);
 
 const NOME = /^[a-z][a-z0-9_]{1,30}$/;
@@ -69,6 +77,7 @@ export function validarIntegracoes(integracoes) {
       }
       if (i.contas.length) contas = i.contas.map(({ app, conta, rotulo }) => ({ app, conta, rotulo }));
     }
+    if (toolkits) toolkits = comPostDeImagem(toolkits);
     const tools = toolkits ? Object.values(toolkits).flat() : i.tools;
     if (i.ativa === false) continue;
     if (!tools.length && !(nome === "composio" && toolkits)) recusar();
