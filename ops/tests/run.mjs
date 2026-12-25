@@ -17,18 +17,22 @@ export const quantosJuntos = (nucleos = availableParallelism(), livre = freemem(
 
 const docker = (...args) => spawnSync("docker", args, { encoding: "utf8", windowsHide: true });
 
-async function ligarBanco() {
+export async function ligarBanco(executarDocker = docker) {
   if (process.env.BRAIN_DB_URL_TESTE) return process.env.BRAIN_DB_URL_TESTE;
-  if (docker("inspect", "-f", "{{.State.Running}}", NOME).stdout?.trim() !== "true") {
-    const r = docker("run", "-d", "--rm", "--name", NOME, "-p", `127.0.0.1:${PORTA}:5432`, "--tmpfs", "/var/lib/postgresql/data:size=3g",
+  if (executarDocker("inspect", "-f", "{{.State.Running}}", NOME).stdout?.trim() !== "true") {
+    const r = executarDocker("run", "-d", "--rm", "--name", NOME, "-p", `127.0.0.1:${PORTA}:5432`, "--tmpfs", "/var/lib/postgresql/data:size=3g",
       "-e", "POSTGRES_PASSWORD=teste", "-e", "POSTGRES_DB=brain_teste", IMAGEM, "postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off",
       // Without this WAL grows to 1 GB, fills container memory and database drops mid suite.
       "-c", "wal_level=minimal", "-c", "max_wal_senders=0", "-c", "max_wal_size=128MB", "-c", "min_wal_size=32MB", "-c", "max_connections=200");
-    if (r.status !== 0) { console.log("Sem Docker: os testes que usam banco vão ser pulados."); return null; }
+    if (r.status !== 0) {
+      const motivo = (r.stderr?.trim() || r.error?.message?.trim() || "").split(/\r?\n/, 1)[0];
+      console.log(`Falha ao iniciar o banco com Docker. Os testes que usam banco vão ser pulados.${motivo ? " " + motivo : ""}`);
+      return null;
+    }
   }
   for (let i = 0; i < 60; i++) {
     // -h: during creation Postgres only serves by socket; by network, only when ready.
-    if (docker("exec", NOME, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "brain_teste").status === 0) return URL_RAPIDA;
+    if (executarDocker("exec", NOME, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "brain_teste").status === 0) return URL_RAPIDA;
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error("o banco de teste não respondeu em 30 s");

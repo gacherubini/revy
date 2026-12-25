@@ -134,7 +134,14 @@ export function contextoECache(u) {
 
 const CAMPOS_DO_GASTO = Object.freeze({ entrada: "inputTokens", cacheLido: "cacheReadInputTokens", cacheEscrito: "cacheCreationInputTokens", saida: "outputTokens" });
 // { entrada, cacheLido, cacheEscrito, saida } summed across all models; null if no model brings one of these numbers.
-function gastoDe(modelUsage) {
+// `before`: the `modelUsage` the session had when the process started. With --resume claude goes on adding from it, so without the discount each
+// reply of a conversation carried the tokens of all earlier ones (25 Dec 2026). A total below it means claude did not bring it back: nothing to discount.
+function gastoDe(modelUsage, before = null) {
+  const total = somaDosModelos(modelUsage), antes = total && before ? somaDosModelos(before) : null;
+  if (!antes || Object.keys(total).some((k) => total[k] < antes[k])) return total;
+  return Object.fromEntries(Object.keys(total).map((k) => [k, total[k] - antes[k]]));
+}
+function somaDosModelos(modelUsage) {
   const modelos = Object.values(modelUsage && typeof modelUsage === "object" ? modelUsage : {}).filter((m) => m && typeof m === "object");
   const valido = (v) => Number.isFinite(v) && v >= 0;
   if (!modelos.some((m) => Object.values(CAMPOS_DO_GASTO).some((c) => valido(m[c])))) return null;
@@ -158,7 +165,7 @@ function resumoDe(result, { chamadas, ferramentas, erros, gasto }) {
 // `parciais` (dashboard chat only, with --include-partial-messages): the main conversation's `text_delta` become
 // { tipo: "parcial", texto } with the call's whole accumulated text (the receiver replaces, does not add), up to MAX_TEXTO. The complete
 // `text` block sends a last partial with it and resets; from then on the usual `texto`/result applies.
-export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloDoAjudante = null, trace = false, parciais = false } = {}) {
+export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloDoAjudante = null, trace = false, parciais = false, before = null } = {}) {
   const abertos = new Map(); // id -> { rotulo, desde }
   let final = null, sessao = null, ultimoTexto = "", pendentes = [], limite = null, janelas = null, usoDaChamada = null;
   let parcial = "", parcialEm = -Infinity;
@@ -261,12 +268,12 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
       if (e.is_error !== true && falaDoTurno !== null) falas.push(falaDoTurno);
       falaDoTurno = null;
       if (e.api_error === "usage_limit_reached") limite ??= { tipo: null, voltaEm: null };
-      if (trace) saida.push(resumoDe(e, { chamadas: modelos.size, ferramentas, erros, gasto: turnos ? null : gastoDe(e.modelUsage) }));
+      if (trace) saida.push(resumoDe(e, { chamadas: modelos.size, ferramentas, erros, gasto: turnos ? null : gastoDe(e.modelUsage, before) }));
       if (turnos) { const falas = pendentes.splice(0); saida.push({ tipo: "turno", texto: e.is_error === true ? "" : falas.at(-1) ?? "" }); modelos.clear(); ferramentas = 0; erros = 0; }
     }
     return saida;
   }
-  // `texto` is that of `result`; if the stream died before it, Claude's last message. `gasto`: the whole process's tokens, summed
+  // `texto` is that of `result`; if the stream died before it, Claude's last message. `gasto`: this process's tokens, summed
   // across all models of the last `result`'s `modelUsage` (Claude Code accumulates it in the process); null without it.
   function resultado() {
     if (!final) return { texto: ultimoTexto, textos: [...textos], falas: [...falas], erro: null, sessao, custo: null, uso: null, gasto: null, completo: false, limite, janelas };
@@ -285,7 +292,7 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
     return {
       texto: typeof final.result === "string" ? final.result : ultimoTexto, textos: [...textos], falas: [...falas], erro, sessao: final.session_id ?? sessao, limite: erro ? limite : null, janelas,
       custo: n(final.total_cost_usd), uso: { contexto, janela, cache },
-      gasto: gastoDe(final.modelUsage), completo: true,
+      gasto: gastoDe(final.modelUsage, before), completo: true,
     };
   }
   return { linha, resultado, sessao: () => sessao };

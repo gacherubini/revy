@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
-import { argumentos, motivoDaSaida, argumentosRestritos, comandoDoClaude, contextoDoTranscript, matarArvoreDoClaude, pararArvoreDoClaude, reiniciarSondaSystemd, rodar, TOOLS_ROTINA, toolsDoChat } from './execution.mjs';
+import { argumentos, motivoDaSaida, argumentosRestritos, comandoDoClaude, contextoDoTranscript, usageBefore, matarArvoreDoClaude, pararArvoreDoClaude, reiniciarSondaSystemd, rodar, TOOLS_ROTINA, toolsDoChat } from './execution.mjs';
 import { criarFluxo, fraseDoLimite, rotuloDoClaude, usoDoTranscript } from './stream.mjs';
 import { ambienteRestrito } from './environment.mjs';
 import { configuracaoRestrita } from './permissions.mjs';
@@ -263,6 +263,27 @@ test('spend: sums tokens of all result modelUsage models; without modelUsage or 
     assert.equal(g.resultado().gasto, null, JSON.stringify(modelUsage));
   }
   assert.equal(criarFluxo().resultado().gasto, null);
+});
+
+test('spend of a resumed session: only this process, without what earlier ones already spent', async (t) => {
+  const uso = (inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens) => ({ x: { inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens } });
+  const depois = JSON.stringify({ type: 'result', result: 'ok', modelUsage: { ...uso(30, 40, 5000, 60), y: { inputTokens: 1, outputTokens: 1 } } });
+  const gasto = (before) => { const f = criarFluxo({ before }); f.linha(depois); return f.resultado().gasto; };
+  assert.deepEqual(gasto(uso(10, 15, 4000, 50)), { entrada: 21, cacheLido: 1000, cacheEscrito: 10, saida: 26 });
+  assert.deepEqual(gasto(null), { entrada: 31, cacheLido: 5000, cacheEscrito: 60, saida: 41 });
+  assert.deepEqual(gasto(uso(10, 15, 9000, 50)), { entrada: 31, cacheLido: 5000, cacheEscrito: 60, saida: 41 }, 'a total below the old one did not come from it');
+
+  // End to end: the last cost-state of the transcript is the discount, and only in a --resume.
+  const dir = pasta(t), conta = join(dir, 'conta'), cwd = join(dir, 'w');
+  const projeto = join(conta, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(projeto, { recursive: true }); mkdirSync(cwd, { recursive: true });
+  const estado = (modelUsage) => JSON.stringify({ type: 'cost-state', modelUsage });
+  writeFileSync(join(projeto, `${SESSAO}.jsonl`), [estado(uso(1, 1, 1, 1)), estado(uso(10, 15, 4000, 50)), JSON.stringify({ type: 'user', message: { content: 'fala de "cost-state"' } })].join('\n') + '\n');
+  assert.deepEqual(usageBefore({ configDir: conta, cwd, sessao: SESSAO }), uso(10, 15, 4000, 50));
+  assert.equal(usageBefore({ configDir: join(dir, 'nada'), cwd, sessao: SESSAO }), null);
+  const env = { CLAUDE_CONFIG_DIR: conta, FALSO_CLAUDE: JSON.stringify({ linhas: [depois] }) };
+  assert.deepEqual((await rodar(base({ cwd, sessao: SESSAO, primeira: false, env }))).gasto, { entrada: 21, cacheLido: 1000, cacheEscrito: 10, saida: 26 });
+  assert.deepEqual((await rodar(base({ cwd, sessao: SESSAO, primeira: true, env }))).gasto, { entrada: 31, cacheLido: 5000, cacheEscrito: 60, saida: 41 });
 });
 
 test('cancelled after a result: error carries spend of what already ran', async (t) => {

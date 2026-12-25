@@ -411,9 +411,10 @@ export function NOTA_DA_ESTEIRA(pasta, etapa, card = {}, extras = {}) {
       `Você está na etapa Review do painel, num worktree do repo do card. ${SO_LE}`,
       ...comoLerODiff({ ...extras, confira: `confira contra ${spec}` }),
       nivelDo(card) === "cuidadosa"
-        ? "Use também a skill ponytail-review. Onde uma skill mandar rodar git, leia esses arquivos de diff no lugar, e diga o caminho deles aos subagentes."
+        ? extras.alone ? "Faça você mesmo, sem subagentes e sem abrir skill." : "Use também a skill ponytail-review. Onde uma skill mandar rodar git, leia esses arquivos de diff no lugar, e diga o caminho deles aos subagentes."
         : "Faça você mesmo, sem subagentes e sem abrir code-review.",
-      ...(extras.segurancaAParte ? ["A segurança é conferida à parte, por outro agente, neste mesmo código: não a analise aqui."] : []),
+      ...(extras.segurancaAParte ? ["A segurança é conferida à parte, por outro agente, neste mesmo código: não a analise aqui."]
+        : extras.securityHere ? ["A segurança não volta nesta rodada: veja você se o que mudou abre alguma falha (entrada de fora sem conferência, permissão que deixa de valer, segredo exposto)."] : []),
       ...RELATORIO("R"),
       `Bloqueante é só o que quebra um critério de aceite, a checagem${extras.segurancaAParte ? " ou dado" : ", segurança ou dado"}; estilo e gosto são não bloqueantes.`,
       CONTE_O_QUE_FAZ(L),
@@ -642,22 +643,24 @@ const DA_CONFERENCIA = ["qa", "review", "decisao", "ci", "comentario", "conflito
 // `testes` (Dev): the test files this loop's check runs (null: the repo does not use `node --test` with files).
 // `estado`: the linhaDoEstado, which goes along with the owner messages.
 // `ate` (Dev): the last ticket of this loop's batch (1 based), when it does more than one (loteAtual).
-// `diff`, `segurancaAParte`, `codigoAParte` (Review and Security): the same as NOTA_DA_ESTEIRA's.
+// `diff`, `segurancaAParte`, `codigoAParte`, `alone`, `securityHere` (Review and Security): the same as NOTA_DA_ESTEIRA's.
 // `naoRodou` (QA, review): the sentences of what the last check did not run on this computer (oQueNaoRodouNaChecagem).
 // `passaram` (QA): what the green check ran on this same commit (passouNaChecagem); null without it.
 // `abrirApp` (QA): the owner asked for the app to open from the button; the recipe applies even on a card without a screen (app-recipe.mjs).
 // `idioma`: the owner's (idiomaDaPessoa), for what they read.
 // `falasDoDono` (Dev, QA, review): what the owner said after the plan closed (falasDoDono); beats the spec's old criterion.
-export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno, falha, padrao, descartados, cardInteiro: inteiro, designAnterior, instrucoes, anexos, conflitos, situacao, anterior, diff, segurancaAParte = false, codigoAParte = false, testes = null, estado = "", ate = null, falasDoDono: falas = [], naoRodou = [], passaram = null, abrirApp = false, idioma, ligadas }) {
+export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno, falha, padrao, descartados, cardInteiro: inteiro, designAnterior, instrucoes, anexos, conflitos, situacao, anterior, diff, segurancaAParte = false, codigoAParte = false, alone = false, securityHere = false, testes = null, estado = "", ate = null, falasDoDono: falas = [], naoRodou = [], passaram = null, abrirApp = false, idioma, ligadas }) {
   if (soResponde({ etapa, retorno, conflitos })) return pedidoDoDono({ card, pasta, mensagens, retorno, instrucoes, anexos, situacao, estado, idioma });
   const partes = [];
   const { abertura } = skillsDaEtapa(etapa, card);
   const skill = abertura && ABERTURA[etapa];
   const volta = retorno ?? (falha ? { origem: "checagem", itens: [falha] } : null);
   const cardInteiro = etapa === "dev" && (inteiro ?? [volta?.origem, volta?.pendente?.origem].some((o) => DA_CONFERENCIA.includes(o)));
-  const nota = NOTA_DA_ESTEIRA(pasta, etapa, card, { preparo: comandos?.preparo, descartados, cardInteiro, designAnterior, padrao, anterior, diff, segurancaAParte, codigoAParte, testes, ate, abrirApp, idioma, ligadas });
+  const nota = NOTA_DA_ESTEIRA(pasta, etapa, card, { preparo: comandos?.preparo, descartados, cardInteiro, designAnterior, padrao, anterior, diff, segurancaAParte, codigoAParte, alone, securityHere, testes, ate, abrirApp, idioma, ligadas });
   if (etapa === "qa") {
     partes.push(SONDA.qaAbre ? ABERTURA_DO_QA : "Abra a skill verification-before-completion e siga o corpo dela.");
+  } else if (etapa === "review" && alone) {
+    // A round after a correction: one reader for what changed, without the skill that opens two helpers.
   } else if (etapa === "review" && abertura) {
     partes.push(`${ABERTURA_DO_REVIEW} ponto fixo: \`${anterior?.commit ?? `origin/${padrao || "main"}`}\`; spec: \`${caminhosDoPlano(pasta).spec}\``);
   } else if (skill) {

@@ -702,9 +702,29 @@ test("second round: without report, commit outside branch, or card that became c
     await ATE_O_FIM(m);
     const textos = (etapa) => m.chamadas.filter((x) => x.etapa === etapa).map((x) => x.texto);
     const qa2 = textos("qa")[1], rev2 = textos("review")[caso === "virou" ? 2 : 1];
-    if (caso === "cuidadosa") { assert.match(qa2, /git diff c0ffee/); assert.match(rev2, /^\/code-review ponto fixo: `c0ffee`[\s\S]*diff-novo-review\.patch/); }
+    if (caso === "cuidadosa") { assert.match(qa2, /git diff c0ffee/); assert.match(rev2, /^Você está na etapa Review[\s\S]*diff-novo-review\.patch[\s\S]*sem subagentes/); }
     else { assert.match(qa2, /Verifique cada critério/, caso); assert.doesNotMatch(qa2, /from round/, caso); }
     if (caso !== "cuidadosa") assert.doesNotMatch(rev2, /diff-novo|ponto fixo: `c0ffee/, caso);
+  }
+});
+
+test("after a small correction: Dev on Sonnet, one reviewer without helpers, and Security only if the correction is sensitive", { skip: semBanco }, async (t) => {
+  const banco = await bancoDeTeste(t, { migrado: true });
+  for (const [arquivo, segurancas] of [["src/tela.mjs", 1], ["src/login.mjs", 2]]) {
+    let vez = 0;
+    const m = montar(t, banco, { etapas: { ...TUDO, qa: false }, rodar: { review: (o) => escrever(o, "review.md", ++vez === 1 ? "## Findings\n- R1 [blocking] src/tela.mjs:3 — conta errada\n" : "## Findings\nNone.\n") } });
+    m.git.entre = [arquivo];
+    const card = await cardEm(m, banco, { nivel: "cuidadosa" }, { spec: SPEC2 });
+    await ATE_O_FIM(m);
+    assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta", arquivo);
+    const de = (etapa) => m.chamadas.filter((x) => x.etapa === etapa);
+    assert.deepEqual(de("dev").map((x) => x.card.modelo ?? null), [de("dev")[0].card.modelo ?? null, "sonnet"], "a primeira escrita fica no modelo do card");
+    assert.notEqual(de("dev")[0].card.modelo, "sonnet");
+    assert.deepEqual(de("review").map((x) => x.alone === true), [false, true]);
+    assert.match(de("review")[0].texto, /^\/code-review/);
+    assert.equal(de("seguranca").length, segurancas, arquivo);
+    const [, segundo] = de("review").map((x) => x.texto);
+    if (segurancas === 1) assert.match(segundo, /A segurança não volta nesta rodada/); else assert.match(segundo, /A segurança é conferida à parte/);
   }
 });
 

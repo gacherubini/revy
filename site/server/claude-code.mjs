@@ -51,7 +51,7 @@ import { criarCiclo } from '../../ops/claude-code/cycle.mjs';
 import { resumoDoTurno, separarResumo } from '../../ops/claude-code/commit.mjs';
 import { partesDoTurno, semRespostaAoParar } from '../public/turn-parts.mjs';
 import { criarMeioDoTurno, CONTINUE_O_TRABALHO, CUTUCADA, MAX_CONTINUACOES, OUVIU_NO_MEIO, paraContinuar, RESPONDA_O_MEIO, soNadaAFazer } from './midturn.mjs';
-import { ondeEstaASessao, rodar as rodarPadrao, SEM_CHAVE, TOOLS_CONFERENCIA, TOOLS_DO_PLANO, TOOLS_LEITURA, TOOLS_ROTINA, toolsDoChat } from '../../ops/claude-code/execution.mjs';
+import { ondeEstaASessao, rodar as rodarPadrao, SEM_CHAVE, TOOLS_ALONE, TOOLS_CONFERENCIA, TOOLS_DO_PLANO, TOOLS_LEITURA, TOOLS_ROTINA, toolsDoChat } from '../../ops/claude-code/execution.mjs';
 import { ambienteDoFilho, somarConfigGit } from '../../ops/claude-code/environment.mjs';
 import { TEMPO_MAX_CLAUDE_MS } from '../../ops/routines/constants.mjs';
 import { TOKEN_GH } from '../../ops/routines/github.mjs';
@@ -1042,8 +1042,11 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // connections or the `aprender` tool. The report is the last speech, which the pipeline writes.
   // Chat card (`exigePlano: true`): until the owner approves the plan, no stage has terminal, network, connection or browser, and writes only in the
   // card folder (configuracaoDoPlano). Its request may have come from a text the chat read, and a routine creates it with nobody watching.
+  // The stage request names the skills it uses, so the list of all of them goes with one line each: it is repeated in every call of the card.
+  // Any skill still opens, with its whole text.
+  const shortSkillList = (settings) => ({ ...settings, skillListingMaxDescChars: 100 });
   const rodarEtapa = async (pedido) => comTurno({ pessoa: pedido.card.pessoa, agente: pedido.card.agente, modelo: pedido.card.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido.card.conversa).toLowerCase(), conversa: pedido.card.conversa, canal: 'fabrica', card: pedido.card.numero, etapa: pedido.etapa }, (turno) => rodarEtapaDoCard(pedido, turno));
-  async function rodarEtapaDoCard({ card, etapa, texto, sessao, primeira, extraDirs = [], pluginDirs = [], aoPergunta, aoControle, aoEvento = null, aoProcesso, sinal, navegador = null }, turno) {
+  async function rodarEtapaDoCard({ card, etapa, texto, sessao, primeira, extraDirs = [], pluginDirs = [], aoPergunta, aoControle, aoEvento = null, aoProcesso, sinal, navegador = null, alone = false }, turno) {
     const id = String(card.conversa).toLowerCase();
     turno.abrir();
     // A card without repo waits for the owner's answer (the stage does not even start); a crooked slug never reaches gh or git.
@@ -1075,20 +1078,20 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     // Browser: the stage's own (qa and dev), or the conversation's (without notice when offline); qa never uses the shared one.
     // "Learns with you" (owner's decision of 19 Dec 2026): with the key on in the agent, the person's notes and the `aprender`
     // tool go to every stage, as in chat. Off (the default of those that already existed), the stage stays as it was.
-    // QA receives no account (only the test browser): the connections go into the other stages. The stage's Composio stays
-    // with one tool per action, as always (without `composioPorBusca`): the Developer card does not change.
+    // QA receives no account (only the test browser): the connections go into the other stages. The stage's Composio goes
+    // in search mode, as in chat: the same actions, without the 852 names that went in every call of a card (25 Dec 2026).
     const soConfere = DA_REVISAO.includes(etapa), semPlano = card.exigePlano === true && !soConfere, pastaDoCard = semPlano ? pastaDeTrabalho(raiz, card.numero) : null;
     const extras = await extrasDaEntrada({ pessoa: card.pessoa, agente, id, perfil: {
       navegador: semPlano ? 'nenhum' : proprio ?? (etapa !== 'qa' && !soConfere ? 'conversa' : 'nenhum'), prospeccaoDoDono: false, memoriaSoComAprende: true,
-      orientacao: null, rotina: false, conexoes: etapa !== 'qa' && !soConfere && !semPlano, doAgente: null,
+      orientacao: null, rotina: false, conexoes: etapa !== 'qa' && !soConfere && !semPlano, composioPorBusca: true, doAgente: null,
     } });
     const sistema = semPlano ? [extras.sistema, SEM_PLANO_AINDA(pastaDoCard)].filter(Boolean).join('\n\n') : extras.sistema, mcpConfig = soConfere || semPlano ? null : extras.mcpConfig;
     const ajudantes = { script: HOOK_AJUDANTES, pasta: pastaDosAjudantes(raiz), limite: LIMITE_DE_AJUDANTES_DO_CARD };
     // The stage's own Chromium is clean, without anyone's login: never asks. The conversation's follows the chat rule.
-    const settings = semPlano ? configuracaoDoPlano({ ajudantes, node: process.execPath, hook: HOOK_SO_NA_PASTA, pasta: pastaDoCard, raiz })
-      : soConfere ? configuracaoDaConferencia({ ajudantes, node: process.execPath })
+    const settings = shortSkillList(semPlano ? configuracaoDoPlano({ ajudantes, node: process.execPath, hook: HOOK_SO_NA_PASTA, pasta: pastaDoCard, raiz })
+      : soConfere ? configuracaoDaConferencia({ ajudantes: alone ? null : ajudantes, node: process.execPath })
         // In the chat card, anexos/ is the owner's at every stage: only the engine writes there.
-        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []);
+        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []));
     const { passo, aoEvento: aoEventoDoTurno } = passosDoTurno(id, { etapa: true, daEsteira: aoEvento, turno });
     // The message the owner writes on the card with the stage running (pipeline.mjs, mandar: `enviar(texto, id, doDono)`) follows the
     // chat rule (midturn.mjs): the reading echo writes the `lida` step (the screen closes there the block of what it did and puts the message
@@ -1154,7 +1157,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       let r = await rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
         ...(semPlano && { ferramentas: TOOLS_DO_PLANO, soNaPasta: pastaDoCard }),
         // The reply to a stopped card only reads: does not edit, does not run commands, does not call a helper.
-        ...(etapa === 'resposta' && { ferramentas: TOOLS_LEITURA }), ...(soConfere && { ferramentas: TOOLS_CONFERENCIA }),
+        ...(etapa === 'resposta' && { ferramentas: TOOLS_LEITURA }), ...(soConfere && { ferramentas: alone ? TOOLS_ALONE : TOOLS_CONFERENCIA }),
         aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(envConta && { env: envConta }),
         aoSessao: () => ciclo.iniciou(id) });
       ciclo.iniciou(id);

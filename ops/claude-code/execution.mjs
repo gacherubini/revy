@@ -45,6 +45,9 @@ export const TOOLS_ESTEIRA = `${TOOLS},AskUserQuestion,Agent`;
 // Card Review and Security: read only, with helpers (which inherit the list). Without Bash, Edit, Write or MCP, the process has nothing to
 // change the repo with; the server is who writes the report (site/server/claude-code.mjs, rodarEtapa).
 export const TOOLS_CONFERENCIA = `${TOOLS_LEITURA},Agent`;
+// The check after a correction (ops/pipeline/small-fix.mjs): one reader, with everything it needs already in the request. Without `Skill`, the
+// skill list does not even go.
+export const TOOLS_ALONE = "Read,Glob,Grep";
 // Chat card stage before the approved plan: reads the repo and writes the card files, without a terminal (folder-only.mjs).
 export const TOOLS_DO_PLANO = "Read,Write,Edit,Glob,Grep,Skill,ToolSearch,AskUserQuestion,Agent";
 // Event routine (PR review with nobody watching): Bash (which goes through the routine hook) and reading, without Edit or Write.
@@ -171,7 +174,7 @@ export function pararArvoreDoClaude({ filho, unidade, escopo, env, executar = sp
 // Claude Code gives the folder); a path that is too long gets another name, and then looks for the session in the projects/ folders.
 // Reads only the end (MAX_FIM_DO_TRANSCRIPT): the last call is there. Any failure returns null: the meter stays without a number.
 const MAX_FIM_DO_TRANSCRIPT = 4 * 1024 * 1024;
-export function contextoDoTranscript({ configDir, cwd, sessao }) {
+function fimDoTranscript({ configDir, cwd, sessao }) {
   try {
     const projetos = join(configDir, "projects");
     const arquivo = `${sessao}.jsonl`;
@@ -182,10 +185,22 @@ export function contextoDoTranscript({ configDir, cwd, sessao }) {
     try {
       const tamanho = fstatSync(fd).size, n = Math.min(tamanho, MAX_FIM_DO_TRANSCRIPT), buf = Buffer.alloc(n);
       readSync(fd, buf, 0, n, tamanho - n);
-      const u = usoDoTranscript(buf.toString("utf8"));
-      return u ? contextoECache(u) : null;
+      return buf.toString("utf8");
     } finally { closeSync(fd); }
   } catch { return null; }
+}
+export function contextoDoTranscript(onde) {
+  try { const fim = fimDoTranscript(onde), u = fim ? usoDoTranscript(fim) : null; return u ? contextoECache(u) : null; } catch { return null; }
+}
+
+// What the session had already spent when it stopped: claude writes its running total to the transcript (`cost-state`) and goes on from it in a
+// --resume. Read before the process starts; null on a new session, on an older claude or on any failure (the total then counts whole).
+export function usageBefore({ configDir, cwd, sessao }) {
+  for (const l of (fimDoTranscript({ configDir, cwd, sessao }) ?? "").split("\n").reverse()) {
+    if (!l.includes('"cost-state"')) continue;
+    try { const o = JSON.parse(l); if (o?.type === "cost-state" && o.modelUsage && typeof o.modelUsage === "object") return o.modelUsage; } catch { /* a line cut in half */ }
+  }
+  return null;
 }
 
 // Where a session's transcript is, for the log when --resume does not find it: the expected path (cwd folder) and, if it is not
@@ -276,6 +291,8 @@ export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, setting
     }
     // Without a provider and without a requested model, the newest Opus (modeloDoClaudeCode); with a provider, only its model.
     const modeloDoTurno = provedor ? (provedor.modelo ?? null) : (modelo ?? modeloDoClaudeCode());
+    const configDir = ambiente.CLAUDE_CONFIG_DIR || join(ambiente.HOME || homedir(), ".claude");
+    const before = primeira || restrito ? null : usageBefore({ configDir, cwd, sessao });
     const comando = comandoDoClaude({
       bin, binArgs, teto, unidade, temSystemdRun, ambiente,
       args: restrito
@@ -286,7 +303,7 @@ export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, setting
     // Without a scope (desktop): the pid goes to whoever needs to find this claude if the dashboard crashes (resume-chat.mjs). In a scope the dashboard
     // startup already stops them all (pararEscoposOrfaos).
     if (comando.comando !== "systemd-run" && filho?.pid) { try { aoProcesso({ pid: filho.pid }); } catch { /* it just is not recorded */ } }
-    const fluxo = criarFluxo({ cwd, turnos: esteira, modeloDoAjudante: provedor?.modelo ?? null, trace: true, parciais });
+    const fluxo = criarFluxo({ cwd, turnos: esteira, modeloDoAjudante: provedor?.modelo ?? null, trace: true, parciais, before });
     let cortado = null, entradaFechada = false, resto = "", erros = "", terminou = false, abortado = false, respondido = false, folga = null;
     const fim = (f) => { if (terminou) return; terminou = true; limparMcp(); clearTimeout(relogio); clearTimeout(total); clearTimeout(folga); sinal?.removeEventListener("abort", aoAbortar); f(); };
     // Only rejects when the child is already dead: the next message does not start with the previous one still touching the worktree.
@@ -398,7 +415,7 @@ export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, setting
       if (!r.completo) return falha(comLimite(new Error("o fluxo do Claude Code acabou sem resultado")));
       // Provider without per-call usage in the stream (DeepSeek): the last call's context comes from the transcript, already closed.
       if (r.uso && r.uso.contexto === null) {
-        const doTranscript = contextoDoTranscript({ configDir: comando.env.CLAUDE_CONFIG_DIR || join(comando.env.HOME || homedir(), ".claude"), cwd, sessao: r.sessao ?? sessao });
+        const doTranscript = contextoDoTranscript({ configDir, cwd, sessao: r.sessao ?? sessao });
         if (doTranscript?.contexto) r.uso = { ...r.uso, ...doTranscript };
       }
       // Turn opened by an owner message after a `result` and cut before its own (the process died): the `result` the

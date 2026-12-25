@@ -113,9 +113,10 @@ export function esforcoDaEtapa(card, etapa, { mecanico = false } = {}) {
 }
 // Grill, QA, review and security run on Sonnet; dev stays on the card model. Only applies to a card on the account's Claude Code (no model,
 // `claude-code` or a version of it, `claude-code:haiku`): whoever chose DeepSeek, Ember or an old alias keeps theirs. `undefined` = without `--model`, like today.
-export function modeloDaEtapa(card, etapa) {
+// `light`: a Dev round that only corrects small findings (small-fix.mjs) goes to Sonnet too.
+export function modeloDaEtapa(card, etapa, { light = false } = {}) {
   const daConta = !card.modelo || versaoDoClaude(card.modelo) !== null;
-  return daConta && ["grill", "qa", "review", "seguranca"].includes(etapa) ? "sonnet" : card.modelo;
+  return daConta && (["grill", "qa", "review", "seguranca"].includes(etapa) || (etapa === "dev" && light)) ? "sonnet" : card.modelo;
 }
 // `claude --model` aliases of cards from before 11 Dec: they keep running with them, but they are no longer offered.
 export const ALIASES_ANTIGOS = Object.freeze(["fable", "opus", "sonnet", "haiku"]);

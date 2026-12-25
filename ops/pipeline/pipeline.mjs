@@ -29,6 +29,7 @@ import { FALTOU_MEMORIA } from "../claude-code/scopes.mjs";
 import { bancoDaChecagem, checagemDoBrain, rodarChecagem } from "./check.mjs";
 import { comandosDoCard, detectarComandos } from "./commands.mjs";
 import { marcaDoSpec, oQueFalta, faltaAlgo, jaFoiPorLeves, levesDoCommit, commitDaPR, ultimoFecho } from "./verification.mjs";
+import { modelForDev, onlyCorrections } from "./small-fix.mjs";
 import { fraseDoAviso, linhasDosTestes, naoServeAqui } from "./toolchains.mjs";
 import { opcaoDoPedido, pedeRepoNovo, tratarRepoNovo } from "./new-repo.mjs";
 import { ESTEIRA_PADRAO, ETAPAS, MSG_REPO_RECUSADO, TICKETS_JUNTOS, ehOBrain, escolhaDoCard, esforcoDaEtapa, esforcosDoCard, nomeDoEsforco, modeloDaEtapa, podeMandarNaMain, qaBarrado, repoRecebePush, repoValido, reposDoPedido } from "./config.mjs";
@@ -941,8 +942,8 @@ export function criarEsteira({
     let gasto = null;
     try {
       const r = await durante(() => claudeCode.rodarEtapa({
-        card: { ...card, esforco: esforcoDaEtapa(card, etapa, { mecanico: entrada.mecanico === true }), modelo: modeloDaEtapa(card, etapa) }, etapa, texto: textoDaEtapa(card, texto), sessao, primeira, extraDirs: [pasta], sinal: entrada.parar.signal, ...(navegador && { navegador }),
-        ...(entrada.pluginDoMotor && { pluginDirs: [entrada.pluginDoMotor] }),
+        card: { ...card, esforco: esforcoDaEtapa(card, etapa, { mecanico: entrada.mecanico === true }), modelo: modeloDaEtapa(card, etapa, { light: entrada.light === true }) }, etapa, texto: textoDaEtapa(card, texto), sessao, primeira, extraDirs: [pasta], sinal: entrada.parar.signal, ...(navegador && { navegador }),
+        ...(entrada.pluginDoMotor && { pluginDirs: [entrada.pluginDoMotor] }), ...(entrada.alone && { alone: true }),
         aoPergunta: (p) => aoPergunta(card, entrada, p),
         aoControle: (c) => {
           entrada.controle = c;
@@ -1157,12 +1158,18 @@ export function criarEsteira({
       const conflitos = junta?.conflitos ?? [];
       const bloco = await situacaoAgora({ card, lidos, deploy, agora: agora() });
       const despacho = randomUUID();
+      if (etapa === "dev") {
+        const vai = modelForDev({ events: lidos, back: retorno, resume: Boolean(retomar && card.sessao), conflicts: conflitos.length > 0 });
+        entrada.light = vai.light;
+        // `texto` only makes sense to the session it continues, which keeps its model.
+        if (retomar && card.sessao && !vai.resume) { if (texto) entrada.light = true; else retomar = false; }
+      }
       const sessao = retomar && card.sessao ? card.sessao : randomUUID();
       const gravado = await mudar(banco, numero, { despacho, sessao, retomar: false, etapa, estado: comDono ? "grill" : "fazendo", motivo: null, retomarEm: null }, { despacho: dono });
       if (!gravado && dono !== undefined) { soltar(entrada); return null; }
       if (!gravado) throw erro(404, "Card não encontrado.");
       pego = despacho;
-      await anotar(numero, "etapa", { etapa, despacho, nova: !retomar, ligadas: listaDasLigadas(card.agente), ...visto, ...(foto && { foto }), ...(arquivado && { arquivado: basename(arquivado) }) });
+      await anotar(numero, "etapa", { etapa, despacho, nova: !retomar, ligadas: listaDasLigadas(card.agente), ...(entrada.light && { light: true }), ...visto, ...(foto && { foto }), ...(arquivado && { arquivado: basename(arquivado) }) });
       if (conferencia && !retomar && !entrada.encerrada) await dizer(numero, etapa, LINHAS[etapa]);
       // The same conflict may take more than one loop: the line goes out once since the last PR.
       const desdeAPR = lidos.slice(lidos.findLastIndex((e) => e.tipo === "pr") + 1);
@@ -1620,7 +1627,7 @@ export function criarEsteira({
   // check and HEAD was not read.
   async function oQueConferir(card, lidos) {
     const ligadas = ligadasDe(card.agente), cabeca = await cabecaDe(card);
-    const f = await oQueFalta({ card, lidos, ligadas, cabeca, spec: specDo(card.numero), arquivosEntre: async (desde) => (await ciclo.arquivosEntre?.({ conversa: card.conversa, desde })) ?? null });
+    const f = await oQueFalta({ card, lidos, ligadas, cabeca, spec: specDo(card.numero), arquivosEntre: async (desde) => (await ciclo.arquivosEntre?.({ conversa: card.conversa, desde })) ?? null, sensitive: lerCliente(raiz).esteira?.sensivel });
     const pedidas = CONFERENCIAS.some((e) => precisa(card, e, ligadas));
     return { ...f, cabeca: pedidas ? cabeca : null, semCommit: pedidas && !cabeca };
   }
@@ -1830,7 +1837,9 @@ export function criarEsteira({
         return gravado;
       }
       const lote = loteDoCard(gravado);
-      const rodada = { card: gravado, lidos, cabeca, foto, completo, pasta, bloco, doDono, lote, spec: marcaDoSpec(specDo(numero)) };
+      // Security did not come back for a correction: the review looks at that side too.
+      const comSeguranca = precisa(card, "seguranca", ligadasDe(card.agente)) && (lados.includes("seguranca") || ultimoFecho(lidos, "seguranca")?.commit === cabeca);
+      const rodada = { card: gravado, lidos, cabeca, foto, completo, pasta, bloco, doDono, lote, spec: marcaDoSpec(specDo(numero)), comSeguranca };
       const os = [entrada, entrada.par].filter(Boolean).map((l, i) => ({ lado: l, ...abrir[i] }));
       acompanhar(rodarRevisao(rodada, os, entrada, despacho).catch((e) => console.error(`esteira: revisão do card ${numero} falhou: ${e?.message ?? e}`)));
       return gravado;
@@ -1886,7 +1895,7 @@ export function criarEsteira({
 
   // One side of the review, from start to saved result: `{}`, `{ limite }`, `{ erro, semLogin }` or `{ perdeu }` (stopped, or the card already
   // belongs to another run).
-  async function rodarLado({ card, lidos, cabeca, foto, completo, pasta, bloco, doDono, lote, spec }, { lado, sessao, retomada, depois = [] }, principal) {
+  async function rodarLado({ card, lidos, cabeca, foto, completo, pasta, bloco, doDono, lote, spec, comSeguranca }, { lado, sessao, retomada, depois = [] }, principal) {
     const { numero } = card, { etapa, despacho } = lado, nome = NOME_DA_CONFERENCIA[etapa];
     if (lado.encerrada) return { perdeu: true };
     const daCabeca = lado === principal;
@@ -1909,9 +1918,11 @@ export function criarEsteira({
     lado.posicao = { etapa, ticket: lote.inicio + 1, ate: lote.fim, tickets: lote.tickets.length };
     lado.sessao = sessao;
     const ligadas = ligadasDe(card.agente);
+    // After a correction, one reader for what changed, without helpers.
+    lado.alone = Boolean(anterior) && onlyCorrections(ultimoFecho(lidos, etapa)?.depois);
     const pedido = [pedidoDaEtapa({
-      card, etapa, pasta, mensagens: daCabeca ? doDono.mensagens : [], descartados: descartadosDe(lidos), padrao: ciclo.estadoDe?.(card.conversa)?.padrao,
-      anterior, diff: { completo, novo }, segurancaAParte: precisa(card, "seguranca", ligadas), codigoAParte: precisa(card, "review", ligadas),
+      card, etapa, pasta, alone: lado.alone, mensagens: daCabeca ? doDono.mensagens : [], descartados: descartadosDe(lidos), padrao: ciclo.estadoDe?.(card.conversa)?.padrao,
+      anterior, diff: { completo, novo }, segurancaAParte: comSeguranca, securityHere: !comSeguranca && precisa(card, "seguranca", ligadas), codigoAParte: precisa(card, "review", ligadas),
       instrucoes: instrucoesDaEtapa({ raiz, card, lidos, etapa }), anexos: anexosDoCard(raiz, numero), situacao: bloco, estado: estadoDa(lado), idioma: idiomaDe(card), falasDoDono: falasDoDono(lidos), naoRodou: oQueNaoRodouNaChecagem(lidos),
     }), daCabeca && doDono.respondidas].filter(Boolean).join("\n\n");
     const trocarSessao = async (nova) => {
