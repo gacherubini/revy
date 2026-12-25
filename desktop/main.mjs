@@ -224,7 +224,7 @@ async function buscarAvisos() {
   }
 }
 
-// Conversation open in window, if shown (neither hidden by clock nor minimized). Conversation marks id in
+// Conversation open in window, if shown (neither hidden in the tray nor minimized). Conversation marks id in
 // <html> data-vendo (same it sends in push presence); another screen marks none. Read only: nothing runs in page beyond.
 async function conversaNaTela() {
   if (!janela || janela.isDestroyed() || !janela.isVisible() || janela.isMinimized()) return null;
