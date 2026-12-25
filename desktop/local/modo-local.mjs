@@ -1,10 +1,10 @@
-// O modo B inteiro no processo principal: prepara na primeira vez, sobe banco e serviços, desliga limpo.
-// Não depende do Electron: recebe os caminhos e o executável que roda como Node, para dar para testar com o node comum.
-// Windows e Mac seguem os mesmos passos; muda como se listam e matam processos (no Mac, processos-mac.mjs).
+// The whole mode B in the main process: prepares the first time, starts database and services, shuts down clean.
+// Does not depend on Electron: gets paths and the executable running as Node, to test with plain node.
+// Windows and Mac follow the same steps; only how to list and kill processes differs (on Mac, processos-mac.mjs).
 //
-// Ordem de subida: varrer sobras de uma queda → baixar (OpenClaw e Claude Code, só se faltam) → portas livres → banco →
-// migrações → serviços. Ordem de descida: serviços (e os soltos da árvore) → banco, sempre por último: os serviços escrevem
-// nele até sair.
+// Start order: sweep leftovers of a crash → download (OpenClaw and Claude Code, only if missing) → free ports → database →
+// migrations → services. Stop order: services (and loose tree ones) → database, always last: services write
+// to it until leaving.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -21,11 +21,11 @@ import { listarProcessosDoMac, matarArvoreNoMac, quemEscutaNoMac } from "./proce
 const MAC = process.platform === "darwin";
 const TAREFA = join(dirname(fileURLToPath(import.meta.url)), "tarefa.mjs");
 
-// O app chamado de node.exe, ao lado dele (a pasta tem as DLLs e os .pak de que ele precisa). Link físico: não ocupa
-// espaço; se o disco não deixa, cópia. Depois de instalar uma versão nova por cima, o node.exe pode ser ainda o
-// executável velho: tamanho ou data diferentes, ele é refeito. O node comum (testes) já se chama node.exe.
-// No Mac o `node` já vem ao lado do app (depois-de-empacotar.cjs): criar um aqui quebraria a assinatura. Só no
-// desenvolvimento, com o Electron do node_modules, ele é copiado.
+// The app called node.exe, beside it (the folder has the DLLs and .pak it needs). Hard link: takes no
+// space; if disk disallows, copy. After installing a new version over, node.exe may still be the
+// old executable: different size or date, rebuilt. Plain node (tests) is already called node.exe.
+// On Mac `node` comes beside the app (depois-de-empacotar.cjs): creating one here would break the signature. Only in
+// development, with node_modules Electron, is it copied.
 export function garantirNode(exe, plataforma = process.platform) {
   if (/^node(\.exe)?$/i.test(basename(exe))) return exe;
   if (plataforma === "darwin") {
@@ -46,7 +46,7 @@ export function garantirNode(exe, plataforma = process.platform) {
   return node;
 }
 
-// Um passo do tarefa.mjs. Resolve com a última linha { ok, ... }; rejeita com a frase de { erro }.
+// A tarefa.mjs step. Resolves with the last line { ok, ... }; rejects with the { erro } sentence.
 export function rodarTarefa(passo, pedido, { node, env, aoProgresso = () => {} }) {
   return new Promise((ok, falha) => {
     const filho = spawn(node, [TAREFA, passo], { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
@@ -74,22 +74,22 @@ export function rodarTarefa(passo, pedido, { node, env, aoProgresso = () => {} }
 
 const doMotor = (motor, rel) => import(pathToFileURL(join(motor, ...rel.split("/"))).href);
 
-// Mata a árvore do processo (bash → openclaw → filhos): no Windows só o taskkill /T pega os netos.
+// Kills the process tree (bash → openclaw → children): on Windows only taskkill /T catches grandchildren.
 export function matarArvore(p) {
   return new Promise((ok) => {
     if (p.exitCode !== null || p.signalCode) return ok();
     if (MAC) return matarArvoreNoMac(p.pid).then(ok, ok);
     const t = spawn("taskkill", ["/PID", String(p.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     t.on("exit", () => ok());
-    t.on("error", () => { try { p.kill(); } catch { /* já saiu */ } ok(); });
+    t.on("error", () => { try { p.kill(); } catch { /* already gone */ } ok(); });
   });
 }
 
-// Um serviço do motor como filho do app. O painel fica com a entrada padrão aberta: é por ela que recebe os bilhetes.
+// An engine service as app child. The dashboard keeps stdin open: by it receives the tickets.
 export function abrirServico(nome, { node, motor, workspace, env }) {
   const [cmd, args] = comandoDoServico(nome, { node, motor, workspace });
   const filho = spawn(cmd, args, { cwd: workspace, env, stdio: [nome === "painel" ? "pipe" : "ignore", "ignore", "ignore"], windowsHide: true });
-  filho.stdin?.on("error", () => {}); // caiu com uma linha no caminho: o próximo bilhete vai para o painel novo
+  filho.stdin?.on("error", () => {}); // crashed with a line on the way: the next ticket goes to the new dashboard
   return filho;
 }
 export function novoBilhete(supervisor) {
@@ -100,7 +100,7 @@ export function novoBilhete(supervisor) {
 
 const taskkill = (pid) => MAC ? matarArvoreNoMac(pid) : new Promise((r) => spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("exit", r).on("error", r));
 
-// A lista do Win32_Process (pid, executável, linha de comando), pelo PowerShell. `filtro`: o -Filter do CIM.
+// Win32_Process list (pid, executable, command line), via PowerShell. `filtro`: the CIM -Filter.
 function listarProcessos(filtro = "") {
   if (MAC) return listarProcessosDoMac();
   if (process.platform !== "win32") return Promise.resolve([]);
@@ -116,8 +116,8 @@ function listarProcessos(filtro = "") {
   });
 }
 
-// Mata tudo o que é do app (processosDoApp: node.exe dele, MinGit, pasta de dados, scripts do motor com a raiz dele),
-// menos o Postgres e o próprio app.
+// Kills all of the app (processosDoApp: its node.exe, MinGit, data folder, engine scripts with its root),
+// except Postgres and the app itself.
 async function varrer({ log, ...identidade }) {
   const pids = processosDoApp(await listarProcessos(), identidade).filter((pid) => pid !== process.pid);
   for (const pid of pids) await taskkill(pid);
@@ -125,7 +125,7 @@ async function varrer({ log, ...identidade }) {
   return pids;
 }
 
-// Quem escuta na porta (Get-NetTCPConnection; lsof no Mac), com executável e linha de comando; null se ninguém.
+// Who listens on the port (Get-NetTCPConnection; lsof on Mac), with executable and command line; null if nobody.
 async function quemEscuta(porta) {
   if (MAC) return quemEscutaNoMac(porta);
   if (process.platform !== "win32") return null;
@@ -140,8 +140,8 @@ async function quemEscuta(porta) {
   return (await listarProcessos(`ProcessId=${pid}`))[0] ?? { ProcessId: pid };
 }
 
-// Antes de subir o painel: a porta dele tem de estar livre. Um painel órfão do próprio app morre; outro programa vira
-// erro com o nome dele (nunca é morto).
+// Before starting dashboard: its port must be free. An orphan dashboard of the app dies; another program becomes
+// error with its name (never killed).
 async function liberarPorta(porta, { livre, log, ...identidade }) {
   if (await livre(porta)) return;
   const dono = await quemEscuta(porta);
@@ -156,11 +156,11 @@ async function liberarPorta(porta, { livre, log, ...identidade }) {
   if (!(await esperar(() => livre(porta), { limiteMs: 10_000, passoMs: 250 }))) throw new Error(`A porta ${porta} do painel não ficou livre.`);
 }
 
-// Sobras do modo local com o app em outro modo (troca que não desligou, queda): serviços e, por último, o banco.
-// `workspace`: o da última vez no modo local (config.json), para achar os scripts do motor com essa raiz.
+// Local mode leftovers with the app in another mode (switch that did not shut down, crash): services and, last, database.
+// `workspace`: last local mode one (config.json), to find engine scripts with that root.
 export async function limparSobrasDoLocal({ dados, exe = process.execPath, recursos = recursosPadrao(), workspace, log = () => {} }) {
   if (process.platform !== "win32" && !MAC) return [];
-  if (MAC && !existsSync(pastasDeDados(dados).bin)) return []; // nunca foi local: não há o que procurar
+  if (MAC && !existsSync(pastasDeDados(dados).bin)) return []; // never was local: nothing to look for
   const node = /^node(\.exe)?$/i.test(basename(exe)) ? null : join(dirname(exe), MAC ? "node" : "node.exe");
   const pids = await varrer({ node, mingit: recursos.mingit, dados, motor: recursos.motor, workspace, log });
   const banco = bancoEmbutido({ bin: recursos.postgres, dados: join(pastasDeDados(dados).banco, "pg"), log });
@@ -171,14 +171,14 @@ export async function limparSobrasDoLocal({ dados, exe = process.execPath, recur
 async function esperar(conferir, { limiteMs, passoMs = 1000 }) {
   const fim = Date.now() + limiteMs;
   while (Date.now() < fim) {
-    try { if (await conferir()) return true; } catch { /* ainda não */ }
+    try { if (await conferir()) return true; } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, passoMs));
   }
   return false;
 }
 
-// Pedidos de subida que o motor deixa em estado/servicos-pedidos/ (servico.mjs `subir` no app). Cada arquivo vira um
-// `supervisor.subir` e sai da pasta. Devolve os nomes que ficaram de pé.
+// Start requests the engine leaves in estado/servicos-pedidos/ (servico.mjs `subir` in the app). Each file becomes a
+// `supervisor.subir` and leaves the folder. Returns names that stayed up.
 const PEDIDOS = join("estado", "servicos-pedidos");
 export function atenderPedidos(ws, supervisor) {
   let nomes;
@@ -191,8 +191,8 @@ export function atenderPedidos(ws, supervisor) {
   return subiram;
 }
 
-// Acesso completo (escolha da pessoa): `terminal` no config/cliente.json do workspace. O Claude do Chat fica ligado nos
-// dois casos (claudeSemTerminal); sem terminal, ele roda sem Bash. Devolve true se o arquivo mudou.
+// Full access (person's choice): `terminal` in workspace config/cliente.json. Chat's Claude stays on in
+// both cases (claudeSemTerminal); without terminal, it runs without Bash. Returns true if file changed.
 export function gravarAcesso(ws, completo) {
   const arquivo = join(ws, "config", "cliente.json");
   const atual = JSON.parse(readFileSync(arquivo, "utf8"));
@@ -203,24 +203,24 @@ export function gravarAcesso(ws, completo) {
   return true;
 }
 
-// `dados`: pasta do app; `exe`: o executável que vira Node; `casa`: HOME dos filhos (os testes isolam).
+// `dados`: app folder; `exe`: executable becoming Node; `casa`: children HOME (tests isolate).
 export function criarModoLocal({ dados, exe = process.execPath, recursos = recursosPadrao(), claudeCode, casa, log = () => {} }) {
   const pastas = pastasDeDados(dados);
   const { motor, mingit, npm } = recursos;
   const claudeExe = join(pastas.claude, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe");
   let node = null, supervisor = null, banco = null, workspace = null, pedidos = null, loginGithub = null;
-  // Cada ligar e cada desligar abre uma geração nova: um ligar que ficou para trás (desligado no meio, ou chamado de
-  // novo pelo "Tentar de novo") para no próximo passo e não cria supervisor.
+  // Each on and each off opens a new generation: an on left behind (turned off midway, or called
+  // again by "Try again") stops at next step and creates no supervisor.
   let geracao = 0, fila = Promise.resolve();
 
-  // Serviços primeiro (o supervisor, que não religa mais nada, e a caça do que se soltou da árvore), banco por último.
+  // Services first (supervisor, which restarts nothing, and hunting of what loosened from tree), database last.
   async function pararTudo() {
     clearInterval(pedidos);
     pedidos = null;
     const s = supervisor;
     supervisor = null;
     if (s) { await s.desligar(); log("serviços desligados"); }
-    // O gateway que o `exec` do bash soltou da árvore: a caça do motor (pelo perfil) e a varredura do que é do app.
+    // The gateway bash `exec` loosened from tree: engine hunt (by profile) and app sweep.
     if (node && workspace) await tarefa("parar", { workspace, nomes: ["gateway", "painel", "timer", "timer-lento", "vigia", "whatsapp-pessoal"] }).catch((e) => log(`parar: ${e.message}`));
     if (node) await varrer(daVarredura());
     const b = banco;
@@ -228,8 +228,8 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     if (b) await b.parar();
   }
 
-  // Baixado pelo navegador, o app traz a marca de quarentena em cada arquivo, e o macOS pode recusar o Postgres e o git de
-  // dentro dele mesmo depois do "Abrir Mesmo Assim" da pessoa, que vale para o app. Já aberto por ela, a marca sai.
+  // Downloaded by browser, the app carries quarantine mark on each file, and macOS may refuse Postgres and git inside
+  // it even after the person's "Open Anyway", which holds for the app. Already opened by them, the mark leaves.
   function tirarQuarentena() {
     const pasta = resolve(dirname(exe), "..");
     if (!MAC || basename(pasta) !== "Contents") return;
@@ -239,7 +239,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     log(r.status === 0 ? "quarentena: marca retirada" : `quarentena: não saiu: ${String(r.stderr).trim().split("\n").pop()}`);
   }
 
-  // node.exe ao lado do app e os atalhos do npm na pasta de dados; a cada abertura (o app pode ter mudado de lugar).
+  // node.exe beside app and npm shortcuts in data folder; on each opening (app may have moved).
   function prepararNode() {
     node = garantirNode(exe);
     mkdirSync(pastas.bin, { recursive: true });
@@ -252,18 +252,18 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     return ambienteDosServicos(base, { node, motor, workspace, mingit, runtime: pastas.runtime, claude: claudeExe, bin: pastas.bin, gh: join(pastas.gh, "bin"), ghConfig: pastas.ghConfig, navegadores: pastas.navegadores, perfilNavegador: pastas.perfilNavegador, pgDump: join(recursos.postgres, MAC ? "pg_dump" : "pg_dump.exe") });
   }
   const tarefa = (passo, pedido, aoProgresso) => rodarTarefa(passo, { motor, ...pedido }, { node, env: ambiente(), aoProgresso });
-  // O node.exe só entra na varredura quando é a cópia do app (no teste com o node do sistema seria o do computador todo).
+  // node.exe only enters the sweep when it is the app's copy (in test with system node it would be the whole computer's).
   const daVarredura = () => ({ node: node && node !== exe ? node : null, mingit, dados, motor, workspace, log });
-  // Reinício pedido pelo app (chave nova, Composio): a caça do motor, que pega o gateway solto da árvore; o supervisor sobe de novo.
+  // Restart asked by the app (new key, Composio): engine hunt, which catches the loose gateway; supervisor starts again.
   const reiniciarServicos = async (nomes) => { await tarefa("parar", { workspace, nomes }); return nomes.map((nome) => ({ nome, subiu: true })); };
 
-  // `ativo()`: false quando um desligar (ou outro ligar) passou na frente; aí para no próximo passo.
+  // `ativo()`: false when an off (or another on) passed ahead; then stops at next step.
   async function subir(ws, aoProgresso, ativo) {
     const seguir = () => { if (!ativo()) throw new Error("ligar cancelado: o modo local foi desligado"); };
     prepararNode();
     workspace = ws;
     mkdirSync(pastas.logs, { recursive: true });
-    await varrer(daVarredura()); // o que sobrou de uma queda do app
+    await varrer(daVarredura()); // what remained from an app crash
     const baixado = await tarefa("baixar", { runtime: pastas.runtime, claude: pastas.claude, claudeCode, node, npm, openclawPronto: recursos.openclaw }, aoProgresso);
     if (baixado.openclaw !== "em-dia") log(`OpenClaw: ${baixado.openclaw === "instalador" ? "o do instalador" : `pelo npm (${baixado.semInstalador})`}`);
     seguir();
@@ -271,7 +271,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     const { lerVariaveis, definirVariavel } = await doMotor(motor, "ops/comum/env-arquivo.mjs");
     const { portaLivre } = await doMotor(motor, "ops/comum/portas.mjs");
     const env = lerVariaveis(ws);
-    // O banco de pé de uma queda ainda segura a porta dele: ela conta como livre para ele mesmo.
+    // A database up from a crash still holds its port: it counts as free for itself.
     banco = bancoEmbutido({ dados: join(pastas.banco, "pg"), porta: Number(env.BRAIN_DB_PORTA), senha: env.BRAIN_DB_SENHA, log });
     if (await banco.rodando()) await banco.parar();
     const { portas, mudancas } = await portasParaSubir(env, { livre: (p) => portaLivre(p) });
@@ -286,8 +286,8 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     await tarefa("migrar", { url: lerVariaveis(ws).BRAIN_DB_URL }, aoProgresso);
     aoProgresso({ passo: "banco", texto: "Arrumando seus dados", fracao: 1, teto: 1 });
     seguir();
-    // A porta do painel: um painel órfão do app (de um supervisor que ficou solto) a seguraria, e o novo cairia com
-    // "não foi possível abrir a porta local".
+    // Dashboard port: an orphan app dashboard (of a loose supervisor) would hold it, and the new one would fail with
+    // "could not open local port".
     await liberarPorta(portas.painel, { livre: (p) => portaLivre(p), ...daVarredura() });
     seguir();
 
@@ -299,7 +299,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
       log: (l) => log(`servico ${l}`),
     });
     supervisor.ligar();
-    // O WhatsApp pessoal e outros sob demanda: o motor pede por arquivo; o app confere a cada 2 s.
+    // Personal WhatsApp and other on-demand: engine asks by file; app checks every 2 s.
     clearInterval(pedidos);
     pedidos = setInterval(() => { try { const s = atenderPedidos(ws, supervisor); if (s.length) log(`sob demanda: ${s.join(", ")}`); } catch (e) { log(`pedidos: ${e.message}`); } }, 2000);
     const origem = `http://127.0.0.1:${portas.painel}`;
@@ -307,7 +307,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     seguir();
     if (!pronto) throw new Error(`o painel não respondeu em 90 s; veja ${join(ws, ".git", "brain-servico-painel.log")}`);
     log(`painel de pé em ${origem}`);
-    aoProgresso({ passo: "pronto", texto: "Pronto" }); // a barra só chega a 100% aqui, com o painel respondendo
+    aoProgresso({ passo: "pronto", texto: "Pronto" }); // the bar only reaches 100% here, with dashboard answering
     return { portas, origem };
   }
 
@@ -317,11 +317,11 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     get supervisor() { return supervisor; },
     ambiente,
 
-    // Um bilhete de entrada (site/servidor/bilhete.mjs): abre o painel uma vez, por 60 s. O painel recebe só o hash.
+    // An entry ticket (site/servidor/bilhete.mjs): opens dashboard once, for 60 s. Dashboard only gets the hash.
     bilhete: () => novoBilhete(supervisor),
 
-    // Primeira abertura: o workspace com dono e identidade do git, sem senha. Pode rodar de novo (completa o que falta).
-    // `acessoCompleto`: a escolha da tela (terminal no cliente.json); pode mudar depois pelo menu (acesso).
+    // First opening: workspace with owner and git identity, without password. May run again (completes what is missing).
+    // `acessoCompleto`: the screen choice (terminal in cliente.json); may change later in menu (access).
     async preparar({ workspace: ws, nome, email, acessoCompleto = false }, aoProgresso) {
       prepararNode();
       workspace = ws;
@@ -334,7 +334,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
     acessoCompleto(ws = workspace) {
       try { return JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8")).terminal === true; } catch { return false; }
     },
-    // Troca o Acesso completo. O painel lê o cliente.json a cada pedido; o gateway gera a config (shell do dono) ao subir.
+    // Switches Full access. Dashboard reads cliente.json per request; gateway generates config (owner shell) on start.
     async trocarAcesso(completo) {
       if (!gravarAcesso(workspace, completo)) return { mudou: false };
       log(`acesso completo: ${completo ? "ligado" : "desligado"}`);
@@ -342,14 +342,14 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
       return { mudou: true };
     },
 
-    // Sobe tudo. Devolve { portas, origem } quando o painel responde. Chamado de novo (o "Tentar de novo" depois de uma
-    // falha), desliga antes o que a vez anterior deixou: dois supervisores brigariam pelas portas e o de trás ficaria
-    // solto, religando os serviços para sempre. Se falha, desliga tudo: nada fica caindo e voltando sem ninguém olhar.
+    // Starts all. Returns { portas, origem } when dashboard answers. Called again ("Try again" after a
+    // failure), first turns off what the previous try left: two supervisors would fight for ports and the back one would stay
+    // loose, restarting services forever. If fails, turns all off: nothing keeps crashing and returning unwatched.
     async ligar({ workspace: ws }, aoProgresso = () => {}) {
       const minha = ++geracao;
       const ativo = () => minha === geracao;
       aoProgresso({ passo: "workspace", texto: "Conferindo a pasta da Revy" });
-      // Um ligar por vez: o de trás para no próximo passo e limpa o que subiu antes de este começar.
+      // One on at a time: the back one stops at next step and cleans what started before this one begins.
       const vez = fila.then(async () => {
         try {
           await pararTudo();
@@ -363,19 +363,19 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
       return vez;
     },
 
-    // Serviços primeiro, banco por último. Pode ser chamado mais de uma vez, e no meio de um ligar (que para).
+    // Services first, database last. May be called more than once, and mid-on (which stops).
     async desligar() {
       geracao++;
       await pararTudo();
     },
 
-    // Preparar o Desenvolvedor (desenvolvedor.mjs): o que já está aqui e o que falta.
+    // Prepare the Developer (desenvolvedor.mjs): what is here and what is missing.
     estadoDoDesenvolvedor() {
       if (!node) prepararNode();
       const env = ambiente();
       const versao = (cmd, args) => { try { return /(\d+\.\d+\.\d+)/.exec(spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 10_000 }).stdout)?.[1] ?? "?"; } catch { return "?"; } };
       let npmVersao = "?";
-      try { npmVersao = JSON.parse(readFileSync(join(dirname(dirname(npm)), "package.json"), "utf8")).version; } catch { /* sem npm */ }
+      try { npmVersao = JSON.parse(readFileSync(join(dirname(dirname(npm)), "package.json"), "utf8")).version; } catch { /* without npm */ }
       return {
         acesso: this.acessoCompleto(),
         github: estadoDoGithub({ gh: ghDaPasta(pastas.gh), env }),
@@ -383,7 +383,7 @@ export function criarModoLocal({ dados, exe = process.execPath, recursos = recur
         node: { versao: process.versions.node, npm: npmVersao, git: versao(gitDoMinGit(mingit), ["--version"]) },
       };
     },
-    // Baixa o gh (se falta) e entra no GitHub da pessoa pelo código de aparelho. Um login por vez.
+    // Downloads gh (if missing) and signs into the person's GitHub by device code. One login at a time.
     async entrarNoGithub(aoCodigo) {
       if (!node) prepararNode();
       loginGithub?.cancelar();

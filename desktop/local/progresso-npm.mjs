@@ -1,11 +1,11 @@
-// Quanto um `npm install` já andou, para a barra da tela "preparando". O npm não diz bytes nem porcentagem; com
-// --loglevel=silly ele diz em que fase está e cada pacote que terminou de baixar. Daí sai uma fração honesta:
+// How far an `npm install` went, for the "preparing" screen bar. npm says no bytes or percentage; with
+// --loglevel=silly it says which phase and each package finished downloading. From that an honest fraction:
 //
-//   resolver   (placeDep por pacote escolhido)     0    → 0,12   sem total conhecido: anda devagar, nunca chega ao fim
-//   baixar     (fetch de cada .tgz terminado)       0,12 → 0,95   o pacote principal pesa `pesoDaRaiz` dessa faixa
+//   resolve    (placeDep per chosen package)        0    → 0,12   unknown total: walks slowly, never reaches end
+//   download   (fetch of each finished .tgz)        0,12 → 0,95   the main package weighs `pesoDaRaiz` of this range
 //   scripts    (info run)                           0,95
 //
-// `fracao` é o mínimo que já andou de verdade; `teto` é até onde a tela pode adiantar sozinha antes do próximo marco.
+// `fracao` is the minimum really walked; `teto` is how far the screen may advance alone before next milestone.
 import { spawn } from "node:child_process";
 import { statSync } from "node:fs";
 
@@ -13,8 +13,8 @@ const RESOLVER = 0.12;
 const SCRIPTS = 0.95;
 const arredondar = (x) => Math.round(x * 1000) / 1000;
 
-// Devolve `ler(linha)`: { fracao, teto } quando a fração ou o teto mudam, senão null. `raiz` é o nome do pacote pedido
-// (openclaw, @anthropic-ai/claude-code). `aoComecarA(nome)` avisa quando o npm começa a extrair um pacote.
+// Returns `ler(line)`: { fracao, teto } when fraction or ceiling change, else null. `raiz` is the asked package name
+// (openclaw, @anthropic-ai/claude-code). `aoComecarA(name)` warns when npm starts extracting a package.
 export function leitorDoNpm({ raiz, pesoDaRaiz = 0.45, aoComecarA = () => {} } = {}) {
   let fase = "inicio", raizBaixada = false, baixados = 0, total = 0;
   const escolhidos = new Set();
@@ -49,18 +49,18 @@ export function leitorDoNpm({ raiz, pesoDaRaiz = 0.45, aoComecarA = () => {} } =
     const agora = calcular();
     const novo = { fracao: arredondar(agora.fracao), teto: arredondar(agora.teto) };
     if (ultimo && novo.fracao <= ultimo.fracao && novo.teto === ultimo.teto) return null;
-    // A fração nunca volta (um teto menor que a fração já dada também não).
+    // The fraction never goes back (a ceiling below fraction already given neither).
     if (ultimo) { novo.fracao = Math.max(novo.fracao, ultimo.fracao); novo.teto = Math.max(novo.teto, novo.fracao); }
     ultimo = novo;
     return novo;
   };
 }
 
-// Linhas de log do npm (não são o erro): ficam fora do stderr que vira mensagem.
+// npm log lines (not the error): stay out of stderr that becomes message.
 const LOG = /^npm (silly|verbose|http|timing|info|notice)\b/;
 
-// Um `executar` para o rodarNpm/instalarRuntime do motor que roda o npm sem travar o processo, com o log silly, e manda
-// cada linha para `aoLinha`. Devolve promessa de { status, stderr } (stderr sem o log, até 8000 caracteres).
+// An `executar` for the engine's rodarNpm/instalarRuntime running npm without blocking process, with silly log, sending
+// each line to `aoLinha`. Returns promise of { status, stderr } (stderr without log, up to 8000 characters).
 export function npmQueConta(aoLinha, { gerar = spawn } = {}) {
   return (node, args, opcoes = {}) => new Promise((ok) => {
     let filho;
@@ -70,7 +70,7 @@ export function npmQueConta(aoLinha, { gerar = spawn } = {}) {
     let resto = "", stderr = "";
     const linha = (l) => {
       if (!l.trim()) return;
-      try { aoLinha(l); } catch { /* a barra não derruba a instalação */ }
+      try { aoLinha(l); } catch { /* the bar does not break installation */ }
       if (!LOG.test(l.trim()) && stderr.length < 8000) stderr += `${l}\n`;
     };
     filho.stderr.setEncoding("utf8");
@@ -85,8 +85,8 @@ export function npmQueConta(aoLinha, { gerar = spawn } = {}) {
   });
 }
 
-// Fração de um arquivo que cresce enquanto o npm baixa (o binário do Claude Code: um arquivo só, de ~300 MB, que o npm
-// extrai enquanto baixa). `esperado`: o tamanho final em bytes. Devolve o tamanho lido de 0 a 1, ou null se não há arquivo.
+// Fraction of a file growing while npm downloads (Claude Code binary: one file, ~300 MB, npm
+// extracts while downloading). `esperado`: final size in bytes. Returns size read from 0 to 1, or null without file.
 export function fracaoDoArquivo(arquivo, esperado, { tamanho = (a) => statSync(a).size } = {}) {
   if (!(esperado > 0)) return null;
   let t;

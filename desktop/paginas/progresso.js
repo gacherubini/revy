@@ -1,21 +1,21 @@
-// A conta da barra da tela "preparando": de 0 a 100%, só para frente, 100% só quando o painel responde.
-// Sem DOM: a página (preparando.js) chama `receber` a cada aviso do app e `andar` a cada quadro; os testes
-// (desktop/progresso.test.mjs) carregam este arquivo num contexto à parte e chamam as mesmas funções.
+// The "preparing" screen bar calculation: 0 to 100%, forward only, 100% only when the dashboard answers.
+// Without DOM: the page (preparando.js) calls `receber` on each app notice and `andar` each frame; tests
+// (desktop/progresso.test.mjs) load this file in a separate context and call the same functions.
 //
-// Cada passo tem um peso (a fatia da barra) e um tau (segundos típicos, para adiantar sozinho quando não há medida).
-// O aviso do app traz, quando dá, `fracao` (quanto do passo andou de verdade, 0 a 1) e `teto` (até onde a barra pode
-// adiantar sozinha antes do próximo marco). Sem eles a barra anda devagar até TETO_PADRAO do passo, cada vez mais devagar,
-// e nunca chega ao fim dele. Passo que acaba pula para o fim da fatia.
+// Each step has a weight (bar slice) and a tau (typical seconds, to advance alone when there is no measure).
+// The app notice brings, when possible, `fracao` (how much of the step really walked, 0 to 1) and `teto` (how far the bar may
+// advance alone before next milestone). Without them the bar walks slowly to the step's TETO_PADRAO, slower and slower,
+// and never reaches its end. A finishing step jumps to the slice end.
 //
-// Passo que "já está aqui" (o primeiro aviso dele vem com fracao 1) ou que o app nem anunciou não gasta barra: a fatia
-// dele é repartida entre os que faltam. Por isso na abertura de todo dia (só banco e painel de verdade) a barra não
-// pula de 2% para 85% e depois se arrasta: ela vai de 0 a 100% no tempo do que roda.
+// A step "already here" (its first notice comes with fracao 1) or the app did not even announce spends no bar: its slice
+// is split among those missing. So on everyday opening (only database and dashboard really) the bar does not
+// jump from 2% to 85% then crawl: goes 0 to 100% in the time of what runs.
 (function (raiz) {
   "use strict";
 
-  // Pesos pelo tempo da primeira instalação numa conexão de casa (~50 Mbit/s): o OpenClaw vem no instalador e só é extraído
-  // (~8 s; sem o pacote, o npm de reserva leva ~80 s e a barra segue o progresso real dele), o Claude Code baixa ~160 MB
-  // (~30 s), banco novo e migrações ~10 s, painel ~10 s, pasta ~3 s.
+  // Weights by first installation time on a home connection (~50 Mbit/s): OpenClaw comes in installer and is only extracted
+  // (~8 s; without the package, the backup npm takes ~80 s and the bar follows its real progress), Claude Code downloads ~160 MB
+  // (~30 s), new database and migrations ~10 s, dashboard ~10 s, folder ~3 s.
   const PASSOS = [
     { id: "workspace", peso: 0.02, tau: 2 },
     { id: "openclaw", peso: 0.2, tau: 8 },
@@ -29,23 +29,23 @@
 
   const numero = (x) => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : null);
 
-  // `inicio`: segundos (o relógio que a página usar). Devolve { receber(aviso, t), andar(t) }; `andar` devolve a foto.
+  // `inicio`: seconds (the clock the page uses). Returns { receber(notice, t), andar(t) }; `andar` returns the snapshot.
   function criarProgresso({ passos = PASSOS, inicio = 0 } = {}) {
     const n = passos.length;
     const estados = passos.map((_, i) => (i === 0 ? "agora" : "falta"));
     const textos = passos.map(() => "");
     let atual = 0;
-    let base = 0; // a barra quando o passo atual começou
-    let restante = passos.reduce((s, p) => s + p.peso, 0); // pesos do atual em diante
+    let base = 0; // the bar when the current step started
+    let restante = passos.reduce((s, p) => s + p.peso, 0); // weights from current on
     let f = 0, fracao = 0, teto = TETO_PADRAO, visto = false, jaEstava = false;
     let t0 = inicio, ultimoT = inicio, fim = false, erro = null, voltar = false;
     let estimativa = null;
 
     const fatia = () => (atual < n ? passos[atual].peso / restante : 0);
-    // Antes do "pronto" a barra não encosta no fim, nem com o último passo dizendo que acabou.
+    // Before "ready" the bar does not touch the end, not even with the last step saying it finished.
     const valor = () => (fim ? 1 : Math.min(ANTES_DO_FIM, base + (1 - base) * fatia() * f));
 
-    // Fecha o passo atual. Passo que rodou pula para o fim da fatia; passo pulado fica onde está e a fatia dele some.
+    // Closes the current step. A step that ran jumps to slice end; a skipped step stays where it is and its slice vanishes.
     function fechar() {
       if (visto && !jaEstava) f = 1;
       base = valor();
@@ -72,12 +72,12 @@
         return;
       }
       const i = passos.findIndex((p) => p.id === aviso.passo);
-      if (i < atual) return; // desconhecido ou de trás: a barra não volta
+      if (i < atual) return; // unknown or earlier: the bar does not go back
       while (atual < i) fechar();
       const fr = numero(aviso.fracao);
       if (!visto) { visto = true; jaEstava = fr === 1; }
       if (typeof aviso.texto === "string") textos[atual] = aviso.texto;
-      if (jaEstava) return; // não gasta barra: a fatia some quando o próximo passo chegar
+      if (jaEstava) return; // spends no bar: the slice vanishes when next step arrives
       if (fr !== null) { fracao = Math.max(fracao, fr); f = Math.max(f, fracao); }
       const te = numero(aviso.teto);
       if (te !== null) teto = Math.max(fracao, fracao >= 1 ? 1 : Math.min(te, TETO_MAXIMO));
@@ -91,7 +91,7 @@
         f += (teto - f) * (1 - Math.exp(-dt / passos[atual].tau));
       }
       const v = valor();
-      // Quanto falta: o tempo até aqui pelo que andou, suavizado. Só quando já há o que medir e não é a abertura rápida.
+      // Time left: time so far by what walked, smoothed. Only when there is something to measure and not the quick opening.
       const passou = ultimoT - t0;
       if (!fim && !erro && passou >= 8 && v >= 0.08 && v <= 0.97) {
         const agora = (passou * (1 - v)) / v;
@@ -111,20 +111,20 @@
     return { receber, andar };
   }
 
-  // O que a barra mostra persegue o valor da conta sem nunca voltar: saltos viram um deslize curto.
+  // What the bar shows chases the calculated value without ever going back: jumps become a short slide.
   function suavizar(mostrado, alvo, dt, { tau = 0.18 } = {}) {
     if (alvo <= mostrado) return mostrado;
     const proximo = mostrado + (alvo - mostrado) * (1 - Math.exp(-Math.max(0, dt) / tau));
     return alvo - proximo < 0.0005 ? alvo : proximo;
   }
 
-  // O número ao lado da barra: inteiro, para baixo, e 100 só no fim.
+  // The number beside the bar: integer, rounded down, and 100 only at end.
   function porcento(mostrado, fim) {
     if (fim && mostrado >= 0.995) return 100;
     return Math.min(99, Math.floor(mostrado * 100));
   }
 
-  // "Falta cerca de 3 min": arredondado, sem segundos (é estimativa).
+  // "About 3 min left": rounded, without seconds (it is an estimate).
   function textoDaFalta(segundos) {
     if (segundos === null || segundos === undefined || !Number.isFinite(segundos)) return "";
     if (segundos < 45) return "Falta menos de 1 min";

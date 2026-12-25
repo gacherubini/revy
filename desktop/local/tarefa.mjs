@@ -1,16 +1,16 @@
-// Os passos pesados do modo B, num processo à parte (o próprio app rodando como Node), para a janela não travar.
-// Usa as mesmas funções do instalador por terminal (ops/operacao/instalar-*.mjs): nada de lógica de workspace duplicada.
+// Mode B heavy steps, in a separate process (the app running as Node), so window does not freeze.
+// Uses the same functions of the terminal installer (ops/operacao/instalar-*.mjs): no duplicated workspace logic.
 //
-//   <node> tarefa.mjs workspace   cria ou completa o workspace (modelo, git, dono, .env, primeiro commit), sem senha
-//   <node> tarefa.mjs baixar      OpenClaw na versão fixa do motor (do instalador, ou pelo npm) e Claude Code na versão fixa
-//                                 do app, na pasta de dados
-//   <node> tarefa.mjs migrar      cria a base `brain` se falta e roda as migrações
-//   <node> tarefa.mjs parar       mata serviços deste workspace (para o app subir de novo)
+//   <node> tarefa.mjs workspace   creates or completes workspace (template, git, owner, .env, first commit), without password
+//   <node> tarefa.mjs baixar      OpenClaw at engine fixed version (from installer, or npm) and Claude Code at app fixed
+//                                 version, in data folder
+//   <node> tarefa.mjs migrar      creates `brain` database if missing and runs migrations
+//   <node> tarefa.mjs parar       kills this workspace's services (for app to start anew)
 //
-// O pedido chega em JSON pelo stdin. Cada linha do stdout é um JSON:
-// { passo, texto, fracao?, teto? } para o progresso, { ok: true, ... } no fim, ou { erro } (sem segredo). `fracao` (0 a 1)
-// é quanto do passo já andou de verdade; `teto`, até onde a tela pode adiantar sozinha (progresso.js). O texto é para
-// quem não sabe o que é npm nem OpenClaw: os nomes técnicos ficam no log.
+// Request arrives as JSON on stdin. Each stdout line is a JSON:
+// { passo, texto, fracao?, teto? } for progress, { ok: true, ... } at end, or { erro } (without secret). `fracao` (0 to 1)
+// is how much of the step really walked; `teto`, how far screen may advance alone (progresso.js). Text is for
+// who does not know npm or OpenClaw: technical names stay in log.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,13 +20,13 @@ import { fracaoDoArquivo, leitorDoNpm, npmQueConta } from "./progresso-npm.mjs";
 const dizer = (objeto) => process.stdout.write(`${JSON.stringify(objeto)}\n`);
 const progresso = (passo, texto, extra = {}) => dizer({ passo, texto, ...extra });
 
-// Avisos de fração de um passo: no máximo um a cada 200 ms (o fim de cada marco passa sempre).
+// Step fraction notices: at most one per 200 ms (end of each milestone always passes).
 function avisosDe(passo, texto) {
   let ultimo = 0, pendente = null, relogio = null;
   const mandar = () => { relogio = null; if (pendente) { progresso(passo, texto, pendente); pendente = null; ultimo = Date.now(); } };
   let dado = null;
   const avisar = (f) => {
-    if (dado && f.fracao === dado.fracao && f.teto === dado.teto) return; // nada de novo
+    if (dado && f.fracao === dado.fracao && f.teto === dado.teto) return; // nothing new
     dado = f;
     pendente = f;
     if (relogio) return;
@@ -59,11 +59,11 @@ async function workspace({ motor, workspace: ws, nome, email }) {
   W.copiarModelo(ws);
   progresso("workspace", texto, { fracao: 0.3, teto: 0.5 });
   W.garantirGit(ws);
-  // Nome e e-mail vêm da tela: valem mais que o git config que a pessoa tiver (o identidadeDoGit lê este arquivo antes).
+  // Name and email come from screen: count more than the person's git config (identidadeDoGit reads this file first).
   if (nome && email) gravarAtomico(join(ws, "config", "identidade-git.json"), JSON.stringify({ padrao: { nome, email }, repos: {} }, null, 2) + "\n");
   const identidade = await W.identidadeDoGit(ws, { terminal: false });
   const { donoDe, lerPessoas } = await doMotor(motor, "ops/pessoas/pessoa.mjs");
-  const donoDeAntes = donoDe(lerPessoas(ws)); // abrir de novo numa pasta que já era do Revy Agents mantém o dono dela
+  const donoDeAntes = donoDe(lerPessoas(ws)); // reopening in a folder already Revy Agents keeps its owner
   const dono = W.registrarDono(ws, donoDeAntes ?? W.donoDaInstalacao({ dono: nome, nomeGit: identidade.nome }));
   progresso("workspace", texto, { fracao: 0.5, teto: 0.7 });
   const { portas } = await W.prepararEnv(ws);
@@ -73,8 +73,8 @@ async function workspace({ motor, workspace: ws, nome, email }) {
   dizer({ ok: true, dono, portas });
 }
 
-// O binário do Claude Code vem num pacote por plataforma, um arquivo só que o npm extrai enquanto baixa: o tamanho dele
-// no disco, contra o `unpackedSize` do registro, é o progresso de verdade desse passo.
+// Claude Code binary comes in a per-platform package, one file npm extracts while downloading: its size
+// on disk, against registry `unpackedSize`, is this step's real progress.
 const PACOTE_DO_BINARIO = `@anthropic-ai/claude-code-${process.platform}-${process.arch}`;
 async function tamanhoNoRegistro(pacote, versao) {
   const registro = (process.env.npm_config_registry || "https://registry.npmjs.org/").replace(/\/?$/, "/");
@@ -84,8 +84,8 @@ async function tamanhoNoRegistro(pacote, versao) {
   } catch { return null; }
 }
 
-// O OpenClaw que veio no instalador (resources/openclaw/), se é da versão fixa: segundos em vez de minutos. Devolve null
-// se ficou pronto, ou por que não (aí vai o npm, que é a reserva).
+// The OpenClaw that came in installer (resources/openclaw/), if fixed version: seconds instead of minutes. Returns null
+// if ready, or why not (then npm, the backup).
 async function doInstalador(R, motor, fixa, pasta) {
   const pacote = pacoteDaVersao(pasta, fixa);
   if (!pacote) return "o instalador não trouxe esta versão";
@@ -130,7 +130,7 @@ async function baixar({ motor, runtime, claude, claudeCode, node, npm, openclawP
     const avisar = avisosDe("claude", texto);
     const esperado = tamanhoNoRegistro(PACOTE_DO_BINARIO, claudeCode);
     const binario = join(claude, "node_modules", ...PACOTE_DO_BINARIO.split("/"), process.platform === "win32" ? "claude.exe" : "claude");
-    // Pelo log, até o npm começar a extrair o binário (antes disso o arquivo pode ser o da versão anterior); daí, pelos bytes.
+    // By log, until npm starts extracting binary (before that file may be previous version's); then by bytes.
     let medindo = null, comecou = false, acabou = false, doLog = { fracao: 0, teto: 0.05 };
     const ler = leitorDoNpm({
       raiz: "@anthropic-ai/claude-code",
@@ -183,12 +183,12 @@ async function migrar({ motor, url }) {
   dizer({ ok: true });
 }
 
-// Para serviços deste workspace pela caça do `servico.mjs parar` (a linha de comando com --raiz, e o gateway órfão do
-// perfil, que o taskkill /T não alcança: o `exec` do bash do MinGit solta o processo da árvore). Quem os sobe de novo é o app.
+// Stops this workspace's services by `servico.mjs parar` hunt (command line with --raiz, and the profile's orphan
+// gateway taskkill /T misses: MinGit bash `exec` releases process from tree). App restarts them.
 async function parar({ motor, workspace: ws, nomes }) {
   const S = await doMotor(motor, "ops/operacao/servico.mjs");
   const mortos = S.parar(nomes, { raiz: ws }).flatMap((r) => r.mortos);
-  // O app aberto pelo "Abrir o app" fecha com o painel, também quando ele é mais um que o `exec` soltou da árvore.
+  // The app opened by "Open the app" closes with dashboard, also when it is another one `exec` released from tree.
   if (nomes.includes("painel")) await (await doMotor(motor, "ops/esteira/abrir-app.mjs")).fecharOQueFicou(ws);
   dizer({ ok: true, mortos });
 }

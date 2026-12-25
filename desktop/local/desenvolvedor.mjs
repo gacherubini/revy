@@ -1,7 +1,7 @@
-// O que o agente Desenvolvedor precisa num computador que só tem a Revy: o GitHub CLI logado (clonar, push, PR), o
-// Chromium do QA e Node para os projetos. Cada peça diz o estado e se instala com um clique na tela do app
-// (paginas/desenvolvedor.html). Nada usa conta do dono do app: o login é o GitHub da própria pessoa, pelo código de
-// aparelho (sem token colado). O Node é o do próprio app (`node` ao lado dele + npm da pasta de dados), já no PATH dos serviços.
+// What the Developer agent needs on a computer that has only Revy: logged-in GitHub CLI (clone, push, PR), QA
+// Chromium and Node for projects. Each piece says state and installs with one click on the app screen
+// (paginas/desenvolvedor.html). Nothing uses the app owner's account: login is the person's own GitHub, by device code
+// (no pasted token). Node is the app's own (`node` beside it + npm from data folder), already on the services' PATH.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ export const GH = Object.freeze({
   url: "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_amd64.zip",
   sha256: "fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7",
 });
-// No Mac os arquivos do zip ficam dentro de uma pasta com o nome da versão (`tirar`).
+// On Mac zip files sit inside a folder named with the version (`tirar`).
 export const GH_MAC = Object.freeze({
   arm64: { versao: GH.versao, tirar: 1, url: "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_arm64.zip", sha256: "1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509" },
   x64: { versao: GH.versao, tirar: 1, url: "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_amd64.zip", sha256: "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4" },
@@ -22,17 +22,17 @@ export const ghDaPlataforma = (plataforma = process.platform, arch = process.arc
 export const PAGINA_DO_CODIGO = "https://github.com/login/device";
 export const ghDaPasta = (pasta, plataforma = process.platform) => join(pasta, "bin", plataforma === "darwin" ? "gh" : "gh.exe");
 
-// "! One-time code (5BC6-5C40) copied to clipboard" (2.108) ou "First copy your one-time code: 5BC6-5C40".
+// "! One-time code (5BC6-5C40) copied to clipboard" (2.108) or "First copy your one-time code: 5BC6-5C40".
 export const codigoDoGh = (texto) => /one-time code\W*([A-Z0-9]{4}-[A-Z0-9]{4})/i.exec(String(texto))?.[1] ?? null;
 
-// O gh nunca abre o navegador sozinho: a tela mostra o código antes e abre o GitHub num botão. Sem token de fora.
+// gh never opens the browser by itself: the screen shows the code first and opens GitHub by a button. No outside token.
 export const ambienteDoGh = (env, plataforma = process.platform) => {
   const e = { ...env, GH_BROWSER: plataforma === "darwin" ? "true" : "cmd /c rem", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
   delete e.GH_TOKEN; delete e.GITHUB_TOKEN;
   return e;
 };
 
-// Baixa o gh (zip oficial, sha256 conferido) para `pasta`. Já baixado nesta versão, não faz nada.
+// Downloads gh (official zip, sha256 checked) into `pasta`. Already downloaded at this version, does nothing.
 export async function baixarGh({ pasta, fonte = ghDaPlataforma(), buscar = fetch, tar = tarDoSistema(), extrair = (zip, destino) => spawnSync(tar, ["-xf", zip, "-C", destino, ...(fonte.tirar ? ["--strip-components", String(fonte.tirar)] : [])], { windowsHide: true }) }) {
   const marca = join(pasta, `versao-${fonte.versao}`);
   if (existsSync(ghDaPasta(pasta)) && existsSync(marca)) return { baixou: false };
@@ -56,7 +56,7 @@ export async function baixarGh({ pasta, fonte = ghDaPlataforma(), buscar = fetch
   return { baixou: true };
 }
 
-// { gh, logado, conta }. Sem o gh baixado, não está logado.
+// { gh, logado, conta }. Without gh downloaded, not logged in.
 export function estadoDoGithub({ gh, env, rodar = spawnSync }) {
   if (!existsSync(gh)) return { gh: false, logado: false, conta: null };
   const r = rodar(gh, ["auth", "status", "--hostname", "github.com"], { env: ambienteDoGh(env), encoding: "utf8", windowsHide: true, timeout: 20_000 });
@@ -64,8 +64,8 @@ export function estadoDoGithub({ gh, env, rodar = spawnSync }) {
   return { gh: true, logado: r.status === 0, conta: r.status === 0 ? (/account\s+(\S+)/.exec(texto)?.[1] ?? /as\s+(\S+)/.exec(texto)?.[1] ?? null) : null };
 }
 
-// Login pelo código de aparelho. `aoCodigo(codigo)` assim que o gh dá o código; resolve quando a pessoa autoriza
-// no GitHub, depois de ligar o gh como ajudante de credencial do git (push por https). `cancelar` mata a espera.
+// Login by device code. `aoCodigo(code)` as soon as gh gives the code; resolves when the person authorizes
+// on GitHub, after wiring gh as git credential helper (push over https). `cancelar` kills the wait.
 export function entrarNoGithub({ gh, env, aoCodigo = () => {}, gerar = spawn, rodar = spawnSync }) {
   const e = ambienteDoGh(env);
   const p = gerar(gh, ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web", "--skip-ssh-key", "--scopes", "workflow"], { env: e, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
@@ -86,13 +86,13 @@ export function entrarNoGithub({ gh, env, aoCodigo = () => {}, gerar = spawn, ro
       ok({ ok: true });
     });
   });
-  return { fim, cancelar: () => { try { p.kill(); } catch { /* já saiu */ } } };
+  return { fim, cancelar: () => { try { p.kill(); } catch { /* already gone */ } } };
 }
 
-// O Chromium do QA (Playwright do motor) em `pasta`. Pronto = há uma pasta chromium* lá dentro.
+// QA's Chromium (the engine's Playwright) in `pasta`. Ready = there is a chromium* folder inside.
 export const navegadorPronto = (pasta) => { try { return readdirSync(pasta).some((n) => /^chromium/i.test(n)); } catch { return false; } };
 
-// Baixa com o próprio Playwright do motor (a mesma versão que o MCP do QA usa). `aoLinha` recebe o andamento.
+// Downloads with the engine's own Playwright (the same version the QA MCP uses). `aoLinha` gets progress.
 export function baixarNavegador({ node, motor, pasta, env, aoLinha = () => {}, gerar = spawn }) {
   const cli = join(motor, "node_modules", "playwright", "cli.js");
   const p = gerar(node, [cli, "install", "chromium"], { env: { ...env, PLAYWRIGHT_BROWSERS_PATH: pasta }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });

@@ -1,6 +1,6 @@
-// Pedaços do modo B que o main.mjs usa e que dá para testar sem o Electron.
+// Mode B pieces main.mjs uses that can be tested without Electron.
 
-// Set-Cookie do POST /entrar do painel → cookies para session.cookies.set (só nome=valor, Path, HttpOnly, SameSite e Max-Age).
+// Set-Cookie of dashboard POST /entrar → cookies for session.cookies.set (only name=value, Path, HttpOnly, SameSite and Max-Age).
 export function cookiesDoLogin(cabecalhos, origem, { agora = Date.now() } = {}) {
   return cabecalhos.map((linha) => {
     const [par, ...atributos] = String(linha).split(";").map((p) => p.trim());
@@ -16,8 +16,8 @@ export function cookiesDoLogin(cabecalhos, origem, { agora = Date.now() } = {}) 
   }).filter((c) => c.name);
 }
 
-// Troca um bilhete pelos cookies de uma sessão. O hash dele chega ao painel por outro caminho e pode atrasar: tenta por uns segundos.
-// `cookie`: a sessão que sai no lugar da nova.
+// Swaps a ticket for session cookies. Its hash reaches dashboard by another path and may lag: tries some seconds.
+// `cookie`: the session leaving in place of the new.
 export async function entrarComBilhete(origem, bilhete, { cookie = "", buscar = fetch, vezes = 20, pausaMs = 250 } = {}) {
   for (let vez = 1; ; vez++) {
     const r = await buscar(`${origem}/entrar/bilhete`, {
