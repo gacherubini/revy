@@ -65,7 +65,8 @@ abre até 4 ajudantes ao mesmo tempo, espera todos e responde uma vez, dentro do
 A regra mora num lugar só, `ops/agente/ajudantes.mjs` (puro); plugin, config e Claude Code chamam de lá.
 Medições que sustentam as escolhas: sonda do card 4 da esteira (13/12/2026).
 
-- **Ligar.** `"modulos": { "subagentes": true }` em `config/cliente.json` do workspace; desligado é o padrão e nada muda.
+- **Ligar.** `"modulos": { "subagentes": true }` em `config/cliente.json` do workspace. A instalação nova já nasce com ele; quem
+  instalou antes liga à mão, e sem a linha nada muda.
   No Claude Code vale da próxima mensagem; no OpenClaw, só quando a config do gateway é gerada de novo (deploy ou regenerar).
   A esteira (Desenvolvedor) já tem `Agent` e não depende do módulo.
 - **Onde.** Só na conversa pelo painel. Telegram, WhatsApp, rotina e delegação (`perguntar_ao_agente`) são barrados com

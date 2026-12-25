@@ -102,11 +102,21 @@
     <div class="oficina">
       <div class="dizer">
         <h2>A sua software factory</h2>
-        <p>Uma fábrica de software com agentes: um orquestra e o time leva o pedido até a PR. Você aprova o plano e decide o merge.</p>
+        <p>Uma fábrica de software com agentes: um orquestra e o time leva o pedido até a PR.</p>
       </div>
-      <p class="encomenda" id="encomenda"></p>
-      <div class="linha" id="linha" role="group" aria-label="Etapas"></div>
-      <div class="peca" id="peca"></div>
+      <div class="cartaz">
+        <ol>
+          <li class="sua"><b>Você pede</b><q>Quero um visual novo em todas as telas</q></li>
+          <li class="azul"><b>PM planeja</b><img src="assets/turma/carreira.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="mostarda"><b>Designer desenha</b><img src="assets/turma/ideias.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="sua"><b>Você aprova</b><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>Aprovar</span></li>
+          <li class="laranja"><b>Dev constrói</b><img src="assets/turma/trabalho.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="roxo"><b>Reviewer confere</b><img src="assets/turma/prospeccao.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="verde"><b>QA testa</b><img src="assets/turma/vendas.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="sua"><b>Você manda pra main</b><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>Merge</span></li>
+        </ol>
+        <p class="volta"><svg viewBox="0 0 1000 24" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><path d="M999 12H2M7 4 2 12l5 8"/></svg>Achou problema? Volta para o Dev</p>
+      </div>
       <div class="obra">
         <div><h3>Cada tarefa no quadro</h3><p>Você vê com quem está, o que falta e o que espera por você.</p></div>
         <div class="colunas" id="colunas" role="group" aria-label="Quadro de tarefas"></div>
@@ -122,7 +132,6 @@
         <div class="capitulos" id="caso-capitulos" role="group" aria-label="Pular para"><button type="button" data-t="0">Você pede</button><button type="button" data-t="4">O plano</button><button type="button" data-t="10">O time trabalha</button><button type="button" data-t="28">Abrir o app</button></div>
       </figure>
       <ul>
-        <li><b>Não passou, volta</b>O que os testes ou a revisão acham volta para o Dev consertar, antes de chegar em você.</li>
         <li><b>No seu repositório</b>Trabalha numa branch de qualquer repositório do GitHub em que você possa escrever.</li>
         <li><b>Com o plano que você já paga</b>Usa o seu Claude Pro ou Max, no seu computador ou servidor.</li>
       </ul>
