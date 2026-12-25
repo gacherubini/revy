@@ -52,13 +52,21 @@ troque para português na primeira tela; cada pessoa também troca o dela em **A
 
 ## A sua software factory
 
-Uma fábrica de software feita de agentes. Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pull request no
-seu repositório:
+Uma fábrica de software feita de agentes.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/midia/task-life-phone.pt-BR.webp">
+    <img src="docs/midia/task-life.pt-BR.webp" alt="A vida de uma tarefa: você pede, o PM planeja, o Designer desenha, você aprova, o Dev constrói, o Reviewer confere, o QA testa e você manda pra main. Problema achado no caminho volta para o Dev." width="900">
+  </picture>
+</p>
+
+Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pull request no seu repositório:
 
 1. O **PM** entende o pedido, pergunta o que falta e escreve um plano. Você aprova.
 2. O **Designer** desenha a tela, quando tem uma, e o **Dev** escreve o código e os testes.
-3. O **Reviewer** lê a mudança e confere a segurança. O **QA** usa como uma pessoa usaria. O que falha volta para o Dev.
-4. A PR espera você. Quem decide o que vai para a main é você.
+3. O **Reviewer** lê a mudança e confere a segurança. O **QA** usa como uma pessoa usaria.
+4. A PR espera você.
 5. Depois que entra na main, **Abrir o app** liga o resultado no seu computador, para você experimentar.
 
 <p align="center">

@@ -17,6 +17,7 @@ import { anelHtml } from './espera.mjs';
 import { tamanho } from './numeros.mjs';
 import { tempoEmPalavras } from './passos-trilho.mjs';
 import { tecnicoLigado } from './preferencias.mjs';
+import { createTimeStrip } from './task-time-strip.mjs';
 import { abrirContas, abrirMenu, chatDaTarefa, el, fecharMenu, icone, itensDaTarefa, itensDeModo, ler, mandar, menuAbertoEm, rosto, cssDaTarefa } from './tarefa-acoes.mjs';
 import { FECHADAS, agoraNaTrilha, colunaDaTarefa, decisoesEmLista, desdeQuando, faixaDeTempo, fotosDaTarefa, fraseDaTarefa, nomeDoModo, nomeDoPapel, nomesDosPapeis, papeisDaTarefa, perguntaCurta, prDaTarefa, tamanhoDaTarefa, tokensDaTarefa, trilhaDaTarefa } from './tarefa-forma.mjs';
 import { classeDoPapel } from './time-do-dev.mjs';
@@ -29,12 +30,12 @@ if (typeof document !== 'undefined') { document.addEventListener('keydown', () =
 
 let dialogo = null;
 let t = null; // a tarefa aberta: { numero, opcoes, c, aba, falha, campo, rascunho, marcadas, erro, enviando, arquivos, relogio, vez }
-const partes = {}; // topo, cabeca (trilha e números), abas, aba, pe
+const partes = {}; // topo, faixa (o tempo), cabeca (trilha e números), abas, aba, pe
 
 function montar() {
   dialogo = el('dialog', { class: 'tarefa', 'aria-labelledby': 'tarefa-titulo', tabindex: '-1' });
   for (const [nome, tag] of [['topo', 'header'], ['meio', 'div'], ['pe', 'footer']]) dialogo.append(partes[nome] = el(tag, { class: `ta-${nome}` }));
-  partes.meio.append(partes.cabeca = el('div', { class: 'ta-cabeca' }), partes.abas = el('div', { class: 'ta-abas', role: 'tablist', 'aria-label': tx('Sobre a tarefa') }), partes.aba = el('div', { class: 'ta-aba', role: 'tabpanel', id: 'tarefa-aba', tabindex: '0' }));
+  partes.meio.append(partes.faixa = el('div', { class: 'ta-faixa', hidden: true }), partes.cabeca = el('div', { class: 'ta-cabeca' }), partes.abas = el('div', { class: 'ta-abas', role: 'tablist', 'aria-label': tx('Sobre a tarefa') }), partes.aba = el('div', { class: 'ta-aba', role: 'tabpanel', id: 'tarefa-aba', tabindex: '0' }));
   // Só o clique que começou e acabou no fundo fecha: arrastar a seleção de um texto para fora não.
   let noFundo = false;
   dialogo.addEventListener('pointerdown', (e) => { noFundo = e.target === dialogo && fora(e); });
@@ -54,7 +55,7 @@ const fora = (e) => { const r = dialogo.getBoundingClientRect(); return e.client
 
 export async function abrirTarefa(numero, opcoes = {}) {
   if (!dialogo) montar();
-  if (t) { clearTimeout(t.relogio); fecharMenu(); }
+  if (t) { clearTimeout(t.relogio); fecharMenu(); semFaixa(); }
   const { cartao = null, aba = null, ...resto } = opcoes;
   const esta = t = { numero: Number(numero), opcoes: { ...resto, volta: resto.volta ?? document.activeElement }, c: cartao, completa: false, aba, falha: null, campo: null, rascunho: new Map(), marcadas: new Map(), erro: '', enviando: false, arquivos: null, relogio: null, vez: 0 };
   await Promise.race([cssDaTarefa(), new Promise((ok) => setTimeout(ok, 1500))]);
@@ -69,7 +70,7 @@ export async function abrirTarefa(numero, opcoes = {}) {
 export function fecharTarefa() { if (dialogo?.open) dialogo.close(); if (t) aoFecharDialogo(); }
 function aoFecharDialogo() {
   const { opcoes, relogio } = t ?? { opcoes: {} };
-  clearTimeout(relogio); clearTimeout(t?.desarma); fecharMenu(); t = null;
+  clearTimeout(relogio); clearTimeout(t?.desarma); fecharMenu(); semFaixa(); t = null;
   document.documentElement.classList.remove('tarefa-aberta');
   for (const p of [partes.topo, partes.cabeca, partes.abas, partes.aba, partes.pe]) p.replaceChildren();
   const volta = typeof opcoes.volta === 'function' ? opcoes.volta() : opcoes.volta;
@@ -169,13 +170,16 @@ function pintar() {
   dialogo.setAttribute('aria-busy', String(!t.completa && !t.falha));
   if (!c || t.falha?.sumiu) {
     trocar(partes.topo, [el('div', { class: 'ta-l1' }, el('span', { class: 'ta-quem' }), fechar()), el('h2', { id: 'tarefa-titulo' }, t.falha?.sumiu ? tx('Esta tarefa não existe mais') : t.falha ? tx('Não deu para abrir a tarefa') : tx`Tarefa ${t.numero}`)]);
-    trocar(partes.cabeca, []); trocar(partes.abas, []); partes.abas.hidden = true; partes.aba.removeAttribute('aria-labelledby');
+    semFaixa(); trocar(partes.cabeca, []); trocar(partes.abas, []); partes.abas.hidden = true; partes.aba.removeAttribute('aria-labelledby');
     trocar(partes.aba, [t.falha?.sumiu ? vazio(tx('Ela pode ter sido apagada junto com o agente.')) : t.falha ? vazio(t.falha.texto) : ossos()]);
     trocar(partes.pe, t.falha && !t.falha.sumiu ? [el('div', { class: 'ta-acoes' }, botao(tx('Tentar de novo'), reler, { cheio: true }))] : []); partes.pe.hidden = !partes.pe.childElementCount;
     return;
   }
   pintarTopo(c);
-  trocar(partes.cabeca, t.completa ? [trilha(c), numeros(c)] : [ossos()]);
+  // Com eventos para desenhar, a faixa do tempo toma o lugar da fileira de etapas.
+  const comFaixa = t.completa && faixa(c);
+  if (!comFaixa) semFaixa();
+  trocar(partes.cabeca, t.completa ? [!comFaixa && trilha(c), numeros(c)] : [ossos()]);
   pintarAbas(c); pintarPe();
 }
 const ossos = () => el('div', { class: 'ta-osso', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'));
@@ -204,6 +208,19 @@ function avisoDaConta(c) {
     botao(tx('Trocar a conta'), (e) => abrirContas(e.currentTarget, t.c, agir), { cheio: true, k: 'trocar-conta', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
 }
 
+// A faixa fica no lugar entre as releituras e se atualiza por dentro: o foco, o bloco escolhido e o Passar de novo ficam.
+function faixa(c) {
+  if (!c.timeStrip) return false;
+  t.faixa ??= createTimeStrip();
+  if (t.faixa.node.parentNode !== partes.faixa) partes.faixa.replaceChildren(t.faixa.node);
+  partes.faixa.hidden = false;
+  t.faixa.update(c, trilhaDaTarefa(c));
+  return true;
+}
+function semFaixa() {
+  t?.faixa?.stop();
+  partes.faixa.replaceChildren(); partes.faixa.hidden = true;
+}
 function trilha(c) {
   const agora = agoraNaTrilha(c);
   return el('ol', { class: 'ta-trilha', 'aria-label': tx('Etapas') }, trilhaDaTarefa(c).map((e) => el('li', { class: [e.estado, classeDoPapel(e.papel)].filter(Boolean).join(' '), 'aria-current': e.estado === 'agora' ? 'step' : null },

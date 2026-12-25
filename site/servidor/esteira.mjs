@@ -33,6 +33,7 @@ import { ESPERAS_SEM_HORA } from "../../ops/operacao/estado-do-deploy.mjs";
 import { enxuto, nivelDo, podeTrocarNivel } from "../../ops/esteira/nivel.mjs";
 import { contagemDosCards, modoDoCard, progressoDoCard } from "../../ops/esteira/progresso.mjs";
 import { TIPOS_DO_HISTORICO, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/esteira/tempo.mjs";
+import { timeStrip } from "../../ops/esteira/time-strip.mjs";
 
 export const ROTAS_POST_ESTEIRA = Object.freeze([
   "/api/esteira/criar", "/api/esteira/responder", "/api/esteira/mensagem", "/api/esteira/na-frente", "/api/esteira/parar", "/api/esteira/aprovar", "/api/esteira/mudar",
@@ -443,6 +444,8 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // `respondendo`: o card pronto está só respondendo ao dono; a tela diz "Respondendo" no fim do trilho, não "Fazer".
       card: { ...resumo(c, todos, { bloco, perfis: await historico(), spec, comentarios: c.estado === "pr-pronta" ? comentarios : [] }), respondendo },
       etapas: etapasDoCard(c, bloco, gastos, respondendo, todos),
+      // Where the time went, piece by piece, for the strip in the popup; null with too little to draw.
+      timeStrip: timeStrip(c, todos),
       // design: só se há tela; o HTML vai pela rota de design, nunca no JSON. designVersao (só com tela): o mtime do
       // design.html em ms, que muda quando o Design reescreve; a tela do pacote troca o iframe por ele.
       arquivos: { decisoes: pasta ? lerArquivo(pasta, "decisoes.md") : "", spec, qa, review, seguranca, ...comTela(pasta && designDoCard(raiz, c.numero)) },

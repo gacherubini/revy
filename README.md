@@ -52,12 +52,21 @@ You can switch to Portuguese on the app's first screen, and each person can chan
 
 ## Your software factory
 
-Ask for a feature the way you would ask a person. A team of agents takes it from the request to a pull request in your repository:
+Ask for a feature the way you would ask a person.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/midia/task-life-phone.en.webp">
+    <img src="docs/midia/task-life.en.webp" alt="The life of a task: you ask, the PM plans, the Designer draws, you approve, the Dev builds, the Reviewer checks, the QA tests and you merge. A problem found on the way goes back to the Dev." width="900">
+  </picture>
+</p>
+
+A team of agents takes it from the request to a pull request in your repository:
 
 1. The **PM** understands the request, asks what is missing and writes a plan. You approve it.
 2. The **Designer** draws the screen, when there is one, and the **Dev** writes the code and the tests.
-3. The **Reviewer** reads the change and checks its security. The **QA** uses it like a person would. What fails goes back to the Dev.
-4. The PR waits for you. You decide what goes to main.
+3. The **Reviewer** reads the change and checks its security. The **QA** uses it like a person would.
+4. The PR waits for you.
 5. Once it is on main, **Open the app** starts the result on your computer, so you can try it.
 
 <p align="center">

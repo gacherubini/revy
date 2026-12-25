@@ -34,6 +34,7 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   `contagemDosCards`. `caminhoDoCard` tira as etapas do card do `seguinte`, em grupos (duas juntas são um grupo). Funções puras.
 - `tempo.mjs`: a faixa do que falta (`tempoDoCard`), o que um card terminado ensina (`perfilDoCard`) e os pesos da barra (`pesosDe`).
   `medir-tempo.mjs` compara previsto e real no banco (só lê): `BRAIN_WORKSPACE=<workspace> node ops/esteira/medir-tempo.mjs`.
+- `time-strip.mjs`: para onde foi o tempo de um card, pedaço a pedaço (a faixa do popup, `timeStrip` em `/api/esteira/card`). Função pura sobre os eventos; o exemplo dos testes é `time-strip.sample.mjs`.
 - `relato.mjs`: o que o chat conta de uma tarefa (`relatoDoCard`, no `tarefa_ver`): a situação e há quanto tempo, o trabalho de cada etapa, as devoluções e o modo. Função pura.
 - `cards.mjs`: cards e diário de eventos no Postgres (`esteira_cards`, `esteira_eventos`). Toda função recebe o `banco` primeiro.
 - `freios.mjs`: `avaliarVolta` decide se o card segue, passa ou trava (mesma falha, sem progresso, número de voltas).
