@@ -50,7 +50,7 @@ export function problemOf({ texts, people, repo, secrets = [], isPrivatePath = (
       const to = link.toLowerCase();
       if (!(to.startsWith(own) && /^$|^[/#?,;:!]|^\.(?:$|[^\w])/.test(to.slice(own.length))) && !to.startsWith("https://docs.github.com/")) return `it links to ${JSON.stringify(link.slice(0, 80))}: only links to this repository are allowed`;
     }
-    if (/\]\((?!https:\/\/|#)/i.test(text)) return "it has a link that isn't an https address of this repository";
+    if (/\]\((?!(?:https:\/\/[^\s()<>"']+|#[\w-]*)\))/i.test(text)) return "it has a link that isn't just an https address of this repository, without a title";
     for (const [, slug] of text.matchAll(/([a-z\d][a-z\d-]*\/[\w.-]+)(?:#\d|@[\da-f]{7})/gi)) if (slug.toLowerCase() !== repo.toLowerCase()) return "it points to an issue or a commit of another repository";
     for (const [, name, team] of text.matchAll(/(?<![a-z\d])@([a-z\d](?:[a-z\d-]{0,38}))(\/[\w-]+)?/gi)) if (team || !known.has(name.toLowerCase())) return `it mentions @${name}, who isn't in this thread: take the @ out, or put code between \``;
   }

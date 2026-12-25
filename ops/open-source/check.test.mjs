@@ -28,7 +28,7 @@ test("no picture, HTML, link out of the project or mention of someone else", () 
     ["![x](https://github.com/dono/projeto/x.png)", /picture/], ["<img src=x>", /HTML/], ["a <details>", /HTML/], ["<!-- x -->", /HTML/], ["</b>", /HTML/], ["&#64;fora", /entity/], ["&#x40;fora", /entity/],
     ["https://fora.invalid", /links to/], ["[x](https://fora.invalid)", /links to/], ["<https://fora.invalid>", /HTML/], ["www.fora.invalid", /links to/], ["[x](//fora.invalid)", /links to/], ["ftp://fora.invalid", /links to/],
     ["https://github.com.fora.invalid", /links to/], ["https://github.com/dono/projeto-falso", /links to/], ["https://github.com/outro/repo", /links to/], ["https://github.com@fora.invalid", /links to|email/], ["[x]: https://fora.invalid", /address of a link/],
-    ["[x](javascript:alert(1))", /isn't an https/], ["[x](mailto:a)", /isn't an https/], ["outro/repo#1", /another repository/],
+    ["[x](javascript:alert(1))", /isn't just an https/], ["[x](mailto:a)", /isn't just an https/], ["outro/repo#1", /another repository/],
     ["@fora", /@fora/], ["(@fora)", /@fora/], ["\\@fora", /@fora/], ["@dono/time", /@dono/], ["@Fora-x olha", /@Fora-x/],
   ]) assert.match(problem(text) ?? "passed", reason, text);
 });
@@ -46,6 +46,7 @@ test("what GitHub really draws as a mention, a picture or a link out (compared w
     "_@fora_", "__@fora__", "- ```js\n  code\n  ```\n\nThanks @fora ![x](https://fora.invalid/x.png)", "- a\n  ```\n@fora [y](https://fora.invalid)", "```\na\n```" + NBSP + "\n```\n@fora",
     "a ` b\n` @fora `", "| ` | @fora | ` |", `[a](${OWN}/\`) @fora \``, `<${OWN}/\`> @fora \``, "[click](https:/\\/fora.invalid)", "outro/repo\\#1", "@ana\\-bot", "x@fora\\.com", "[c][b]\n\n[b]: http:fora.invalid/x",
     `${OWN}/../../fora/repo`, `${OWN}/%2e%2e/%2E%2E/fora/repo`, "[c](/fora/repo)", "[this](docs/en/install.md)", "outro/repo&num;1", ".outro/repo#1", "/outro/repo#1", `outro/repo@${"a".repeat(40)}`, "x_www.fora.invalid", "/srv/**casa**/x",
+    `[a](${OWN} "\`") @fora "\` `, `[a](${OWN} '\`') ![x](https://fora.invalid/x.png) '\` `, `[a](${OWN} "title")`,
     '```mermaid\ngraph TD\nclick A "https://fora.invalid"\n```', "$`x`$", "```\nopen",
   ]) assert.notEqual(problem(text), null, text);
 });
