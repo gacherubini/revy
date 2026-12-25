@@ -74,6 +74,24 @@ for (const [codigo, estado, apaga] of [[401, "deslogada", 1], [403, "recusada", 
   });
 }
 
+for (const [nome, cair, estado] of [
+  ["deslogada no celular", (c) => c.emitir("connection.update", queda(401)), "deslogada"],
+  ["queda de rede", (c) => c.emitir("connection.update", queda(428)), "esperando"],
+  ["desconectada pela tela", (c) => c.sessao.desconectar(), "parada"],
+]) {
+  test(`${nome} enquanto o banco ainda grava a ligação: não volta para "ligada"`, async () => {
+    let gravou;
+    const c = montar({ falha: { ligar: () => new Promise((ok) => { gravou = ok; }) } });
+    await c.sessao.ligar();
+    await c.emitir("connection.update", { connection: "open" });
+    await cair(c);
+    gravou();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(c.sessao.estado().estado, estado);
+    assert.equal(c.estados.includes("ligada"), false);
+  });
+}
+
 test("desconectar avisa o WhatsApp, apaga a sessão e o que chegar depois é ignorado", async () => {
   const c = montar();
   await c.sessao.ligar();
