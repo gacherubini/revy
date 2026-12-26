@@ -21,6 +21,7 @@ import { fraseDoAviso } from "../../ops/pipeline/toolchains.mjs";
 import { comFontes } from "../../ops/pipeline/view-screen.mjs";
 import { avisoInterno, linhaDaEtapa } from "../../ops/pipeline/voice.mjs";
 import { cardDaEspera, ehEspera } from "../../ops/pipeline/place.mjs";
+import { FRASE_DA_ESPERA } from "../../ops/pipeline/heavy-turn.mjs";
 import { caminhosDasTarefas } from "../../ops/pipeline/path.mjs";
 import { acaoDe, avisosDoCard, desdeQuando, papeisDe } from "../../ops/pipeline/chat-conversation.mjs";
 import { criarConfirmacoes } from "../../ops/pipeline/confirmations.mjs";
@@ -32,7 +33,7 @@ import { entregasDoCard, tituloDaEntrega } from "../../ops/pipeline/deliveries.m
 import { ESPERAS_SEM_HORA } from "../../ops/operations/deploy-state.mjs";
 import { enxuto, nivelDo, podeTrocarNivel } from "../../ops/pipeline/level.mjs";
 import { contagemDosCards, modoDoCard, progressoDoCard } from "../../ops/pipeline/progress.mjs";
-import { TIPOS_DO_HISTORICO, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/pipeline/time.mjs";
+import { TIPOS_DA_VEZ, TIPOS_DO_HISTORICO, gastosSemEspera, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/pipeline/time.mjs";
 import { timeStrip } from "../../ops/pipeline/time-strip.mjs";
 
 import { teamKey, teamVersion } from '../public/team-dismiss.mjs';
@@ -56,8 +57,8 @@ const TIPO_DO_PRINT = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
 const LIMITE_PRINT = 20 * 1024 * 1024;
 const SEM_TELA = "Este card não tem tela.";
 // The events the list reads from each open card: the question, comments, progress, mode and time.
-const DA_LISTA = ["pergunta", "pergunta-expirou", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado",
-  "concluida", "aprovado", "entregas", "subcard", "checagem", "gasto", "barrou", "reprovou", "qa", "review", "seguranca", "volta", "mudou", "nivel", "pr", "discordancia", "decisao", "travou"];
+const DA_LISTA = [...new Set(["pergunta", "pergunta-expirou", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado",
+  "concluida", "aprovado", "entregas", "subcard", "checagem", "gasto", "barrou", "reprovou", "qa", "review", "seguranca", "volta", "mudou", "nivel", "pr", "discordancia", "decisao", "travou", ...TIPOS_DA_VEZ])];
 const VALE_O_HISTORICO = 10 * 60_000;
 const FECHADOS = ["feito", "cancelado"];
 
@@ -209,8 +210,19 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
   return () => { clearInterval(relogio); esteira.naHora?.(null); };
 }
 
+// Measuring the computer already counts as `folga`, for about a second before the turn comes: a wait this short is not shown.
+const MEDINDO_MS = 2000;
+
 // `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operations/deploy-state.mjs); without it there is no "Publish now".
-export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null }) {
+// `vez`: the queue of the heavy turn (ops/pipeline/heavy-turn.mjs), the same the pipeline uses; without it no card waits for it.
+export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null, vez = null }) {
+  // The wait of a card for its turn to test, read live from the queue: { frase, tipo, desde }, or null. With a question open, the question is what counts.
+  // A ready PR only waits while it goes to main.
+  const esperaDaVez = (c, pergunta) => {
+    if (pergunta || !(["fazendo", "grill"].includes(c.estado) || esteira.fase?.(c.numero)?.nome === "main")) return null;
+    const s = vez?.situacao(c.numero), frase = FRASE_DA_ESPERA[s?.espera];
+    return frase && !(s.espera === "folga" && Date.now() - s.desde < MEDINDO_MS) ? { frase, tipo: s.espera, desde: s.desde } : null;
+  };
   // The commit of the card that went into the engine main and is not live yet; otherwise null (another repo goes through another deploy).
   const commitNoDeploy = async (c, todos) => {
     const i = todos.findLastIndex((e) => e.tipo === "entrou");
@@ -283,12 +295,12 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
   };
   // What the bar, mode and time need besides the card and events: the agent's enabled stages, the plan and the history.
   // A cancelled card has no progress.
-  const andamentoDoCard = (c, lidos, { bloco, perfis, pergunta, parado, spec }) => {
+  const andamentoDoCard = (c, lidos, { bloco, perfis, pergunta, parado, spec, espera }) => {
     const respondendo = respondendoAoDono(c, lidos), fase = esteira.fase?.(c.numero)?.nome ?? null, ligadas = bloco?.etapas;
     const partes = partesDoPlano(c, spec), pesos = new Map();
     const doNivel = (nivel) => { if (!pesos.has(nivel)) pesos.set(nivel, pesosDe(perfis, { nivel, antesDe: c.criado ?? null })); return pesos.get(nivel); };
     return {
-      progresso: c.estado === "cancelado" ? null : progressoDoCard({ card: c, eventos: lidos, partes, pesos: doNivel, fase, pergunta, parado, respondendo }),
+      progresso: c.estado === "cancelado" ? null : progressoDoCard({ card: c, eventos: lidos, partes, pesos: doNivel, fase, pergunta, parado, respondendo, espera: espera?.frase }),
       modo: modoDoCard(c, lidos),
       tempo: pergunta || respondendo ? null : tempoDoCard({ card: c, eventos: lidos, ligadas, partes, historico: perfis }),
     };
@@ -304,7 +316,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
   };
   // `lidos`: the card events, already read (all, or those of the list, DA_LISTA). `comentarios`: the third-party ones waiting for the owner.
   const resumo = (c, lidos, { comentarios, ...mais }) => {
-    const pergunta = perguntaDo(c, lidos), parado = c.estado === "travou" && c.motivo === PARADO_PELO_DONO;
+    const pergunta = perguntaDo(c, lidos), parado = c.estado === "travou" && c.motivo === PARADO_PELO_DONO, espera = esperaDaVez(c, pergunta);
     return {
       numero: c.numero, titulo: c.titulo, repo: c.repo, projeto: c.projeto ?? null, modelo: c.modelo ?? null, modeloNome: nomeDoModeloDoCard(c.modelo), esforco: c.esforco ?? null,
       // The effort changes mid-card (the model does not): those of the card model, while it has not closed.
@@ -314,13 +326,13 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       motivo: c.motivo, retomarEm: c.retomarEm ?? null, pr: c.pr, conversa: c.conversa, atualizado: c.atualizado, agente: c.agente, origem: c.origem ?? null, noChat: nasceuNoChat(c), lugar: lugarNaFila(c),
       // In the queue behind a card that touches the same files: its number.
       esperandoCard: c.estado === "na-fila" ? cardDaEspera(c.motivo) : null,
-      // Why the queue holds it, whatever the reason (place.mjs).
-      espera: c.estado === "na-fila" && ehEspera(c.motivo) ? { frase: c.motivo } : null,
+      // Why it waits: for the heavy turn, with the stage open ({ frase, tipo: "vez" | "folga", desde } in ms), or in the queue, whatever the reason (place.mjs).
+      espera: espera ?? (c.estado === "na-fila" && ehEspera(c.motivo) ? { frase: c.motivo } : null),
       // Stopped by the owner's Stop: the screen says "Stopped" and not "Stuck" (the state is the same: the message or Resume go on).
       parado,
       esperandoVoce: c.estado === "spec-para-aprovar" || c.estado === "travou" || c.estado === "conferir" || pergunta !== null || comentarios.length > 0,
       // progresso { pct, corrigindo, frase }, modo { nivel, motivo, por } and tempo { tipo, ... }: ops/pipeline/progress.mjs and time.mjs.
-      ...andamentoDoCard(c, lidos, { ...mais, pergunta: pergunta !== null, parado }),
+      ...andamentoDoCard(c, lidos, { ...mais, pergunta: pergunta !== null, parado, espera }),
       // Who has the task and what it waits for from the owner (chat-conversation.mjs). `entregou`: the last check that closed, for the ready task to say whom it came from.
       papeis: papeisDe(c, lidos), entregou: lidos.findLast((e) => CONFERENCIAS.includes(e.tipo))?.tipo ?? null,
       acao: acaoDe(c, { pergunta, parado, decidir: c.estado === "travou" && discordanciasAbertas(lidos).length > 0, comentarios: comentarios.length > 0 }),
@@ -434,7 +446,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const segredos = avisos.length ? segredosPadrao() : [];
     const andamento = todos.filter((e) => e.tipo === "andamento" && typeof e.dados?.texto === "string").slice(-MAX_ANDAMENTO);
     const fase = c.estado === "cancelado" ? null : esteira.fase?.(c.numero);
-    const gastos = todos.filter((e) => e.tipo === "gasto").map((e) => e.dados);
+    const gastos = gastosSemEspera(todos);
     // When each report came out: the screen puts it there in the conversation, and what came after stays below it. The round is how many times
     // the stage closed: the screen keeps per round whether the block was open, and the new round with failure opens by itself.
     const fechos = (etapa) => todos.filter((e) => ehFecho(e, etapa));

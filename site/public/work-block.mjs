@@ -129,7 +129,7 @@ const POR_FRASE = {
   'Montando o plano': 'plano', 'Organizando as tarefas': 'plano', 'Olhando a prospecção': 'plano',
   'Chamada ao modelo': 'pensar', 'Buscando lojas no Maps': 'pin', 'Escrevendo um rascunho': 'rasc',
 };
-const ICONE_DA_DECISAO = { esperando: 'relogio', pediu: 'relogio', aceito: 'check', recusado: 'barrado', expirado: 'barrado' };
+const ICONE_DA_DECISAO = { esperando: 'relogio', pediu: 'relogio', aceito: 'check', recusado: 'barrado', expirado: 'barrado', vez: 'relogio' };
 export function iconeDoPasso(p) {
   if (p?.decisao) return ICONE_DA_DECISAO[p.decisao.estado] ?? 'relogio';
   if (p?.ok === false) return 'erro';

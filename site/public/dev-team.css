@@ -6,3 +6,8 @@
 .td-dev { --td: var(--td-dev); }
 .td-reviewer, .td-seguranca { --td: var(--td-reviewer); }
 .td-qa { --td: var(--td-qa); }
+/* A task waiting for its turn to test (turn-wait.mjs): the face goes gray and still, and the reason is written beside it. */
+.na-vez .ag-av { filter: grayscale(1); opacity: .5; }
+.tf-motivo { color: var(--muted); }
+.tf-motivo b { color: var(--ink); font-weight: 650; }
+.tf-aviso { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

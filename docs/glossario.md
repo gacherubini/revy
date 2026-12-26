@@ -30,6 +30,7 @@ Palavras em português que o código e os commits usam. Uma linha cada; o detalh
 | **volta** | Um ciclo Dev + checagem (ou QA, review) dentro do card. | `ops/pipeline/brakes.mjs` |
 | **freios** | Limites que travam o card: voltas, sem progresso, mesma falha. | `ops/pipeline/brakes.mjs` |
 | **tique** | O despachante periódico da esteira. | `ops/pipeline/pipeline.mjs` |
+| **vez pesada** | A vez de rodar testes ou o navegador. As tarefas escrevem código ao mesmo tempo e só essa parte espera, numa fila por instalação. | `ops/pipeline/heavy-turn.mjs` |
 | **abrir o app** | Ligar o que entrou na main e mostrá-lo no navegador, pelo cartão verde do chat. Um por instalação. | `ops/pipeline/open-app.mjs` |
 | **receita do app** | Como o app se prepara e liga (`app.json`): o QA escreve, o merge guarda por repo. | `ops/pipeline/app-recipe.mjs` |
 | **porta dos apps** | O endereço separado do painel em que o app abre; só entra quem o abriu pelo painel. | `site/server/apps-port.mjs` |

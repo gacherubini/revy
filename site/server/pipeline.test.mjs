@@ -11,8 +11,11 @@ import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync
 import { randomUUID } from 'node:crypto';
 import { criarCard, desfazerResposta, evento, lerCard, mudar } from '../../ops/pipeline/cards.mjs';
 import { criarRotasEsteira, ligarDespachante, ligarEsteira, tiqueSeLigado, ROTAS_POST_ESTEIRA, respondendoAoDono } from './pipeline.mjs';
+import { traduzirResposta } from './language.mjs';
 import { pastaEsteira } from '../../ops/common/paths.mjs';
 import { criarEsteira } from '../../ops/pipeline/pipeline.mjs';
+import { ESPEROU, FRASE_DA_ESPERA, SAIU } from '../../ops/pipeline/heavy-turn.mjs';
+import { ESPERA, ehEspera } from '../../ops/pipeline/place.mjs';
 import { criarConversas } from '../../ops/company/conversations.mjs';
 import { bancoDeTeste, semBanco } from '../../ops/tests/database-fixture.mjs';
 import { definirSenha } from '../../ops/people/password.mjs';
@@ -1102,7 +1105,7 @@ test('every POST route switch serves is in list; Conferido reaches pipeline', as
 
 // The new board: what each card says of progress, mode and time, list count and how many queries it does.
 const DEV_LIGADO = { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: false };
-async function comCards(t, linhas) {
+async function comCards(t, linhas, { fase = () => null, vez } = {}) {
   const raiz = await fixture(t), banco = await bancoDeTeste(t, { migrado: true }), consultas = [];
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', tipo: 'desenvolvedor', dono: 'gustavo', esteira: { etapas: DEV_LIGADO, freios: { voltas: 5, semProgresso: 2, mesmaFalha: 3, processos: 2 } } } } }));
   const numeros = [];
@@ -1114,7 +1117,7 @@ async function comCards(t, linhas) {
     numeros.push(c.numero);
   }
   const contado = { ...banco, consultar: (...a) => { consultas.push(a[0]); return banco.consultar(...a); } };
-  const rotas = criarRotasEsteira({ raiz, banco: contado, esteira: { fase: () => null, podeParar: () => false, comentariosPendentes: async () => [] }, claudeCode: {} });
+  const rotas = criarRotasEsteira({ raiz, banco: contado, esteira: { fase, podeParar: () => false, comentariosPendentes: async () => [] }, claudeCode: {}, ...(vez && { vez }) });
   const ler = async () => { consultas.length = 0; return { ...(await rotas.ler('/api/esteira/cards', new URLSearchParams('agente=dev'), { dono: 'gustavo' })), consultas: consultas.length }; };
   const abrir = async (numero) => rotas.ler('/api/esteira/card', new URLSearchParams({ conversa: (await lerCard(banco, numero)).conversa }), { dono: 'gustavo' });
   return { banco, ler, abrir, numeros };
@@ -1430,6 +1433,48 @@ test('conversation: ready PR carries only account and commit of leftover, withou
   const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: {} });
   const r = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
   assert.deepEqual(r.tarefas.map((c) => [c.numero, c.sobras]), [[4, { commit: 'abc', total: 1 }], [5, null]]);
+});
+
+test('heavy turn: list and open card say why and since when, in both languages, and the sentence ends with the wait', { skip: semBanco }, async (t) => {
+  // A card waiting to start since before the CPU stopped counting there holds the old sentence.
+  const FOLGA_ANTIGA = 'Esperando folga: o computador está com pouca memória livre ou muito ocupado.';
+  assert.ok(ehEspera(ESPERA.folga)); assert.doesNotMatch(ESPERA.folga, /ocupado/);
+  const T0 = Date.parse('2026-12-20T10:00:00Z'), situacoes = new Map(), dev = { estado: 'fazendo', etapa: 'dev', nivel: 'normal', eventos: [['etapa', { etapa: 'dev' }], [ESPEROU, { motivo: 'vez' }, 5]] };
+  const { banco, ler, abrir, numeros: [a, b, c, d, e] } = await comCards(t, [dev, { ...dev, etapa: 'qa' }, { ...dev, eventos: [...dev.eventos, ['pergunta', { id: 'p', perguntas: [] }, 6]] }, { estado: 'na-fila', etapa: 'grill', motivo: FOLGA_ANTIGA }, dev],
+    { vez: { situacao: (n) => situacoes.get(n) ?? null } });
+  await banco.consultar('update esteira_cards set criado = $1', [new Date(T0)]);
+  const antes = (await ler()).cards;
+  assert.ok(antes.filter((x) => x.numero !== d).every((x) => x.espera === null));
+  situacoes.set(a, { espera: 'vez', desde: T0 }).set(b, { espera: 'folga', desde: T0 + 1000 }).set(c, { espera: 'vez', desde: T0 }).set(e, { com: true });
+  const durante = (await ler()).cards, um = await abrir(a);
+  const [va, vb, vc, vd, ve] = durante;
+  assert.deepEqual([va.espera, vb.espera], [{ frase: FRASE_DA_ESPERA.vez, tipo: 'vez', desde: T0 }, { frase: FRASE_DA_ESPERA.folga, tipo: 'folga', desde: T0 + 1000 }]);
+  assert.deepEqual([va.progresso, vb.progresso], [{ ...antes[0].progresso, frase: FRASE_DA_ESPERA.vez }, { ...antes[1].progresso, frase: FRASE_DA_ESPERA.folga }]);
+  assert.deepEqual([vc.espera, vc.progresso.frase], [null, 'Esperando a sua resposta']);
+  assert.deepEqual([vd, ve], [antes[3], antes[4]], 'in the queue, or with the turn, as before');
+  assert.equal(vd.espera.tipo, undefined); assert.ok(vd.espera.frase);
+  assert.deepEqual([um.card.espera, um.card.progresso], [va.espera, va.progresso]);
+  assert.deepEqual([um.timeStrip.pieces.at(-1).role, um.timeStrip.pieces.at(-1).what, um.timeStrip.running], ['idle', 'turn', true]);
+  const ingles = traduzirResposta('en', '/api/esteira/cards', { cards: durante });
+  assert.deepEqual(ingles.cards.slice(0, 2).map((x) => [x.espera.frase, x.progresso.frase]), [Array(2).fill('Waiting for its turn to test: another task is testing right now.'), Array(2).fill('Waiting for room to test: the computer is low on free memory or very busy.')]);
+  assert.equal(ingles.cards[3].espera.frase, 'Waiting for room: this computer is low on memory or very busy.');
+  situacoes.set(b, { espera: 'folga', desde: Date.now() }).set(a, { espera: 'vez', desde: Date.now() });
+  assert.deepEqual((await ler()).cards.slice(0, 2).map((x) => x.espera?.tipo ?? null), ['vez', null], 'the second of measuring does not flash');
+  situacoes.clear(); await evento(banco, a, SAIU, { chegou: true });
+  assert.deepEqual((await ler()).cards[0].progresso, antes[0].progresso);
+});
+
+test('heavy turn: the spend of the open card does not count the wait inside the process; a ready PR waits only while it goes to main', { skip: semBanco }, async (t) => {
+  let fase = null;
+  const { ler, abrir, numeros } = await comCards(t, [
+    { estado: 'fazendo', etapa: 'dev', nivel: 'normal', eventos: [['etapa', { etapa: 'dev' }], [ESPEROU, { motivo: 'folga' }, 10], [SAIU, { chegou: true }, 25], ['gasto', { etapa: 'dev', ms: 30 * 60_000, entrada: 1, cacheLido: 0, cacheEscrito: 0, saida: 1 }, 30]] },
+    { estado: 'pr-pronta', etapa: 'review', nivel: 'normal', pr: 'https://github.com/a/b/pull/1', eventos: [['pr', { pr: 'x' }]] },
+  ], { fase: (n) => (n === 2 ? fase : null), vez: { situacao: (n) => (n === 2 ? { espera: 'vez', desde: 1 } : null) } });
+  const um = await abrir(numeros[0]);
+  assert.deepEqual([um.gasto.ms, um.gastoPorEtapa[0].ms], [15 * 60_000, 15 * 60_000]);
+  assert.equal((await ler()).cards[1].espera, null);
+  fase = { nome: 'main', texto: 'Juntando', desde: 1 };
+  assert.equal((await ler()).cards[1].espera.tipo, 'vez');
 });
 
 // Switching Claude account, with real pipeline and database: screen fields, menu with usage and who may.

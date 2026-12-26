@@ -93,7 +93,8 @@ const comoObjeto = (lista) => Object.fromEntries(ETAPAS.map((e) => [e, lista.inc
 // { pct, corrigindo, frase }. `partes`: how many the plan has today (lerTickets of spec.md), or null. `pesos(nivel)`: each stage's weight.
 // `ligadas`: only counts until the first `etapa` event that says its own (old card). Whoever shows the bar does not pass the current Configure
 // here: it changes mid-card and would pull it back.
-// `fase`: the server phase name (voice.mjs); `pergunta`, `parado`, `respondendo`: what the route already knows of the card.
+// `fase`: the server phase name (voice.mjs); `pergunta`, `parado`, `respondendo`: what the route already knows of the card. `espera`: the sentence of a
+// card waiting for the heavy turn now: only the sentence changes, the bar stays.
 export function progressoDoCard({ card, eventos = [], ligadas, partes: total = null, pesos = () => PESOS, proxima = proximasEtapas, agora = Date.now(), ...mais }) {
   const niveis = eventos.filter((e) => e.tipo === "nivel");
   let nivel = niveis.length ? niveis[0].dados?.de ?? card.nivel : card.nivel;
@@ -145,8 +146,9 @@ const DO_ESTADO = {
   feito: tx("Pronto"), cancelado: tx("Cancelado"),
 };
 // In Portuguese: whoever answers the request puts it in the person's language (traduzirResposta, site/server/language.mjs, field `frase`).
-function fraseDoCard({ card, eventos, partes, volta, agora, fase = null, pergunta = false, parado = false, respondendo = false }) {
+function fraseDoCard({ card, eventos, partes, volta, agora, fase = null, pergunta = false, parado = false, respondendo = false, espera = null }) {
   if (pergunta) return tx("Esperando a sua resposta");
+  if (espera) return espera;
   if (card.estado === "travou") return parado ? tx("Parado por você") : tx("Travou e precisa de você");
   if (DO_ESTADO[card.estado]) return DO_ESTADO[card.estado];
   if (card.estado === "na-fila") {

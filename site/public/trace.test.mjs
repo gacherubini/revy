@@ -311,3 +311,11 @@ test('turnoGravavel: turn read from engine carries requests, its Trace does not 
   assert.deepEqual([m.passos[0].sim, m.passos[0].barrado], [id, true]);
   assert.equal(montarTrace(m).numeros.find((n) => n.chave === 'erros').valor, '0');
 });
+
+test('heavy turn: the refused command is a wait in the Trace, with only the sentence', () => {
+  const saida = 'PreToolUse:mcp__navegador__browser_navigate hook error: ["/srv/exemplo/bin/node" "/srv/exemplo/heavy-hook.mjs" --pasta "/srv/exemplo/x"]: O painel não respondeu ao pedido da vez de testar. Não rodei.';
+  const m = turnoGravavel({ desde: 1000, fim: 9000, eventos: [{ tipo: 'inicio', t: 1000 }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Abrindo a página', t: 2000 }, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Abrindo a página', desde: 2000, ms: 3000, ok: false, saida }] });
+  const [linha] = montarTrace(m).linhas;
+  assert.deepEqual([linha.tipo, linha.ok, linha.saida], ['espera', true, 'O painel não respondeu ao pedido da vez de testar. Não rodei.']);
+  assert.doesNotMatch(JSON.stringify(montarTrace(m)), /srv|hook/);
+});
