@@ -1107,6 +1107,28 @@ test('mandarNaPadrao: push refused on main returns { erro }, without draft PR', 
   assert.equal(comando(gh, 'pr', 'create').length, 0); assert.equal(comando(gh, 'pr', 'close').length, 0);
 });
 
+test('mandarNaPadrao: refused after main moved, the card goes back to the commit of its PR: the next send works, and so does another delivery', async (t) => {
+  const { origem, cl, c } = entrega(t), CLIENTE_DA_MAIN = { esteira: { donosMain: ['gustavocardoso'], orgsBarradas: [] } };
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), '1\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  assert.ok((await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' })).pr);
+  const daPR = git(p.cwd, 'rev-parse', 'HEAD'), outro = join(c.tmp, 'outro-main');
+  git(c.tmp, 'clone', '-q', origem, outro); git(outro, 'config', 'user.email', 'o@x.invalid'); git(outro, 'config', 'user.name', 'o'); git(outro, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(outro, 'n.txt'), 'n\n'); git(outro, 'add', '-A'); git(outro, 'commit', '-q', '-m', 'main moves'); git(outro, 'push', '-q', 'origin', 'main');
+  const hook = join(origem, 'hooks', 'pre-receive'), recusar = () => writeFileSync(hook, '#!/bin/sh\necho "fora do ar" >&2; exit 1\n', { mode: 0o755 });
+  recusar();
+  assert.match((await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE_DA_MAIN })).erro, /recusou/);
+  rmSync(hook);
+  assert.equal(git(p.cwd, 'rev-parse', 'HEAD'), daPR); assert.equal(git(p.cwd, 'rev-parse', '--abbrev-ref', 'HEAD'), p.branch); assert.equal(git(p.cwd, 'status', '--porcelain'), '');
+  assert.equal(await cl.soOCommit({ conversa: CONVERSA, commit: daPR }), true);
+  // Another round of the Dev into the same PR is not refused as a branch that moved.
+  writeFileSync(join(p.cwd, 'm.txt'), '2\n'); await cl.commitarCard({ conversa: CONVERSA, resumo: 'Change m' });
+  assert.ok((await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' })).pr);
+  assert.equal((await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE_DA_MAIN })).main, 'main');
+  assert.equal(git(origem, 'show', 'main:m.txt'), '2'); assert.equal(git(origem, 'show', 'main:n.txt'), 'n');
+});
+
 test('entregarCard on brain: uses brain origin, without gate or merge', async (t) => {
   const c = tudo(t);
   const origem = join(c.tmp, 'brain-origin.git'); mkdirSync(origem); git(origem, 'init', '-q', '--bare', '-b', 'main');
