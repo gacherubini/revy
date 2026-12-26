@@ -8,13 +8,15 @@ import { GB, RESERVA, cabeMais } from "./resources.mjs";
 // ops/operations/measure-memory.mjs reads the real peaks; the measurement may lower the results below, never raise them past the targets
 // (16 GB: 4 to 5 tasks and 1 or 2 heavy; 32 GB: 8 or more and 3 or 4 heavy).
 const PARA_O_SISTEMA = 4; // GB: system, gateway, dashboard, database and shared browser
-const POR_TAREFA = 1.5; // GB: two `claude` at the largest peak seen (0.7), because the review runs both sides together
+export const POR_TAREFA = 1.5 * GB; // the light-task cost: two `claude` at the largest peak seen (0.7), because the review runs both sides together
 const POR_PESADA_GB = 2.5; // GB: the memory cap each check has on Linux with systemd (CLAUDE_MEMORIA_MAX)
 const POR_GRUPO = 6; // GB beyond the system's for each heavy turn: its own 2.5, and the rest for light tasks
 const NUCLEOS_POR_PESADA = 2; // each check already runs 2 test files together
 const MAX_TAREFAS = 10;
 // Besides the tasks: one slot for the chat and one for the stage with the owner.
 const VAGAS_A_MAIS = 2;
+// The most `claude` processes the calculation can ask for: what CLAUDE_PROCESSOS_MAX accepts by hand (slots.mjs).
+export const MAX_PROCESSOS = MAX_TAREFAS + VAGAS_A_MAIS;
 
 // The switch for 2 tasks with 1 heavy turn on an 8 GB computer. OFF until the real measurement leaves 1.5 GB free with 2 tasks and 1
 // testing, without swap growing or a process killed. Turning it on changes only computers the calculation gives 1 task and that have 8 GB.
@@ -29,7 +31,7 @@ export function limitesDaMaquina(medida, { teto, duasCom8 = DUAS_TAREFAS_COM_8_G
     // The system keeps a piece for itself: a server sold as 8 GB reports about 7.6, and a 16 GB one about 15.x. Rounding up gives the size sold.
     const gb = Math.ceil(medida.total / GB), sobra = gb - PARA_O_SISTEMA, grupos = Math.max(1, sobra / POR_GRUPO);
     // `grupos` keeps its fraction here: rounded, a 16 GB computer would get fewer tasks than a 15 GB one. Cores stay out of the tasks.
-    tarefas = Math.min(MAX_TAREFAS, Math.max(duasCom8 && gb >= 8 ? 2 : 1, Math.floor((sobra - grupos * POR_PESADA_GB) / POR_TAREFA)));
+    tarefas = Math.min(MAX_TAREFAS, Math.max(duasCom8 && gb >= 8 ? 2 : 1, Math.floor((sobra - grupos * POR_PESADA_GB) / (POR_TAREFA / GB))));
     pesadas = Math.max(1, Math.min(Math.floor(grupos), Math.floor(medida.nucleos / NUCLEOS_POR_PESADA)));
   }
   if (Number.isInteger(teto) && teto >= 1) tarefas = Math.min(tarefas, teto);

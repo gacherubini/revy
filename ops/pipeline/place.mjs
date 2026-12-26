@@ -1,26 +1,15 @@
-// How many cards move at once in the background and which cannot move together. Pure functions; resources.mjs measures and
-// despacharFila (pipeline.mjs) decides.
+// Is there room for one more background card now, and which ones cannot move together. Pure functions; resources.mjs measures,
+// machine-limits.mjs says how many this computer takes and despacharFila (pipeline.mjs) decides.
 import { tx } from "../../site/public/language.mjs";
-import { GB } from "./resources.mjs";
+import { POR_TAREFA } from "./machine-limits.mjs";
+import { cabeMais } from "./resources.mjs";
 
-// What a background card asks at its worst moment: `claude`, the repo tests and the QA browser.
-const POR_CARD = 3 * GB, LIVRE_PARA_O_RESTO = 2 * GB;
-// The computer size each extra card requires, after what stays for the system, dashboard and database.
-const DA_MAQUINA_POR_CARD = 5 * GB, DA_MAQUINA_PARA_O_RESTO = 4 * GB, NUCLEOS_POR_CARD = 2;
-// Above this the computer is already busy with something else (0 to 1).
-const CPU_OCUPADA = 0.7;
 // A card that just started does not yet use the memory it will use: another only starts after this.
 export const ENTRE_PARTIDAS = 45_000;
 
-// The maximum of background cards on this computer: 1 with 8 GB, 2 with 16 GB, and the `teto` (freios.processos) on a 32 GB one.
-// Without a measure, 1, as it always was.
-export function tetoDeCards(r, teto) {
-  if (!Number.isFinite(r?.total) || !Number.isFinite(r?.nucleos)) return 1;
-  const cabem = Math.min(Math.floor((r.total - DA_MAQUINA_PARA_O_RESTO) / DA_MAQUINA_POR_CARD), Math.floor(r.nucleos / NUCLEOS_POR_CARD), teto);
-  return Math.max(1, cabem);
-}
-// Is there room now for one more, besides those already moving? Without a measure, no.
-export const cabeOutroCard = (r) => Number.isFinite(r?.livre) && r.livre - LIVRE_PARA_O_RESTO >= POR_CARD && Number.isFinite(r.cpu) && r.cpu <= CPU_OCUPADA;
+// Is there memory now for one more card writing code? The CPU does not count: another card's tests fill it, and writing code does not need it.
+// Tests and browser ask for their own room (heavy-turn.mjs). Without a measure, no.
+export const cabeOutroCard = (r) => cabeMais(r, 1, { cada: POR_TAREFA });
 
 // The files a plan cites: a path with folder and extension, anywhere in the text, or a loose name between backticks (package.json).
 const COM_PASTA = /(?:[\w@.()[\]-]+\/)+[\w@.()[\]-]*\.[A-Za-z]\w{0,9}\b/g;

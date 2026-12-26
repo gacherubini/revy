@@ -23,6 +23,23 @@ export const FRASE_DA_ESPERA = Object.freeze({
 // The card's diary. ESPEROU opens a wait, { motivo: "vez" | "folga" }, and comes again if the reason changes; SAIU closes it, { chegou }: true when
 // the turn came, false when the card left the queue without it. Who gets the turn at once writes neither.
 export const ESPEROU = "espera-da-vez", SAIU = "fim-da-espera";
+// The `aoMudar` that writes this diary through `gravar(numero, tipo, dados)`. One write at a time per card, in the order things happened.
+export function criarDiarioDaVez(gravar) {
+  const esperando = new Set(), escritas = new Map(); // numero -> the last write
+  const escrever = (numero, tipo, dados) => {
+    const esta = (escritas.get(numero) ?? Promise.resolve()).then(() => gravar(numero, tipo, dados))
+      .catch((e) => console.error(`esteira: a espera do card ${numero} não foi para o diário: ${e?.message ?? e}`))
+      .then(() => { if (escritas.get(numero) === esta) escritas.delete(numero); });
+    escritas.set(numero, esta);
+    return esta;
+  };
+  return (numero, s) => {
+    if (s?.espera) { esperando.add(numero); return escrever(numero, ESPEROU, { motivo: s.espera }); }
+    return esperando.delete(numero) ? escrever(numero, SAIU, { chegou: s?.com === true }) : undefined;
+  };
+}
+// The diary has a wait nobody closed: the dashboard died with the card in the queue.
+export const esperaAberta = (lidos) => lidos.findLast((e) => e.tipo === ESPEROU || e.tipo === SAIU)?.tipo === ESPEROU;
 
 const cancelado = () => Object.assign(new Error("cancelado"), { cancelado: true });
 
@@ -48,9 +65,11 @@ export function criarVezPesada({ limite, medir, agora = Date.now, aoMudar = () =
     avisar(v.numero, { com: true });
     for (const [p, s] of soltar) if (v.pedidos.has(p)) p.entregar(s); else s(); // aborted inside the notice
   }
-  // Tells why the queue waits, only to those whose reason changed.
+  // Tells why the queue waits, only to those whose reason changed. With a place left and the measure not back yet there is nothing to tell:
+  // the turn may come right now.
   function explicar() {
-    const espera = donos.size >= maximo() ? "vez" : "folga";
+    const espera = donos.size >= maximo() ? "vez" : relogio ? "folga" : null;
+    if (!espera) return;
     for (const v of [...fila]) if (v.espera !== espera) { v.espera = espera; avisar(v.numero, { espera, desde: v.desde }); }
   }
   function andar() {
@@ -105,7 +124,7 @@ export function criarVezPesada({ limite, medir, agora = Date.now, aoMudar = () =
   function situacao(numero) {
     if (donos.has(numero)) return { com: true };
     const v = naFila(numero);
-    return v ? { espera: v.espera, desde: v.desde } : null;
+    return v ? { espera: v.espera ?? "folga", desde: v.desde } : null;
   }
   return { pedir, situacao, largar };
 }

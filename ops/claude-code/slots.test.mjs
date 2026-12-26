@@ -22,16 +22,19 @@ test("without maximum (Infinity) never refuses", () => {
   for (let i = 0; i < 50; i++) assert.ok(v.tentar());
   assert.ok(v.livres() >= 1);
 });
-test("maximoDeProcessos: default 3 (5 on 32 GB computer); invalid takes default", () => {
-  const oito = 8 * 1024 ** 3;
-  assert.equal(maximoDeProcessos({}, 4 * oito), 5);
-  assert.equal(maximoDeProcessos({}, oito), 3);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "0" }, oito), 3);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "11" }, oito), 3);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "2.5" }, oito), 3);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "abc" }, oito), 3);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "5" }), 5);
-  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "10" }), 10);
+test("maximoDeProcessos: what the computer takes, with one slot for the chat and one for the owner's stage; the hand-written number wins", () => {
+  const maquina = (gb, nucleos = 8) => ({ total: gb * 1024 ** 3, nucleos });
+  assert.deepEqual([null, maquina(8), maquina(16), maquina(32)].map((m) => maximoDeProcessos({}, m)), [3, 3, 6, 12]);
+  for (const invalido of ["0", "13", "2.5", "abc", ""]) assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: invalido }, maquina(8)), 3, invalido);
+  for (const n of [1, 2, 5, 10, 12]) assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: String(n) }, maquina(8)), n);
+  assert.equal(maximoDeProcessos({ CLAUDE_PROCESSOS_MAX: "2" }, maquina(32)), 2);
+});
+test("a maximum that is only known later is read at each try", () => {
+  let maximo = 1;
+  const v = criarVagas({ maximo: () => maximo }); v.tentar();
+  assert.equal(v.tentar(), null);
+  maximo = 2;
+  assert.equal(v.livres(), 1); assert.ok(v.tentar());
 });
 test("esperarVaga: takes at once when slot free", async () => {
   const v = criarVagas({ maximo: 1 });

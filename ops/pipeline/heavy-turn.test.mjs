@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REMEDIR_MS, PRAZO_DA_MEDIDA_MS, RECENTE_MS, criarVezPesada } from "./heavy-turn.mjs";
+import { ESPEROU, REMEDIR_MS, PRAZO_DA_MEDIDA_MS, RECENTE_MS, SAIU, criarDiarioDaVez, criarVezPesada, esperaAberta } from "./heavy-turn.mjs";
 import { GB } from "./resources.mjs";
 
 const FOLGA = { livre: 40 * GB, cpu: 0.1 }, APERTO = { livre: 1 * GB, cpu: 0.1 };
@@ -210,4 +210,39 @@ test("a request aborted inside the notice does not keep the turn", async () => {
   await assert.rejects(abortado, { cancelado: true });
   (await outro)();
   await tres;
+});
+
+test("with room, the second turn comes without telling a wait; only a measure that says no tells it", async (t) => {
+  const { vez, m, pedir, passar } = montar(t, { limite: 2 });
+  await pedir(1);
+  pedir(2);
+  assert.equal(vez.situacao(2).espera, "folga", "ainda na fila: o card é de alguém");
+  await assentar();
+  assert.deepEqual(m.mudancas, [[1, "com"], [2, "com"]]);
+  vez.largar(2); m.medida = APERTO;
+  pedir(3); await assentar();
+  assert.deepEqual(m.mudancas.at(-1), [3, "folga"]);
+  m.medida = FOLGA; await passar(REMEDIR_MS);
+  assert.deepEqual(m.mudancas.at(-1), [3, "com"]);
+});
+
+test("diary: a wait opens and closes, in order per card even with a slow or failing write; a turn given at once writes nothing", async () => {
+  const escritas = [], portoes = [];
+  const aoMudar = criarDiarioDaVez(async (numero, tipo, dados) => {
+    if (dados.motivo === "vez") await new Promise((ok) => portoes.push(ok));
+    if (dados.motivo === "folga") throw new Error("banco fora");
+    escritas.push([numero, tipo, dados]);
+  });
+  aoMudar(1, { com: true }); aoMudar(1, null);
+  aoMudar(2, { espera: "vez", desde: 0 }); aoMudar(2, { espera: "folga", desde: 0 }); aoMudar(2, { com: true }); aoMudar(2, null);
+  aoMudar(3, { espera: "vez", desde: 0 });
+  const fim = aoMudar(3, null);
+  await assentar();
+  assert.deepEqual(escritas, [], "o fim espera o começo gravar");
+  portoes.forEach((abrir) => abrir()); await fim; await assentar();
+  assert.deepEqual(escritas.filter(([n]) => n === 2), [[2, ESPEROU, { motivo: "vez" }], [2, SAIU, { chegou: true }]]);
+  assert.deepEqual(escritas.filter(([n]) => n === 3), [[3, ESPEROU, { motivo: "vez" }], [3, SAIU, { chegou: false }]]);
+  assert.equal(escritas.length, 4);
+  const lidos = (...tipos) => tipos.map((tipo) => ({ tipo }));
+  assert.deepEqual([lidos(), lidos(ESPEROU, "gasto"), lidos(ESPEROU, SAIU), lidos(ESPEROU, SAIU, ESPEROU)].map(esperaAberta), [false, true, false, true]);
 });
