@@ -126,7 +126,7 @@ It can't reach your computer's folders or control Docker: neither is mounted in 
 To turn it off:
 
 ```sh
-docker compose exec revy revy terminal desligar    # ligar turns it back on
+docker compose exec revy revy terminal off    # "on" turns it back on
 docker compose restart revy
 ```
 
