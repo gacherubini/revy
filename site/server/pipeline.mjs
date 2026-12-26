@@ -212,13 +212,15 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
 
 // `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operations/deploy-state.mjs); without it there is no "Publish now".
 // `vez`: the queue of the heavy turn (ops/pipeline/heavy-turn.mjs), the same the pipeline uses; without it no card waits for it.
+// Measuring the computer already counts as `folga`, for about a second before the turn comes: a wait this short is not shown.
+const MEDINDO_MS = 2000;
 export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null, vez = null }) {
   // The wait of a card for its turn to test, read live from the queue: { frase, tipo, desde }, or null. With a question open, the question is what counts.
   // A ready PR only waits while it goes to main.
   const esperaDaVez = (c, pergunta) => {
     if (pergunta || !(["fazendo", "grill"].includes(c.estado) || esteira.fase?.(c.numero)?.nome === "main")) return null;
     const s = vez?.situacao(c.numero), frase = FRASE_DA_ESPERA[s?.espera];
-    return frase ? { frase, tipo: s.espera, desde: s.desde } : null;
+    return frase && !(s.espera === "folga" && Date.now() - s.desde < MEDINDO_MS) ? { frase, tipo: s.espera, desde: s.desde } : null;
   };
   // The commit of the card that went into the engine main and is not live yet; otherwise null (another repo goes through another deploy).
   const commitNoDeploy = async (c, todos) => {
