@@ -10,7 +10,7 @@ const garantirClone = (o) => garantirCloneCru({ ...VPS, ...o });
 const pastaDoRepo = (s, o = {}) => pastaDoRepoCru(s, { soLeitura: VPS.soLeitura, ...o });
 const prepararBase = (o) => prepararBaseCru({ slug: UB, ...o });
 const atualizarRepoTravado = (o) => atualizarSoLeitura({ slug: UB, ...o });
-import { TRAVAS_GIT } from './git-seguro.mjs';
+import { TRAVAS_GIT } from './safe-git.mjs';
 import { join, resolve } from 'node:path';
 
 const apelidos = { 'caixa-de-ferramentas': { repo: 'AcmeLabs/caixa-de-ferramentas', apelidos: ['caixa'] }, crm: { repo: 'gustavocardoso/loja-virtual', apelidos: ['crm'] } };

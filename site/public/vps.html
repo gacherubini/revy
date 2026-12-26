@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tela · Revy Agents</title>
+<script src="/theme.js"></script>
+<script type="module" src="/refresh.mjs"></script>
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-apple.png">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/vps.css">
+<link rel="modulepreload" href="/tela/core/rfb.js">
+<script type="module" src="/vps.js"></script>
+</head>
+<body class="editor-page">
+<a class="skip" href="#vps-tela">Ir para a tela</a>
+<!--trilho-->
+<main class="vps vidro" aria-busy="true">
+<img id="vps-quadro" class="vps-quadro" alt="" hidden>
+<div id="vps-tela" class="vps-tela"></div>
+<span id="vps-reconectando" class="vps-reconectando" role="status" hidden>Reconectando…</span>
+<div id="vps-carregando" class="vps-carregando" role="status"><span class="vps-marca"><img src="/brand.svg" alt=""></span>Conectando à tela…</div>
+<p id="vps-aviso" class="vps-aviso" role="alert" hidden></p>
+</main>
+</body>
+</html>

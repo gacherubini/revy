@@ -1,0 +1,376 @@
+/* Common dashboard shell: tokens, glass and the sidebar. Home adds dashboard.css;
+   Conversation and the skill editor add their own CSS and the .editor-page block from here. */
+@import url(/revy-tokens.css);
+@font-face{font-family:Manrope;src:url(/fonts/manrope.ttf);font-weight:200 800;font-display:swap}
+@font-face{font-family:Sora;src:url(/fonts/sora.ttf);font-weight:100 800;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono.ttf);font-weight:100 800;font-display:swap}
+/* Colors and fonts come from revy-tokens.css (brand copy: do not edit, update the copy). Here only the roles the
+   dashboard needs beyond the brand's, and the old dashboard names pointing to them. Light theme: <html data-theme="light">. */
+:root{color-scheme:dark;--hover:var(--revy-linha);--poco:var(--bg);--line-forte:var(--revy-chumbo);
+  --ink:var(--text);--muted:var(--text-muted);--azul:var(--brand);--acao:var(--accent);--claro:var(--text);--gelo:var(--focus);
+  --cyan:var(--text-muted);--green:var(--ok);--amber:var(--warn);--red:var(--error);
+  --mono:var(--font-mono);--mola:var(--ease)}
+[data-theme=light]{color-scheme:light;--hover:var(--revy-fumaca);--line-forte:var(--revy-prata)}
+/* The only alert color of Settings and the bar: only "Acts on its own". */
+:root{--perigo:#D92D20;--perigo-txt:#FF8D80;--perigo-fundo:#2A1210;--perigo-linha:#7A2A22}
+[data-theme=light]{--perigo:#C6241A;--perigo-txt:#B42318;--perigo-fundo:#FDECEA;--perigo-linha:#EFA9A2}
+*{scrollbar-width:thin;scrollbar-color:var(--line-forte) transparent}
+::selection{color:var(--bg);background:var(--gelo)}
+:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
+.skip{position:fixed;top:-100px;left:16px;padding:14px;z-index:20;background:var(--surface);border:1px solid var(--gelo);border-radius:8px}.skip:focus{top:12px}
+.vidro{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line)}
+.rotulo{font:600 12px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+
+/* Sidebar: one, glued to the left edge, top to bottom, on every page (rail.html). Measured over
+   --fs × .88 (the A− / A+ of theme.js): grows with the chat text. --sb-ocupa is what the page content opens
+   on the left: the whole bar, or the icon strip when it is collapsed (sb-fechada class on <html>).
+   Everything with an icon or face centers it in a --sb-cel wide column, the same in both states: on collapsing, the
+   text vanishes and icons stay where they were. */
+:root{--sb-fs:calc(var(--fs,17px) * .88);--sb-l:calc(var(--sb-fs) * 17.6);--sb-trilho:calc(var(--sb-fs) * 4.27);--sb-ocupa:var(--sb-l)}
+[data-theme=light] .so-escuro,:root:not([data-theme=light]) .so-claro{display:none}
+.sb{--sb-cel:2.67em;box-sizing:border-box;position:fixed;z-index:12;top:0;bottom:0;left:0;display:flex;flex-direction:column;width:var(--sb-l);padding:.8em;background:var(--surface);border-right:1px solid var(--line);color:var(--ink);font:500 var(--sb-fs)/1.35 Manrope,system-ui,sans-serif;transition:transform .24s var(--mola),visibility 0s}
+.sb *{box-sizing:border-box}
+.sb [hidden]{display:none!important}
+/* No :where: the editor pages button (:where(.editor-page) button, further below) cannot leak into the bar. */
+.sb button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer;min-height:0;padding:0;text-align:left}
+.sb button:hover{border-color:transparent}
+.sb a{color:inherit;text-decoration:none}
+.sb :is(button,a):focus-visible{outline:2px solid var(--gelo);outline-offset:-2px;border-radius:.55em}
+.sb svg{width:1.33em;height:1.33em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.eu-menu svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sb-topo{display:flex;align-items:center;padding:0 0 .55em}
+.sb-marca{flex:none;display:grid;place-items:center;width:var(--sb-cel);height:var(--sb-cel)}
+.sb-marca svg{display:block;width:1.45em;height:1.45em;color:var(--brand);stroke:none}
+.sb-topo b{font:650 1.12em/1 Sora,Manrope,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.sb .sb-ico{display:grid;place-items:center;width:var(--sb-cel);height:var(--sb-cel);margin-left:auto;border-radius:.65em;color:var(--muted)}
+.sb .sb-ico:hover{background:var(--hover);color:var(--ink)}
+.sb .sb-fechar{display:none}
+.sb .sb-nova{display:flex;align-items:center;width:100%;min-height:2.93em;padding:0 .6em 0 0;border:1px solid var(--line);border-radius:.65em;background:var(--bg);font-weight:650}
+.sb .sb-nova:hover{border-color:var(--line-forte);background:var(--bg)}
+.sb .sb-nova svg{margin:0 calc(.67em - 1px)}
+.sb-nova span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-nova kbd{flex:none;font:500 .78em Manrope,sans-serif;color:var(--muted);border:1px solid var(--line);border-radius:.4em;padding:.05em .38em}
+/* Sections and agents scroll together when they do not fit; top and foot stay still. */
+.sb-meio{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;margin:.45em -.55em 0;padding:0 .55em .6em}
+.sb-secoes{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;padding-bottom:.45em;border-bottom:1px solid var(--line)}
+.sb-secoes a{display:flex;align-items:center;min-height:var(--sb-cel);padding:0 .5em 0 0;border-radius:.6em;font-weight:550;transition:background .2s}
+.sb-secoes a svg{margin:0 .67em;color:var(--muted)}
+.sb-secoes a:hover{background:var(--hover)}
+.sb-secoes a[aria-current=page]{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:650}
+.sb-secoes a[aria-current=page] svg{color:var(--ink)}
+/* The Agents group: the server delivers it empty; the screen paints the list (until then, it stays hidden). */
+.sb-agentes{padding-top:.2em}
+.sb-agentes:has(.sb-lista:empty){display:none}
+/* .sb .sb-rotulo: stronger than the page h2 (.casa h2 of dashboard.css left "Agents" at 20px in Connections and Team). */
+.sb .sb-rotulo,.sb-rotulo{margin:.8em .67em .35em;font-size:.84em;font-weight:650;letter-spacing:normal;line-height:normal;color:var(--muted)}
+.sb-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+.sb-ag{position:relative;min-width:0}
+.sb-ag-link{display:flex;align-items:center;min-height:2.93em;padding:0 .5em 0 0;border-radius:.65em;transition:background .2s}
+.sb-ag-link:hover{background:var(--hover)}
+.sb-ag-link[aria-current=true]{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:650}
+.sb-ag-nome{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The open agent takes the arrow of its conversations: down, open; sideways, collapsed. */
+.sb-ag-link[aria-expanded]::after{content:"";flex:none;width:.4em;height:.4em;margin:0 .4em 0 .15em;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-.12em) rotate(45deg);transition:transform .2s}
+.sb-ag-link[aria-expanded=false]::after{transform:rotate(-45deg)}
+/* The face: the circle in the character color, as in Team (the same colors as the bell). */
+.sb-av{flex:none;display:block;width:1.87em;height:1.87em;margin:0 .4em;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c,#2B2B2B) 17%,var(--surface))}
+:root:not([data-theme=light]) .sb-av{background:color-mix(in srgb,var(--c,#2B2B2B) 58%,var(--surface))}
+:root:not([data-theme=light]) .sb .cor-revy .sb-av{background:#3A3A3A}
+.sb-av img{display:block;width:100%;height:100%;object-fit:cover}
+.sb .cor-revy{--c:#2B2B2B}.sb .cor-trabalho{--c:#B44A12}.sb .cor-divulgacao{--c:#5A2CA0}.sb .cor-financas{--c:#1B6A3F}.sb .cor-agenda{--c:#A05208}
+.sb .cor-vendas{--c:#2F7034}.sb .cor-atendimento{--c:#1F4FA8}.sb .cor-carreira{--c:#2A3F86}.sb .cor-prospeccao{--c:#7C2C8C}.sb .cor-ideias{--c:#7D5A00}
+.sb .cor-saude{--c:#3F6212}.sb .cor-professor{--c:#8F1D1D}.sb .cor-advogado{--c:#4A0F20}.sb .cor-medico{--c:#2B7A9B}.sb .cor-chef{--c:#8A5A2B}.sb .cor-viagem{--c:#0E6E73}.sb .cor-designer{--c:#A3285F}.sb .cor-dados{--c:#8F6400}.sb .cor-economias{--c:#1D3FB8}
+/* Acts on its own: a small triangle, the only alert color of the bar. */
+.sb-so{flex:none;width:1.2em;height:1.2em;margin-right:.6em;color:var(--perigo-txt)}
+.sb-so svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* State signals: working (green with wave) and waiting for your yes (amber with the number). */
+.sb-sinal{flex:none;display:grid;place-items:center;margin-right:.65em}
+.sb-sinal[data-sinal=trabalhando]{width:.55em;height:.55em;border-radius:50%;background:var(--ok);animation:sb-onda 1.6s ease-out infinite}
+.sb-sinal[data-sinal=espera]{min-width:1.6em;height:1.6em;padding:0 .45em;border-radius:99px;background:var(--amber);color:var(--bg);font-size:.78em;font-weight:700;font-variant-numeric:tabular-nums}
+@keyframes sb-onda{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}80%,100%{box-shadow:0 0 0 .5em transparent}}
+@media (prefers-reduced-motion:reduce){.sb-sinal{animation:none}.sb-ag-link[aria-expanded]::after{transition:none}}
+/* Foot: the subscription limits (limits-card.mjs, the same items, side by side) and the person, which opens today's menu. */
+.sb-pe{display:grid;gap:.4em;padding-top:.55em;border-top:1px solid var(--line)}
+.sb .sb-eu{display:flex;align-items:center;gap:.4em;width:100%;min-height:3.2em;padding:0 .5em 0 0;border-radius:.65em;transition:background .2s}
+.sb .sb-eu:hover,.sb .sb-eu[aria-expanded=true],.sb:has(~.eu-menu [aria-current=page]) .sb-eu{background:var(--hover)}
+.sb-eu .eu-av{width:2.13em;height:2.13em;margin-left:.27em;font-size:1em}
+.sb-eu-nome{flex:1;min-width:0;display:grid;line-height:1.25}
+.sb-eu-nome b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-eu-nome small{font-size:.84em;color:var(--muted);font-weight:500}
+.sb-eu-nome small:empty{display:none}
+.sb-eu>svg{color:var(--muted)}
+/* The owner card: the button opens the menu; the sun/moon sits over it, beside the arrow, outside the menu. */
+.sb-cartao{position:relative}
+.sb-cartao .sb-eu-nome{margin-right:2.5em}
+.sb .sb-tema{position:absolute;right:2.2em;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.4em;height:2.4em;border:1px solid var(--line);border-radius:.65em;background:var(--surface)}
+.sb .sb-tema:hover{border-color:var(--revy-cinza);background:var(--hover)}
+.sb .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-theme=light] .sb-tema .so-escuro,:root:not([data-theme=light]) .sb-tema .so-claro{display:none}
+/* The person's color: the tone of the character they chose in My profile, the same as the People cards and the profile itself.
+   They are light tones, so what goes on top is always near-black text. */
+[class*=tom-]{--tom:#d9d9d9}.tom-revy{--tom:#ffd451}.tom-financas{--tom:#8fdba9}.tom-agenda{--tom:#ffb566}.tom-trabalho{--tom:#ff9d7c}.tom-prospeccao{--tom:#cdaaf8}
+.tom-atendimento{--tom:#9ebfff}.tom-carreira{--tom:#93d9ee}.tom-divulgacao{--tom:#f3b0e0}.tom-vendas{--tom:#b9e27f}.tom-ideias{--tom:#ffe28c}.tom-saude{--tom:#c5e388}.tom-professor{--tom:#ff9c9c}.tom-advogado{--tom:#e5a3b4}.tom-medico{--tom:#9fd8ee}.tom-chef{--tom:#e3bd94}.tom-viagem{--tom:#8fded9}.tom-designer{--tom:#ffadd0}.tom-dados{--tom:#f7cf6a}.tom-economias{--tom:#a9b8ff}
+.eu-av[class*=tom-]{background:var(--tom);color:#0a0a0a;padding:2px;box-sizing:border-box}
+.eu-av[class*=tom-] img{border-radius:50%}
+/* Update pill, on top of the foot (update-pill.mjs): app ready to restart or new dashboard to reload.
+   Discreet blue, the same color as the pipeline agent; the sentence says what it is, and the light button says what to do. */
+.sb-atualizar{--az:#4F7DF3;display:flex;align-items:center;gap:.4em;min-width:0;min-height:2.6em;padding:.25em .25em .25em .8em;border:1px solid color-mix(in srgb,var(--az) 40%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--az) 15%,var(--surface));color:color-mix(in srgb,var(--az) 30%,var(--ink));font-size:.84em;font-weight:650;letter-spacing:-.01em;animation:sb-atualizar-entra .32s var(--mola)}
+.sb-atualizar-texto{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb .sb-atualizar-botao{flex:none;display:inline-flex;align-items:center;gap:.3em;min-height:2.1em;padding:0 .7em 0 .55em;border-radius:999px;background:var(--revy-branco,#FAFAFA);color:var(--revy-preto,#0A0A0A);font-weight:650;transition:transform .2s var(--mola),opacity .2s}
+.sb .sb-atualizar-botao:hover{background:#fff}
+.sb .sb-atualizar-botao:disabled{opacity:.6;cursor:progress}
+.sb .sb-atualizar-botao svg{width:1.05em;height:1.05em;stroke-width:2.1;transition:transform .4s var(--mola)}
+.sb .sb-atualizar-botao:hover svg{transform:rotate(90deg)}
+[data-theme=light] .sb-atualizar{background:color-mix(in srgb,var(--az) 10%,var(--surface));color:color-mix(in srgb,var(--az) 55%,var(--ink))}
+[data-theme=light] .sb .sb-atualizar-botao{box-shadow:0 0 0 1px color-mix(in srgb,var(--az) 30%,transparent),0 1px 2px rgba(0,0,0,.08)}
+@keyframes sb-atualizar-entra{from{opacity:0;transform:translateY(.4em)}}
+/* On a phone the bar is a drawer: a blue dot on the button opening it warns there is news inside. */
+.sb-abrir[data-novidade]::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#4F7DF3;box-shadow:0 0 0 2px var(--surface)}
+@media(prefers-reduced-motion:reduce){.sb-atualizar{animation:none}.sb .sb-atualizar-botao svg{transition:none}}
+/* Reopen the collapsed bar (on a phone, open the drawer): button in the top left corner. */
+.sb-abrir,.sb-fundo{display:none}
+/* Collapsed, on a computer: the icon strip. Lines take the column width and cut the text; the name appears
+   in each one's title. The agent signal goes above the face, limits become just the percentage. */
+@media(min-width:761px){
+  .sb-fechada{--sb-ocupa:var(--sb-trilho)}
+  .sb-fechada .sb{width:var(--sb-trilho)}
+  .sb-fechada .sb-topo{flex-direction:column;align-items:flex-start;gap:.3em}
+  .sb-fechada .sb-topo b,.sb-fechada .sb-eu-nome,.sb-fechada .sb-eu>svg,.sb-fechada .sb-rotulo,.sb-fechada .sb-convs-caixa,.sb-fechada .sb-ag-link::after{display:none}
+  .sb-fechada .sb .sb-recolher{margin-left:0}
+  .sb-fechada .sb-cartao{display:grid;gap:.3em}
+  .sb-fechada .sb-cartao .sb-tema{position:static;transform:none;width:var(--sb-cel);height:var(--sb-cel)}
+  .sb-fechada .sb :is(.sb-nova,.sb-secoes a,.sb-ag-link,.sb-eu){width:var(--sb-cel);padding:0;gap:0;overflow:hidden;white-space:nowrap}
+  .sb-fechada .sb-ag{width:var(--sb-cel)}
+  .sb-fechada .sb-so{position:absolute;left:.1em;bottom:.15em;width:1em;height:1em;margin:0;border-radius:4px;background:var(--surface)}
+  .sb-fechada .sb-sinal[data-sinal]{position:absolute;margin:0}
+  .sb-fechada .sb-sinal[data-sinal=trabalhando]{top:.4em;right:.35em;box-shadow:0 0 0 2px var(--surface);animation:none}
+  .sb-fechada .sb-sinal[data-sinal=espera]{top:.1em;right:0;min-width:1.5em;height:1.5em;padding:0 .3em;font-size:.68em;box-shadow:0 0 0 2px var(--surface)}
+  .sb-fechada .limites{grid-template-columns:minmax(0,1fr);width:var(--sb-cel)}
+  .sb-fechada .sb .lim-botao{grid-template-columns:minmax(0,1fr);justify-items:center;padding:.4em .1em;font-size:.82em}
+  .sb-fechada .lim-botao :is(.lim-logo,.lim-marca){display:none}
+  /* Collapsed: the pill becomes just ↻ in the icon column; the title says what it is. */
+  .sb-fechada .sb-atualizar{width:var(--sb-cel);min-height:0;font-size:1em;padding:0;border:0;background:none;animation:none}
+  .sb-fechada .sb-atualizar-texto,.sb-fechada .sb-atualizar-botao span{display:none}
+  .sb-fechada .sb .sb-atualizar-botao{width:var(--sb-cel);height:var(--sb-cel);padding:0;justify-content:center;border-radius:.65em;border:1px solid color-mix(in srgb,var(--az) 40%,var(--line));background:color-mix(in srgb,var(--az) 15%,var(--surface));color:color-mix(in srgb,var(--az) 30%,var(--ink));box-shadow:none}
+  [data-theme=light].sb-fechada .sb .sb-atualizar-botao{background:color-mix(in srgb,var(--az) 10%,var(--surface));color:color-mix(in srgb,var(--az) 55%,var(--ink))}
+  .sb-fechada .sb .sb-atualizar-botao svg{width:1.33em;height:1.33em;stroke-width:1.9}
+}
+.sb-abrir{position:fixed;z-index:11;top:12px;left:12px;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer}
+.sb-abrir:hover{background:var(--hover)}
+.sb-abrir svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sinal{position:absolute;top:5px;right:12px;min-width:8px;height:8px;border-radius:8px;background:var(--c,var(--green));font:700 12px var(--mono);color:var(--bg)}
+.sinal.n{height:16px;padding:0 4px;line-height:16px;top:2px;right:6px}
+
+.eu-av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--text);color:var(--bg);font:750 15px Manrope,system-ui,sans-serif}
+.eu-av img{width:100%;height:100%;object-fit:cover;display:block}
+.eu-menu{position:fixed;z-index:13;left:calc(var(--sb-ocupa) + 8px);bottom:12px;width:240px;max-height:calc(100dvh - 24px);overflow:auto;border-radius:14px;padding:8px;background:color-mix(in srgb,var(--surface) 96%,transparent);font-family:Manrope,system-ui,sans-serif;animation:eu-abre .2s var(--mola)}
+.eu-menu,.eu-menu *{box-sizing:border-box}
+.eu-menu[hidden]{display:none}
+@keyframes eu-abre{from{opacity:0;transform:translateY(6px)}}
+.eu-menu a,.eu-menu button{display:flex;width:100%;align-items:center;gap:10px;min-height:44px;padding:10px;border:0;border-radius:9px;background:none;font:600 14px Manrope,system-ui,sans-serif;color:var(--text);text-decoration:none;cursor:pointer;text-align:left}
+.eu-menu a:hover,.eu-menu button:hover,.eu-menu :focus-visible{background:var(--raised);color:var(--ink)}
+.eu-menu [aria-current=page]{background:var(--hover);color:var(--ink)}
+.eu-menu .eu-sair{color:var(--red)}
+.eu-menu form{margin:0}
+.eu-menu [hidden]{display:none}
+.eu-menu hr{border:0;border-top:1px solid var(--line);margin:8px 2px}
+
+
+/* base of the secondary pages (came from the old style.css): :where keeps the previous low specificity */
+:where(.editor-page),:where(.editor-page) *{box-sizing:border-box}
+.editor-page [hidden]{display:none!important}
+:where(.editor-page) a{color:inherit;text-decoration:none}
+:where(.editor-page) button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--line);background:var(--raised);border-radius:8px;min-height:44px;padding:10px 14px;font-size:13px;font-weight:650;touch-action:manipulation}
+:where(.editor-page) button:hover{background:var(--hover);border-color:var(--revy-cinza)}
+:where(.editor-page) button:disabled{cursor:wait;opacity:.55}
+:where(.editor-page) button[aria-pressed=true]{border-color:var(--line-forte);background:var(--hover);color:var(--focus)}
+:where(.editor-page) button svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:where(.editor-page) button:focus-visible,:where(.editor-page) a:focus-visible{border-radius:6px}
+:where(.editor-page) h1,:where(.editor-page) h2,:where(.editor-page) h3,:where(.editor-page) p{margin:0}
+:where(.editor-page) h1{font-size:clamp(25px,2.3vw,34px);font-weight:650;letter-spacing:-.035em;line-height:1.25;text-wrap:balance}
+:where(.editor-page) h2{font-size:17px;letter-spacing:-.025em;font-weight:650}
+:where(.editor-page) h3{font-size:20px;letter-spacing:-.025em;line-height:1.35}
+:where(.editor-page) .text-button{border:0;background:transparent!important;color:var(--muted);padding:6px 10px;font-size:12px}
+:where(.editor-page) .text-button:hover{color:var(--ink)}
+:where(.editor-page) .text-button[aria-pressed=true]{color:var(--focus)}
+:where(.editor-page) table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+:where(.editor-page) th{font-weight:500;color:var(--muted);padding:12px 24px 12px 0;font-size:12px}
+:where(.editor-page) td{padding:16px 24px 16px 0;border-top:1px solid var(--line);color:var(--text);line-height:1.7}
+@media(max-width:700px){:where(.editor-page) td,:where(.editor-page) th{white-space:nowrap;padding-right:22px}}
+
+/* Skill editor (and the other shell pages): the same world as home, with glass panels over the mesh. Conversation is plain (below). */
+html{background:var(--bg)}
+.editor-page{margin:0;font-family:Manrope,system-ui,sans-serif;font-synthesis:none;color:var(--ink);height:100dvh;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 12px 12px calc(var(--sb-ocupa) + 12px);background:var(--bg) url(/background.svg);background-attachment:fixed;font-size:13px}
+.editor-page::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(960px 720px at 56% 44%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%)}
+.editor-page .editor-header{min-height:40px;padding:0 6px;gap:14px;background:none;border:0;flex-shrink:0}
+.editor-page .editor-heading{align-items:baseline;gap:10px}
+.editor-page .editor-heading>span{font:600 12px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.editor-page .editor-heading h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.025em}
+.editor-page .save-actions{gap:12px}
+.editor-page .primary-button{color:var(--on-accent)}
+.editor-page .editor-status,.editor-page .conflict-bar{border:1px solid;border-radius:8px;padding:9px 12px;font-size:12px;flex-shrink:0}
+.editor-page .editor-workspace,.editor-page .conversa-workspace{flex:1;width:auto;height:auto;min-height:0;max-width:none;margin:0;padding:0;gap:12px}
+.editor-page .document-pane,.editor-page .trilha{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.editor-page .trilha{overflow:auto}
+.editor-page .document-toolbar,.editor-page .document-footer{background:none}
+.editor-page .document-content pre,.editor-page .edit-content textarea{background:none}
+.editor-page .view-switch{display:flex;background:none;padding:0;margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.editor-page .view-switch button{border:0;border-radius:0;min-height:36px;padding:8px 13px;font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);transition:color .2s,background .25s}
+.editor-page .view-switch button+button{border-left:1px solid var(--line)}
+.editor-page .view-switch button:hover{color:var(--ink);background:none}
+.editor-page .view-switch button[aria-pressed=true]{background:var(--acao);color:var(--on-accent)}
+
+/* In Conversation the bell floats in the corner, as on other pages: the conversation goes to the edge and only the chat top keeps the corner. */
+.editor-page .cv-topo{padding-right:calc(12px + 44px + .7em)}
+/* Plain Conversation, as in the approved mockup: no mesh or glow behind, no frame; goes from the bar to the window edges. */
+.editor-page:has(.conversa-workspace){gap:0;padding:0 0 0 var(--sb-ocupa);background:var(--bg)}
+.editor-page:has(.conversa-workspace)::before{display:none}
+.editor-page:has(.conversa-workspace) .cv-topo{min-height:68px;padding-left:1em}
+.editor-page:has(.conversa-workspace)>.editor-status{margin:12px 68px 0 12px}
+@media(max-width:1300px){.editor-page:not(:has(.conversa-workspace)){padding-bottom:88px}}
+/* Skill editor: takes the whole height, so it keeps the foot for Talk and the top right for the bell. */
+.editor-page:has(.editor-workspace){padding-bottom:88px}
+.editor-page:has(.editor-workspace) .editor-header{padding-right:60px}
+@media(max-width:760px){
+  /* The bar becomes a drawer: the corner button opens; the backdrop, X and Esc close. */
+  :root{--sb-ocupa:0px}
+  .sb{z-index:31;width:min(86vw,calc(var(--fs,17px) * .84 * 21));transform:translateX(-102%);visibility:hidden;box-shadow:0 0 40px rgba(0,0,0,.25);transition:transform .24s var(--mola),visibility 0s .24s}
+  .sb-gaveta .sb{transform:none;visibility:visible;transition:transform .24s var(--mola),visibility 0s}
+  .sb .sb-recolher{display:none}
+  .sb .sb-fechar{display:grid}
+  .sb-abrir{display:grid;top:8px;left:8px}
+  .sb-fundo{display:block;position:fixed;z-index:30;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+  .sb-gaveta .sb-fundo{opacity:1;pointer-events:auto}
+  .eu-menu{z-index:33;left:12px;top:auto;bottom:calc(var(--fs,17px) * .84 * 3.6 + 14px);width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 130px)}
+  /* Strip behind the menu button and bell: what scrolls goes under it instead of passing under both buttons. */
+  body::before{content:'';position:fixed;z-index:5;inset:0 0 auto;height:calc(60px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 62%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}
+  .editor-page,.editor-page:not(:has(.conversa-workspace)){height:auto;min-height:100dvh;padding:60px 8px 40px}
+  /* In the conversation, the chat top is the first line: A− / A+ sits between the drawer button and the bell. */
+  .editor-page:has(.conversa-workspace){padding:0}
+  .editor-page:has(.conversa-workspace) .cv-topo{min-height:60px;padding-left:60px;padding-right:60px}
+  .editor-page .editor-header{flex-wrap:wrap;padding:4px 6px}
+  .editor-page .editor-workspace,.editor-page .conversa-workspace{flex:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Page switch without blinking: the browser holds the old page until the new paints and crossfades them; bar and bell
+   have their own name, so they stay still instead of vanishing and returning. */
+@view-transition{navigation:auto}
+.sb{view-transition-name:barra}.notif-sino{view-transition-name:sino}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+
+/* Notice that vanishes alone (toast.mjs): the "worked" of every screen and the bell notifications. With an action (Undo, View),
+   the button is inside the pill. */
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:11px 20px;border-radius:999px;background:var(--ink);color:var(--bg);font:650 14px/1.4 Manrope,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:toast-sobe .3s var(--mola) both}
+.toast:has(.toast-acao){padding:5px 5px 5px 20px}
+.toast-acao{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--bg) 16%,transparent);color:inherit;font:inherit;cursor:pointer}
+.toast-acao:hover{background:color-mix(in srgb,var(--bg) 28%,transparent)}
+.toast-acao:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}
+@keyframes toast-sobe{from{opacity:0;transform:translate(-50%,8px)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+/* The container is a popover (toast.mjs) to sit above a modal dialog; no size or style of its own. */
+#avisos[popover]{position:fixed;inset:auto;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible}
+
+/* Database down (database-notice.mjs): fixed at the foot of the area right of the bar, above the chat box and toast, so as not to cover
+   title or button, with the chat's attention border and background. */
+#aviso-banco{position:fixed;z-index:9;bottom:calc(92px + env(safe-area-inset-bottom));left:calc(var(--sb-ocupa) + (100vw - var(--sb-ocupa)) / 2);transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(640px,calc(100vw - var(--sb-ocupa) - 48px));padding:10px 16px;border:1px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 12%,var(--surface));color:var(--ink);font:500 14px/1.5 Manrope,system-ui,sans-serif}
+#aviso-banco p{margin:0}
+#aviso-banco p+p{margin-top:4px;color:var(--muted)}
+#aviso-banco code{font:13px 'JetBrains Mono',monospace;color:var(--ink);white-space:nowrap}
+@media(max-width:760px){#aviso-banco{left:12px;right:12px;width:auto;max-width:none;transform:none}}
+
+/* Wait (waiting.mjs). Screen loading: the .carrega region with aria-busy=true shows only the skeleton (.osso-tela); when the
+   screen removes aria-busy, the skeleton vanishes and content (or error) appears. The .osso glow is that of Routines. */
+.osso{display:block;border-radius:6px;background:linear-gradient(90deg,var(--surface) 0,var(--line-forte) 50%,var(--surface) 100%);background-size:200% 100%;animation:osso 1.4s ease-in-out infinite}
+@keyframes osso{to{background-position:-200% 0}}
+.osso.redondo{border-radius:50%}
+.carrega[aria-busy=true]>:not(.osso-tela),.carrega:not([aria-busy=true])>.osso-tela{display:none!important}
+/* Skeleton shapes: form block and list line, with the inner pieces. */
+.osso-pilha{display:grid;gap:12px}
+.osso-bloco{border-radius:16px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);padding:22px;display:grid;gap:12px}
+.osso-linha{display:flex;align-items:center;gap:14px;padding:8px 0}
+.osso-linha>div{flex:1;min-width:0;display:grid;gap:7px}
+.osso-av{width:40px;height:40px;border-radius:50%;flex:none}
+.osso-av.grande{width:96px;height:96px}
+/* Memory notebooks: the cover on the shelf and the page lines. */
+.osso-capa{flex:none;width:164px;height:196px;border-radius:6px 14px 14px 6px}
+.osso-tela .caderno{--c:var(--line)}
+.osso-ic{width:40px;height:40px;border-radius:10px;flex:none}
+.osso-titulo{width:min(160px,60%);height:20px}.osso-titulo.grande{width:170px;height:36px}
+.osso-texto{width:70%;height:12px}
+.osso-texto.curto{width:40%;height:14px}
+.osso-campo{height:46px;border-radius:10px}
+.osso-caixa{height:110px;border-radius:10px}
+.osso-chave{width:44px;height:24px;border-radius:12px;flex:none}
+/* Slow action (waiting.mjs): the ring and the step text. With reduced motion the spin stops and the arc stays. */
+.anel{flex:none;overflow:visible}
+.anel-trilha{fill:none;stroke:var(--line-forte);stroke-width:2.4;opacity:.7}
+.anel-arco{fill:none;stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
+.anel-ponto{fill:var(--text)}
+.anel-gira{transform-box:view-box;transform-origin:50% 50%;animation:anel-gira 1.15s linear infinite}
+@keyframes anel-gira{to{transform:rotate(1turn)}}
+/* Waiting button (ocupar, in waiting.mjs): the ring in the button's own text color. */
+button[aria-busy=true]:has(>.anel){display:inline-flex;align-items:center;justify-content:center;gap:8px;opacity:1;cursor:progress}
+button[aria-busy=true]>.anel .anel-trilha{stroke:currentColor;stroke-width:4;opacity:.25}
+button[aria-busy=true]>.anel .anel-arco{stroke:currentColor;stroke-width:4}
+button[aria-busy=true]>.anel .anel-ponto{fill:currentColor}
+.aguarde{display:flex;align-items:flex-start;gap:12px}
+.aguarde:empty{display:none}
+.aguarde-txt{display:grid;gap:2px;min-width:0}
+.aguarde-etapa{font-size:14px;font-weight:650;letter-spacing:-.01em;color:var(--ink);animation:aguarde-entra .22s var(--mola)}
+@keyframes aguarde-entra{from{opacity:0;transform:translateY(4px)}}
+.aguarde-apoio{font-size:13px;line-height:1.5;color:var(--muted)}
+/* The big ring around the portrait (New agent preview). */
+
+/* Icons that move: on hovering a section of the bar, menu or bell, the icon shrinks a moment, jumps and
+   returns bouncing; the part marked with data-m (in rail.html) does the gesture of what the icon is, with a windup before and bounce at
+   the end. Only with mouse and without reduced motion. On click, the icon sinks. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+:is(.sb-secoes a,.eu-menu a,.eu-menu button,.notif-sino):hover>svg{overflow:visible;animation:ic-pop .7s ease-in-out .04s}
+.lim-botao:hover>svg{overflow:visible;animation:ic-pop .7s ease-in-out .04s}
+.lim-botao[data-provedor=claude]:hover>svg{animation:ic-pop .7s ease-in-out .04s,ic-roda .9s ease-in-out .04s}
+:is(.sb-secoes a,.eu-menu a,.eu-menu button,.notif-sino):active>svg{scale:.86;transition:scale .08s}
+.sb-ag-link:active .sb-av{scale:.9;transition:scale .08s}
+:is(.sb-secoes a,.eu-menu a,.eu-menu button,.notif-sino):hover>svg [data-m]{transform-box:view-box;transform-origin:12px 12px;animation:var(--m) .8s ease-in-out calc(.04s + var(--d,0s)) backwards}
+[data-m=pula]{--m:ic-pula}
+[data-m^=lado]{--m:ic-lado;--d:.08s}
+[data-m=lado-e]{--x:-3px;--r:-12deg}
+[data-m=lado-d]{--x:3px;--r:12deg}
+[data-m=gira],[data-m=gira-90],[data-m=volta]{--m:ic-gira}
+[data-m=gira-90]{--a:90deg}
+[data-m=volta]{--a:360deg}
+[data-m=abre]{--m:ic-abre}
+[data-m=traca]{--m:ic-traca;--d:.12s}
+[data-m=lombada]{--m:ic-lombada}
+[data-m=inclina]{--m:ic-inclina}
+[data-m=treme]{--m:ic-treme}
+[data-m=ondas]{--m:ic-ondas}
+[data-m=afunda]{--m:ic-afunda}
+[data-m=empurra]{--m:ic-empurra}
+[data-d='1']{--d:.08s}
+[data-d='2']{--d:.16s}
+[data-d='3']{--d:.24s}
+.sb-secoes a:hover>svg [data-m=cresce],.eu-menu a:hover>svg [data-m=cresce]{--m:ic-cresce;transform-box:fill-box;transform-origin:50% 100%}
+.notif-sino:hover>svg [data-m=toca]{--m:ic-toca;transform-origin:12px 3px;animation-duration:1s}
+.notif-sino:hover>svg [data-m=badalo]{--m:ic-badalo;transform-origin:12px 3px;animation-duration:1s;--d:.06s}
+:is(.sb-secoes a,.eu-menu a):hover>svg [data-m=inclina]{transform-origin:3px 19px}
+.eu-menu :hover>svg [data-m=treme]{transform-origin:12px 20px}
+:is(.sb-secoes a,.eu-menu a):hover>svg [data-m=lombada]{transform-origin:6px 12px}
+}
+/* Jump of the whole icon: shrinks, rises 3px bigger, and settles in ever smaller bounces. */
+@keyframes ic-pop{0%,100%{transform:none}9%{transform:translateY(.8px) scale(.9)}27%{transform:translateY(-3px) scale(1.2)}45%{transform:translateY(.9px) scale(.96)}61%{transform:translateY(-1.1px) scale(1.05)}77%{transform:translateY(.3px) scale(.99)}}
+@keyframes ic-pula{12%{transform:translateY(.8px) scaleY(.9)}32%{transform:translateY(-4px) scaleY(1.06)}52%{transform:translateY(1px) scaleY(.95)}70%{transform:translateY(-1.2px)}86%{transform:translateY(.3px)}}
+@keyframes ic-lado{30%{transform:translateX(var(--x)) rotate(var(--r))}55%{transform:translateX(calc(var(--x) * -.3)) rotate(calc(var(--r) * -.4))}78%{transform:translateX(calc(var(--x) * .12))}}
+@keyframes ic-gira{0%{transform:none}14%{transform:rotate(-14deg)}62%{transform:rotate(calc(var(--a,60deg) + 12deg))}82%{transform:rotate(calc(var(--a,60deg) - 4deg))}100%{transform:rotate(var(--a,60deg))}}
+@keyframes ic-abre{0%{transform:none}14%{transform:scaleX(.6)}42%{transform:scaleX(1.18) rotate(-4deg)}62%{transform:scaleX(.94) rotate(2deg)}80%{transform:scaleX(1.03)}}
+@keyframes ic-traca{0%{stroke-dasharray:1;stroke-dashoffset:1}70%,100%{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes ic-lombada{20%{transform:scaleX(.4)}45%{transform:translateX(-1.5px)}70%{transform:translateX(.5px)}}
+@keyframes ic-inclina{14%{transform:rotate(4deg)}38%{transform:rotate(-18deg) translateY(-1px)}60%{transform:rotate(6deg)}80%{transform:rotate(-2deg)}}
+@keyframes ic-treme{12%{transform:rotate(-15deg)}26%{transform:rotate(13deg)}40%{transform:rotate(-10deg)}54%{transform:rotate(7deg)}68%{transform:rotate(-4deg)}82%{transform:rotate(2deg)}}
+@keyframes ic-ondas{0%{opacity:0;transform:translateX(-3px) scale(.7)}35%{opacity:1;transform:translateX(1.5px) scale(1.1)}55%{transform:translateX(-.5px)}75%{transform:translateX(.6px)}}
+@keyframes ic-afunda{14%{transform:translateY(-1px)}36%{transform:translateY(3px)}58%{transform:translateY(-1.2px)}78%{transform:translateY(.4px)}}
+@keyframes ic-empurra{14%{transform:translateX(-1.5px)}40%{transform:translateX(5px)}52%{opacity:.2;transform:translateX(7px)}53%{opacity:0;transform:translateX(-4px)}70%{opacity:1;transform:translateX(.8px)}85%{transform:translateX(-.3px)}}
+@keyframes ic-cresce{0%{transform:scaleY(.1)}45%{transform:scaleY(1.18)}65%{transform:scaleY(.93)}82%{transform:scaleY(1.03)}}
+@keyframes ic-toca{10%{transform:rotate(-24deg)}26%{transform:rotate(20deg)}42%{transform:rotate(-14deg)}58%{transform:rotate(9deg)}74%{transform:rotate(-4deg)}88%{transform:rotate(1.5deg)}}
+@keyframes ic-badalo{14%{transform:translateX(2.5px)}30%{transform:translateX(-2.5px)}46%{transform:translateX(1.8px)}62%{transform:translateX(-1px)}}
+@keyframes ic-roda{0%{rotate:0deg}14%{rotate:-20deg}62%{rotate:375deg}82%{rotate:355deg}100%{rotate:360deg}}

@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tituloDoPedido, quemDecide } from './decide-approval.mjs';
+
+test('collaborator request: person and decider shown by name; nameless, capitalized id', () => {
+  assert.equal(tituloDoPedido({ aprovador: 'dono-1', pessoa: 'ana', pessoaNome: 'Ana Lima', titulo: 'Enviar?' }, 'Finanças'), 'Ana Lima pediu pelo Finanças: Enviar?');
+  assert.equal(tituloDoPedido({ aprovador: 'dono-1', pessoa: 'ana', titulo: 'Enviar?' }, 'Finanças'), 'Ana pediu pelo Finanças: Enviar?');
+  assert.equal(quemDecide({ aprovador: 'dono-1', aprovadorNome: 'Marta' }), 'Marta');
+  assert.equal(quemDecide({ aprovador: 'marta' }), 'Marta');
+});
+
+test('linhasDoPedido: WhatsApp card carries recipient and whole message; rest stays cut', async () => {
+  const { linhasDoPedido } = await import('./decide-approval.mjs');
+  const longa = 'a'.repeat(1500);
+  assert.deepEqual(linhasDoPedido({ detalhes: [['Para', 'Ana (+55 11 98888-1234)'], ['Mensagem', longa]] }), [['Para', 'Ana (+55 11 98888-1234)'], ['Mensagem', longa]]);
+  assert.equal(linhasDoPedido({ detalhes: [['Assunto', longa]] })[0][1].length, 200);
+  assert.deepEqual(linhasDoPedido({ detalhes: [['x', 1], 'y'] }), []);
+  assert.deepEqual(linhasDoPedido({}), []);
+});
+
+// Deploy midway: csrf stored on page died. POST gets new and resends once; second 403 returns as error.
+test('decidirPedido: csrf 403 renews csrf and resends, once', async (t) => {
+  const { decidirPedido } = await import('./decide-approval.mjs');
+  const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
+  const vistos = [], pedidosDeCsrf = [];
+  const resposta = (status, corpo) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
+  let valido = 'novo';
+  globalThis.fetch = async (url, o) => { vistos.push({ url, csrf: o.headers['X-Painel-CSRF'], corpo: JSON.parse(o.body) }); return o.headers['X-Painel-CSRF'] === valido ? resposta(200, { aprovacao: { estado: 'aceito' } }) : resposta(403, { erro: 'Reabra a página para continuar.', codigo: 'csrf' }); };
+  const pegarCsrf = async (o) => { pedidosDeCsrf.push(o?.renovar === true); return o?.renovar ? 'novo' : 'velho'; };
+  const a = { id: '0123456789abcdef', caminho: 'telegram' };
+  assert.deepEqual(await decidirPedido(a, 'aceitar', pegarCsrf), { ok: true, erro: undefined });
+  assert.deepEqual(vistos.map((v) => v.csrf), ['velho', 'novo']);
+  assert.deepEqual(pedidosDeCsrf, [false, true]);
+  assert.deepEqual(vistos[1].corpo, { id: '0123456789abcdef', decisao: 'aceitar' });
+  // new csrf refused too: does not loop
+  vistos.length = 0; valido = 'outro';
+  assert.deepEqual(await decidirPedido(a, 'recusar', pegarCsrf), { ok: false, erro: 'Reabra a página para continuar.' });
+  assert.equal(vistos.length, 2);
+  // other 403 (not csrf) does not repeat
+  vistos.length = 0;
+  globalThis.fetch = async (url, o) => { vistos.push(o); return resposta(403, { erro: 'Só o dono.' }); };
+  assert.deepEqual(await decidirPedido(a, 'aceitar', pegarCsrf), { ok: false, erro: 'Só o dono.' });
+  assert.equal(vistos.length, 1);
+});

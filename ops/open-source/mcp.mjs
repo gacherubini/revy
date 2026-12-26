@@ -4,8 +4,8 @@
 // file written by the runner), never from the arguments.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { aCadaLinha } from "../comum/linhas.mjs";
-import { raizDoMotor } from "../comum/raizes.mjs";
+import { aCadaLinha } from "../common/lines.mjs";
+import { raizDoMotor } from "../common/roots.mjs";
 import { TALK_DEFINITIONS } from "./talk.mjs";
 import { DEFINITIONS, SERVER } from "./tools.mjs";
 

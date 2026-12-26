@@ -1,5 +1,5 @@
 # The container's own HTTPS (compose.dominio.yml; guide: docs/docker.md). The certificate is issued and renews by itself, and stays
-# in the `casa` volume. The domain comes from the workspace .env, where ops/docker/entrada.mjs writes it.
+# in the `casa` volume. The domain comes from the workspace .env, where ops/docker/entrypoint.mjs writes it.
 {
 	admin off
 	persist_config off
@@ -13,8 +13,8 @@
 	}
 }
 
-# The apps the Developer makes, under a name of their own (dominioDosApps in entrada.mjs). Without it, a name that does not exist: nothing
-# answers there and no certificate is requested. The default only applies with the variable absent, and entrada.mjs never writes it empty.
+# The apps the Developer makes, under a name of their own (dominioDosApps in entrypoint.mjs). Without it, a name that does not exist: nothing
+# answers there and no certificate is requested. The default only applies with the variable absent, and entrypoint.mjs never writes it empty.
 {$PAINEL_APPS_DOMINIO:http://apps.invalid} {
 	reverse_proxy 127.0.0.1:8788
 }

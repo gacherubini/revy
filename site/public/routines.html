@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Rotinas · Revy Agents</title>
+<script src="/theme.js"></script>
+<script type="module" src="/refresh.mjs"></script>
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-apple.png">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/routines.css">
+<script type="module" src="/routines.js"></script>
+</head>
+<body class="casa rt-pagina">
+<a class="skip" href="#rotinas">Ir para as rotinas</a>
+<!--trilho-->
+<main id="rotinas" aria-busy="true">
+<p class="rt-some" role="status" id="rotinas-status">Carregando as rotinas…</p>
+<section id="lista">
+<header class="rt-topo"><h1>Rotinas</h1><button type="button" class="rt-cheio" id="nova-rotina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova rotina</button></header>
+<div id="rotinas-carregando" class="rt-ossos" aria-hidden="true"><span class="osso rt-osso-barra"></span><div class="rt-sete"><span class="osso"></span><span class="osso"></span><span class="osso"></span><span class="osso"></span><span class="osso"></span><span class="osso"></span><span class="osso"></span></div></div>
+<div id="rotinas-erro" class="rt-recado" role="alert" hidden><h2>Não consegui ler as rotinas agora.</h2><p id="rotinas-erro-texto"></p><button type="button" class="rt-cheio" id="rotinas-tentar">Tentar de novo</button></div>
+<div id="rotinas-vazio" class="rt-recado" hidden><img src="/characters/agenda.png" alt=""><h2>Nenhuma rotina ainda</h2><p>Peça algo que um agente faça sozinho, no horário que você escolher.</p><button type="button" class="rt-cheio" data-nova>Nova rotina</button></div>
+<div id="calendario" hidden>
+<div class="rt-barra">
+<h2 id="rt-titulo" aria-live="polite"></h2>
+<div class="rt-anda"><button type="button" id="rt-hoje">Hoje</button><button type="button" class="rt-seta" id="rt-antes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button type="button" class="rt-seta" id="rt-depois"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="rt-vistas" id="rt-vistas" role="group" aria-label="Ver por"><button type="button" data-vista="dia">Dia</button><button type="button" data-vista="semana">Semana</button><button type="button" data-vista="mes">Mês</button></div>
+</div>
+<div id="rt-dias"></div>
+</div>
+<div id="rt-faixas" class="rt-faixas"></div>
+</section>
+<section id="rotina" hidden>
+<div class="rt-volta"><button type="button" id="voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Rotinas</button><button type="button" id="detalhes-abrir">Detalhes</button></div>
+<div class="rt-lados">
+<div class="rt-cena" id="cena"><p class="rt-proxima"><span id="proxima-rotulo"></span><b id="proxima"></b></p><img id="boneco" alt=""><a class="rt-conversar" id="conversar"></a></div>
+<div class="rt-ficha">
+<div class="rt-nome"><h1 id="nome" tabindex="-1"></h1><button type="button" id="ligada" class="rt-liga" role="switch" aria-labelledby="nome"><span class="rt-chave"></span></button></div>
+<p class="rt-erro" id="erro" role="alert" hidden></p>
+<p class="rt-origem" id="origem" hidden></p>
+<section aria-labelledby="t-quando"><div class="rt-rotulo"><h2 id="t-quando">Quando</h2><span id="dias-nome"></span><a id="quando-mudar" href="/conversa?de=rotinas">Mudar</a></div>
+<div class="rt-horario" id="horario"><div class="rt-hora" role="group" aria-label="Hora"><select id="hora-h" aria-label="Hora"></select><b aria-hidden="true">:</b><select id="hora-m" aria-label="Minuto"></select></div><div class="rt-semana" id="dias" role="group" aria-label="Dias"></div></div>
+<p class="rt-texto" id="quando" hidden></p></section>
+<section class="rt-cresce" aria-labelledby="t-faz"><div class="rt-rotulo"><h2 id="t-faz">O que faz</h2><a href="/conversa?de=rotinas">Mudar</a></div><div class="rt-pedido" id="pedido"></div></section>
+<section aria-labelledby="t-ultimas"><div class="rt-rotulo"><h2 id="t-ultimas">Últimas vezes</h2></div><div id="ultimas"></div></section>
+</div>
+</div>
+<div class="rt-salvar" id="salvar-barra" hidden><button type="button" id="desfazer">Desfazer</button><button type="button" class="rt-cheio" id="salvar">Salvar</button></div>
+</section>
+</main>
+<dialog class="rt-dlg" id="dlg-quem" aria-labelledby="t-quem"><div class="rt-dlg-topo"><h2 id="t-quem">Quem vai fazer?</h2><button type="button" class="rt-x" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="rt-dlg-lista" id="quem"></div></dialog>
+<dialog class="rt-dlg" id="dlg-detalhes" aria-labelledby="t-detalhes"><div class="rt-dlg-topo"><h2 id="t-detalhes">Detalhes</h2><button type="button" class="rt-x" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="rt-dlg-lista" id="detalhes"></div>
+<button type="button" class="rt-perigo" id="apagar">Apagar rotina</button>
+<div id="apagar-confirma" class="rt-confirma" role="group" aria-labelledby="apagar-t" hidden><p id="apagar-t"></p><div><button type="button" id="apagar-nao">Cancelar</button><button type="button" id="apagar-sim" class="rt-perigo cheio">Apagar</button></div></div></dialog>
+</body>
+</html>

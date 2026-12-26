@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { argumentosDeSubir, bancoEmbutido } from "./banco.mjs";
-import { gitDoMinGit, recursos } from "./caminhos.mjs";
-import { GH, GH_MAC, ambienteDoGh, ghDaPasta, ghDaPlataforma } from "./desenvolvedor.mjs";
-import { ambienteDosServicos, atalhosDoNpm, donoDaPorta, processosDoApp } from "./logica-local.mjs";
-import { garantirNode } from "./modo-local.mjs";
-import { tarDoSistema } from "./openclaw-pronto.mjs";
-import { descendentes, lerExecutaveis, lerPs } from "./processos-mac.mjs";
+import { argumentosDeSubir, bancoEmbutido } from "./database.mjs";
+import { gitDoMinGit, recursos } from "./paths.mjs";
+import { GH, GH_MAC, ambienteDoGh, ghDaPasta, ghDaPlataforma } from "./developer.mjs";
+import { ambienteDosServicos, atalhosDoNpm, donoDaPorta, processosDoApp } from "./local-logic.mjs";
+import { garantirNode } from "./local-mode.mjs";
+import { tarDoSistema } from "./openclaw-prebuilt.mjs";
+import { descendentes, lerExecutaveis, lerPs } from "./processes-mac.mjs";
 
 const APP = "/Applications/Minha Pasta/Revy.app/Contents", DADOS = "/Users/ana/Library/Application Support/Revy", WS = "/Users/ana/Revy";
 const NODE = `${APP}/MacOS/node`, MOTOR = `${APP}/Resources/motor`;
@@ -67,8 +67,8 @@ test("sweep: app node (even other title), its git, data folder and this root ser
     { ProcessId: 4, ExecutablePath: `${APP}/Resources/git/libexec/git-core/git`, CommandLine: "git status" },
     { ProcessId: 5, ExecutablePath: `${DADOS}/claude-code/node_modules/@anthropic-ai/claude-code/bin/claude.exe`, CommandLine: "claude" },
     { ProcessId: 6, ExecutablePath: "/opt/homebrew/bin/node", CommandLine: "node outra.mjs" },
-    { ProcessId: 7, ExecutablePath: null, CommandLine: `/velho/node ${MOTOR}/ops/operacao/servico.mjs rodar painel --raiz ${WS}` },
-    { ProcessId: 8, ExecutablePath: null, CommandLine: `/velho/node ${MOTOR}/ops/operacao/servico.mjs rodar painel --raiz ${WS} 2` },
+    { ProcessId: 7, ExecutablePath: null, CommandLine: `/velho/node ${MOTOR}/ops/operations/service.mjs rodar painel --raiz ${WS}` },
+    { ProcessId: 8, ExecutablePath: null, CommandLine: `/velho/node ${MOTOR}/ops/operations/service.mjs rodar painel --raiz ${WS} 2` },
     { ProcessId: 9, ExecutablePath: `${APP}/Frameworks/Revy Helper.app/Contents/MacOS/Revy Helper`, CommandLine: `Revy Helper --user-data-dir=${DADOS}` },
   ];
   const identidade = { node: NODE, mingit: `${APP}/Resources/git`, dados: DADOS, motor: MOTOR, workspace: WS };

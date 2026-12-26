@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { semBanco } from "../testes/banco-teste.mjs";
+import { semBanco } from "../tests/database-fixture.mjs";
 import { sharedDatabase } from "./testing/database.mjs";
-import { criarConversas } from "../empresa/conversas.mjs";
-import { conversasDoDia } from "../empresa/aprendizado.mjs";
-import { buscar } from "../empresa/busca.mjs";
+import { criarConversas } from "../company/conversations.mjs";
+import { conversasDoDia } from "../company/learning.mjs";
+import { buscar } from "../company/search.mjs";
 import { createStore, MAX_FAILURES, ROUNDS_A_DAY, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
 
 const db = { skip: semBanco }, T0 = Date.parse("2026-12-25T12:00:00Z"), AGENT = "porteiro", REPO = "dono/projeto";

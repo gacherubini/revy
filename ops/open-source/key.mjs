@@ -2,8 +2,8 @@
 // merge. It lives in estado/conexoes (0600) and only the dashboard reads it: it never goes to the model, to a log or to a screen.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { erro, gravarAtomico, ID_CONTA, lerJson } from "../comum/util.mjs";
-import { repoValido } from "../esteira/config.mjs";
+import { erro, gravarAtomico, ID_CONTA, lerJson } from "../common/util.mjs";
+import { repoValido } from "../pipeline/config.mjs";
 
 const TOKEN = /^github_pat_\w{20,300}$/;
 const API = "https://api.github.com", TIMEOUT_MS = 20_000, NO_COMMIT = "0".repeat(40);

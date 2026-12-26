@@ -1,7 +1,7 @@
 // The Task Scheduler's place in mode B: the app opens services as children, watches and closes.
 // Always-up ones (dashboard, gateway) return when they crash, with wait doubling per consecutive crash. Periodic ones
 // (timer, slow timer, watchdog) run one round at a time, like a scheduled task with "ignore new", and a stuck
-// round dies at limit. On-demand ones (personal WhatsApp) only start when engine asks (servico.mjs `subir`, which in
+// round dies at limit. On-demand ones (personal WhatsApp) only start when engine asks (service.mjs `subir`, which in
 // app leaves a file in estado/servicos-pedidos/) and only return if they crash with error, like the VPS Restart=on-failure.
 const MINUTO = 60_000;
 

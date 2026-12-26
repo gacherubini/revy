@@ -1,9 +1,9 @@
 // Config of the open source agent: which GitHub repository it watches, which Claude account runs it and its state.
 // `stopped`: reads nothing. `rehearsal`: reads and drafts, and nothing goes to GitHub. `working`: it also publishes, with its own
 // key (key.mjs). Without the key, it goes on rehearsing.
-import { CLAUDE_CODE, VERSOES_DO_CLAUDE } from "../agente/modelo.mjs";
-import { ehObjeto, erro, ID_CONTA } from "../comum/util.mjs";
-import { repoValido } from "../esteira/config.mjs";
+import { CLAUDE_CODE, VERSOES_DO_CLAUDE } from "../agent/model.mjs";
+import { ehObjeto, erro, ID_CONTA } from "../common/util.mjs";
+import { repoValido } from "../pipeline/config.mjs";
 
 export const OPEN_SOURCE = "open-source";
 export const MODULE = "openSource";

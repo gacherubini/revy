@@ -1,6 +1,6 @@
 // Superpowers (github.com/obra/superpowers, MIT): the programming skills plugin, copied into vendor/superpowers at a
-// fixed version (vendor/superpowers/ORIGEM.md). The dashboard's Claude Code loads the plugin in every conversation (--plugin-dir)
-// and OpenClaw reads the same folders as skills of the owner's agent (ops/agente/config.mjs).
+// fixed version (vendor/superpowers/ORIGIN.md). The dashboard's Claude Code loads the plugin in every conversation (--plugin-dir)
+// and OpenClaw reads the same folders as skills of the owner's agent (ops/agent/config.mjs).
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

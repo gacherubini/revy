@@ -1,6 +1,6 @@
 // What only the owner can ask for, by pressing a button (requests.mjs): merging a reviewed commit and letting the stopped tests of a
 // commit run. It uses the server's own GitHub login, never the agent's key, and no round or tool can reach it.
-import { repoValido } from "../esteira/config.mjs";
+import { repoValido } from "../pipeline/config.mjs";
 
 const TIMEOUT_MS = 30_000, MAX_JSON = 5 * 1024 * 1024, MAX_PAGES = 5;
 const fail = (message, extra = {}) => Object.assign(new Error(message), extra);

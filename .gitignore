@@ -13,7 +13,7 @@ node_modules
 *.p12
 credentials*.json
 *token*.json
-!ops/arquivos/teste/design/tokens.json
+!ops/files/fixtures/design/tokens.json
 # the company design system is versioned: it is the source of generated files
 !Resources/design/tokens.json
 
@@ -34,7 +34,7 @@ sessions/
 .playwright-mcp/
 .superpowers/
 Thumbs.db
-# private area: entry files are generated copies (ops/pessoas/pessoa.mjs)
+# private area: entry files are generated copies (ops/people/person.mjs)
 privado/*/AGENTS.md
 privado/*/RULES.md
 privado/*/SOUL.md
@@ -47,22 +47,22 @@ privado/*/HEARTBEAT.md
 privado/*/BOOTSTRAP.md
 privado/*/EQUIPE.md
 privado/*/.openclaw/
-# eval profiles (ops/evals/rodar.mjs): created each run
+# eval profiles (ops/evals/run.mjs): created each run
 privado/ev*/
 # prototypes and loose dashboard screenshots (the screenshot has real data)
 site/__*
 # Composio logos downloaded by the dashboard button
-site/publico/marcas/composio/
+site/public/marcas/composio/
 # MCP source logos downloaded by the dashboard
-site/publico/marcas/fontes/
+site/public/marcas/fontes/
 # brain local state: OAuth tokens (estado/conexoes), logs, reads, script backups.
-# Entirely outside git; each path is in ops/comum/caminhos.mjs.
+# Entirely outside git; each path is in ops/common/paths.mjs.
 estado/
 runtime/
-# the new runtime installation and the old during the swap (ops/operacao/instalar-runtime.mjs)
+# the new runtime installation and the old during the swap (ops/operations/install-runtime.mjs)
 runtime.novo/
 runtime.velho/
-# what the Google address copies from the sign-in screen (entrar/montar.mjs)
-/entrar/publico/*
-!/entrar/publico/_headers
-/entrar/.wrangler/
+# what the Google address copies from the sign-in screen (signin/build.mjs)
+/signin/public/*
+!/signin/public/_headers
+/signin/.wrangler/

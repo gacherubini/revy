@@ -6,10 +6,10 @@ import { isDeepStrictEqual } from "node:util";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { linhaJson } from "../comum/linhas.mjs";
-import { gravarAtomico } from "../comum/util.mjs";
-import { EXECUCOES_COM_SIM } from "../aprovacao/rotinas.mjs";
-import { relativo, arquivoScriptsSim, pastaBackups } from "../comum/caminhos.mjs";
+import { linhaJson } from "../common/lines.mjs";
+import { gravarAtomico } from "../common/util.mjs";
+import { EXECUCOES_COM_SIM } from "../approval/routines.mjs";
+import { relativo, arquivoScriptsSim, pastaBackups } from "../common/paths.mjs";
 
 // ---- scripts ----
 // Skill script executor (company agent spec, section 7).
@@ -19,7 +19,7 @@ import { relativo, arquivoScriptsSim, pastaBackups } from "../comum/caminhos.mjs
 // Protocol in JSON lines: stdin receives {"entrada":...} and then bridge answers; stdout returns
 // {"ponte":{id,tool,params}} (tool request, level 2 only) and finally {"saida":...}.
 export const LIMITE_SAIDA = 1024 * 1024;
-export const ARQUIVO_PONTE = fileURLToPath(new URL("./scripts-ponte.mjs", import.meta.url));
+export const ARQUIVO_PONTE = fileURLToPath(new URL("./scripts-bridge.mjs", import.meta.url));
 export const ARQUIVO_PRELOAD = fileURLToPath(new URL("./scripts-preload.mjs", import.meta.url));
 
 export function scriptDaSkill(raiz, skill, acao) {

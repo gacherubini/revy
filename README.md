@@ -1,11 +1,11 @@
 <h1 align="center">
-  <img src="site/publico/personagens/revy.png" alt="" width="132"><br>
+  <img src="site/public/characters/revy.png" alt="" width="132"><br>
   Revy Agents
 </h1>
 
 <p align="center">
-  <strong>An assistant for your day, a team of agents for your company and a software factory.</strong><br>
-  Open source, on your own computer, and simple enough to use without a manual.
+  <strong>Ask for a feature in the chat. Get a pull request, planned, built and tested.</strong><br>
+  An open source software factory on your own computer, with AI agents for the rest of your day too.
 </p>
 
 <p align="center">
@@ -21,14 +21,46 @@
 </p>
 
 <p align="center">
-  <img src="docs/midia/revy.gif" alt="Revy Agents: the team, a chat about the day, the routines calendar and a new agent" width="900">
+  <img src="docs/media/software-factory.gif" alt="Four requests in the chat, the plan to approve, the board with one column per agent and the finished pull request" width="900"><br>
+  <sub>A real run in a sample shop. The waits are sped up.</sub>
 </p>
 
 > [!WARNING]
 > On Docker, the agents have a shell and it doesn't ask. Your “yes” covers the apps you connect, not commands inside the
 > container. [What a command can reach](#security), and how to turn it off.
 
-## What works
+## Your software factory
+
+Ask for a feature the way you would ask a person.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/media/task-life-phone.en.webp">
+    <img src="docs/media/task-life.en.webp" alt="The life of a task: you ask, the PM plans, the Designer draws, you approve, the Dev builds, the Reviewer checks, the QA tests and you merge. A problem found on the way goes back to the Dev." width="900">
+  </picture>
+</p>
+
+A team of agents takes it from the request to a pull request in your repository:
+
+1. The **PM** understands the request, asks what is missing and writes a plan. You approve it.
+2. The **Designer** draws the screen, when there is one, and the **Dev** writes the code and the tests.
+3. The **Reviewer** reads the change and checks its security. The **QA** uses it like a person would.
+   What they find goes back to the Dev, and from then on only what changed is read again.
+4. The PR waits for you.
+5. Once it is on main, **Open the app** starts the result on your computer, so you can try it.
+
+Send as many tasks as you like: they line up, and the board shows who has each one. Ask in the chat why one is taking long, and
+the Developer looks it up and answers. It works in any repository you connect, and on the Claude plan you already pay for.
+
+The plan and the code use the task's model. Checking and small corrections run on a lighter one, to spend less of your plan.
+
+## And a team for everything else
+
+The same Revy Agents is an assistant for your day and a team of agents for your company.
+
+<p align="center">
+  <img src="docs/media/revy.gif" alt="Revy Agents: the team, a chat about the day, the routines calendar and a new agent" width="900">
+</p>
 
 - **Simple to use.** You talk to it. Creating an agent is choosing a template or describing the job, and the screens show one
   thing at a time.
@@ -49,36 +81,6 @@
 
 The dashboard and the agents speak English and Portuguese. The desktop app and Docker start in English.
 You can switch to Portuguese on the app's first screen, and each person can change theirs in **Settings**.
-
-## Your software factory
-
-Ask for a feature the way you would ask a person.
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="docs/midia/task-life-phone.en.webp">
-    <img src="docs/midia/task-life.en.webp" alt="The life of a task: you ask, the PM plans, the Designer draws, you approve, the Dev builds, the Reviewer checks, the QA tests and you merge. A problem found on the way goes back to the Dev." width="900">
-  </picture>
-</p>
-
-A team of agents takes it from the request to a pull request in your repository:
-
-1. The **PM** understands the request, asks what is missing and writes a plan. You approve it.
-2. The **Designer** draws the screen, when there is one, and the **Dev** writes the code and the tests.
-3. The **Reviewer** reads the change and checks its security. The **QA** uses it like a person would.
-   What they find goes back to the Dev, and from then on only what changed is read again.
-4. The PR waits for you.
-5. Once it is on main, **Open the app** starts the result on your computer, so you can try it.
-
-<p align="center">
-  <img src="docs/midia/software-factory.gif" alt="Four requests in the chat, the plan to approve, the board with one column per agent and the finished pull request" width="900"><br>
-  <sub>A real run in a sample shop. The waits are sped up.</sub>
-</p>
-
-Send as many tasks as you like: they line up, and the board shows who has each one. Ask in the chat why one is taking long, and
-the Developer looks it up and answers. It works in any repository you connect, and on the Claude plan you already pay for.
-
-The plan and the code use the task's model. Checking and small corrections run on a lighter one, to spend less of your plan.
 
 ## Install
 
@@ -127,7 +129,7 @@ the system warns you the first time.
 
 The first screen asks which of the two you want. To change later, open **Settings › This computer** in the app.
 
-To keep it on all the time, one line installs it on a new Ubuntu server, with HTTPS: [docs/en/instalar.md](docs/en/instalar.md) has
+To keep it on all the time, one line installs it on a new Ubuntu server, with HTTPS: [docs/en/where-to-install.md](docs/en/where-to-install.md) has
 the three ways to run it, with prices.
 
 Updating, backups, a VPS by hand and your own domain with HTTPS are in [docs/en/docker.md](docs/en/docker.md). To install straight on
@@ -151,14 +153,14 @@ Telegram / dashboard ──► gateway (OpenClaw) ──► agent ──► tool
   Backing it up to a private repo of yours is optional.
 
 It is Node 24 with no build step, Postgres, OpenClaw and MCP, with plain HTML, CSS and JS in the dashboard. More in
-[docs/en/arquitetura.md](docs/en/arquitetura.md).
+[docs/en/architecture.md](docs/en/architecture.md).
 
 The code and its comments use Portuguese names, like `esteira` for pipeline. The
-[glossary](docs/en/glossario.md) translates them.
+[glossary](docs/en/glossary.md) translates them.
 
 ## Security
 
-The permission model is in [docs/en/arquitetura.md](docs/en/arquitetura.md#permission-model). Found a
+The permission model is in [docs/en/architecture.md](docs/en/architecture.md#permission-model). Found a
 vulnerability? Follow [SECURITY.md](SECURITY.md) and don't open a public issue.
 
 **On Docker, the agents have a shell, and it doesn't ask.** Your Revy, Claude in the chat and the Developer run commands inside

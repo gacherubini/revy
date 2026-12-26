@@ -1,0 +1,47 @@
+// Last failure of each integration, so the agent and the diagnostics know it went down.
+// An outage is a call that rejects (network, HTTP, refused request). A response with isError is the tool's and does not count.
+// Only the 2nd failure in a row (within 15 min) marks the outage: a lone 502 does not become a warning. One success erases all.
+// State: estado/quedas/<name>.json = { nome, apps, falhas, desde, ultima }. Without a file, it is up.
+import { readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { pastaQuedas } from "../common/paths.mjs";
+import { gravarAtomico, lerJson } from "../common/util.mjs";
+import { registrarErro } from "../common/errors.mjs";
+
+export const VALIDADE_QUEDA_MS = 15 * 60_000;
+const MINIMO_DE_FALHAS = 2;
+const arquivoDe = (raiz, nome) => join(pastaQuedas(raiz), `${nome}.json`);
+
+// Same arguments and return as `chamar`; it only observes. Failing to write the state does not change the result.
+export function comQueda(chamar, { raiz, nome, apps = [], agora = Date.now }) {
+  return async (...args) => {
+    let r;
+    try { r = await chamar(...args); }
+    catch (e) {
+      try {
+        const antes = lerJson(arquivoDe(raiz, nome));
+        const t = agora();
+        const sequencia = Number.isFinite(antes?.desde) && t - (antes.ultima ?? 0) <= VALIDADE_QUEDA_MS;
+        const falhas = sequencia ? (Number.isInteger(antes.falhas) ? antes.falhas : 1) + 1 : 1;
+        gravarAtomico(arquivoDe(raiz, nome), JSON.stringify({ nome, apps, falhas, desde: sequencia ? antes.desde : t, ultima: t }));
+        if (falhas === MINIMO_DE_FALHAS) registrarErro(raiz, { origem: "mcps", tipo: "integracao-fora", frase: `${nome} não respondeu`, agora: t, unico: true });
+      } catch { /* state is only a warning */ }
+      throw e;
+    }
+    try { rmSync(arquivoDe(raiz, nome), { force: true }); } catch { /* idem */ }
+    return r;
+  };
+}
+
+export function integracoesFora(raiz, { agora = Date.now() } = {}) {
+  let nomes;
+  try { nomes = readdirSync(pastaQuedas(raiz)).filter((n) => n.endsWith(".json")).sort(); } catch { return []; }
+  const fora = [];
+  for (const n of nomes) {
+    const q = lerJson(join(pastaQuedas(raiz), n));
+    if (!q || typeof q.nome !== "string" || !Number.isFinite(q.desde) || !Number.isFinite(q.ultima)) continue;
+    if (agora - q.ultima > VALIDADE_QUEDA_MS || !(q.falhas >= MINIMO_DE_FALHAS)) continue;
+    fora.push({ nome: q.nome, apps: Array.isArray(q.apps) ? q.apps.filter((a) => typeof a === "string") : [], desde: q.desde });
+  }
+  return fora;
+}

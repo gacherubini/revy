@@ -1,5 +1,5 @@
 // Does the Claude Code sandbox (bubblewrap on Linux) exist here? Only the agent restricted to some projects uses it
-// (ops/empresa/projetos-do-agente.mjs): without it, Bash would read the whole disk, so the restricted one is left without Bash.
+// (ops/company/agent-projects.mjs): without it, Bash would read the whole disk, so the restricted one is left without Bash.
 import { spawnSync } from "node:child_process";
 import { readdirSync, realpathSync, rmSync, rmdirSync, statSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";

@@ -1,7 +1,7 @@
 // What the owner reads: the notice of what arrived, how each round ended and the failures. Titles and names were written by strangers:
 // one line, no hidden characters, and in the dashboard no Markdown of theirs works.
-import { SUJEIRA } from "../comum/invisivel.mjs";
-import { tx } from "../comum/texto.mjs";
+import { SUJEIRA } from "../common/invisible.mjs";
+import { tx } from "../common/text.mjs";
 
 export const oneLine = (text, max) => {
   const t = String(text ?? "").replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(SUJEIRA, "").trim();

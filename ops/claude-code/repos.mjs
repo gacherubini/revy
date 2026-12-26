@@ -5,10 +5,10 @@
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
-import { TRAVAS_GIT, ambienteGit } from "./git-seguro.mjs";
-import { repoValido, slugDoRemote } from "../esteira/config.mjs";
-import { REF_VALIDA } from "../rotinas/github.mjs";
-import { listaSoLeitura, nomeDaPasta, slugSoLeitura, urlEhDe } from "./so-leitura.mjs";
+import { TRAVAS_GIT, ambienteGit } from "./safe-git.mjs";
+import { repoValido, slugDoRemote } from "../pipeline/config.mjs";
+import { REF_VALIDA } from "../routines/github.mjs";
+import { listaSoLeitura, nomeDaPasta, slugSoLeitura, urlEhDe } from "./read-only.mjs";
 
 export const PUSHURL_INVALIDA = "no-push://repo-somente-leitura";
 // Up to 141: the card folder of the largest valid slug fits, <owner of 39>--<name of 100> (pastaDoRepo).
@@ -112,7 +112,7 @@ export async function garantirClone({ nome, repo, reposDir, executar, existe = e
     if (!card && !permitidoNaConversa(repo, { donos, soLeitura })) throw new Error("repo não permitido: fora das contas aceitas (repos.donos em config/cliente.json)");
     // Without the .env GITHUB_TOKEN (it would beat the gh login and does not reach a third-party org): allowlisted environment.
     // Full clone, even for a big repo: with a partial one (--filter), reading an old file would fetch from GitHub, and `claude` and the server's
-    // local git run without a credential. LFS comes later, in the worktree (repo-qualquer.mjs).
+    // local git run without a credential. LFS comes later, in the worktree (any-repo.mjs).
     const clone = executar("gh", ["repo", "clone", slug, pasta], { ambiente: ambienteGit({ GIT_TERMINAL_PROMPT: "0", GIT_LFS_SKIP_SMUDGE: "1" }), tempo: TEMPO_DO_CLONE });
     clonando.set(pasta, clone);
     try {
@@ -137,7 +137,7 @@ export async function garantirClone({ nome, repo, reposDir, executar, existe = e
 }
 
 // The read-only repo moves without the owner: on every message the server fetches into the clone before Claude reads; the conversation
-// worktree advances by itself afterwards (ciclo.mjs). The clone itself never changes commit or receives a commit.
+// worktree advances by itself afterwards (cycle.mjs). The clone itself never changes commit or receives a commit.
 // It runs on every message in a third party's clone, so nothing in it may execute code:
 //  - allowlisted environment (no .env, no GITHUB_TOKEN: `gh` uses the saved login) and no system config;
 //  - `-c` that turn off hooks, fsmonitor, symlinks, submodules and every protocol other than https;
@@ -172,7 +172,7 @@ async function puxarSoLeitura({ pasta, slug, executar }) {
     if (estranha) return { ok: false, motivo: `config do clone tem ${estranha[0]}, que o servidor não aceita` };
     const urls = pares.filter(([k]) => k === "remote.origin.url").map(([, v]) => v);
     if (urls.length !== 1 || !urlEhDe(urls[0], slug)) return { ok: false, motivo: `o remoto do clone não é https://github.com/${repoValido(slug) ?? "<repo só leitura>"}` };
-    // Fetch only: each conversation has its own worktree and advances by itself (ciclo.mjs, avancar). The clone never changes commit.
+    // Fetch only: each conversation has its own worktree and advances by itself (cycle.mjs, avancar). The clone never changes commit.
     const r = await git(["fetch", "--prune", "origin"], 60_000);
     if (r.status === 0) return { ok: true };
     return { ok: false, motivo: linha(r.stderr || (r.timeout ? "o fetch passou de 60 s" : "git fetch falhou")) };

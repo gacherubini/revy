@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { request } from "node:http";
 import { criarGoogleDoApp, enderecoDaIda } from "./google.mjs";
-import { agenteSemElectron, ficaNaJanela } from "./logica.mjs";
-import { ENTRADA_PADRAO } from "../site/servidor/google-login.mjs";
+import { agenteSemElectron, ficaNaJanela } from "./logic.mjs";
+import { ENTRADA_PADRAO } from "../site/server/google-login.mjs";
 
 const PAINEL = "https://painel.exemplo.com", IDA = `${PAINEL}/entrar/google/app#passe=abc.def`, BILHETE = "b".repeat(43);
 const ler = (f) => readFileSync(new URL(f, import.meta.url), "utf8");

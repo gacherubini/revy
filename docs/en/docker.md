@@ -154,7 +154,7 @@ This is a separate installation, at http://localhost:8797, with the story in [`d
 ## On a VPS
 
 On a new server, one line installs everything, with HTTPS and the screen where you create your account:
-[instalar.md](instalar.md). The rest of this section is for doing it by hand.
+[where-to-install.md](where-to-install.md). The rest of this section is for doing it by hand.
 
 The dashboard only answers its own machine. From yours, open a tunnel and use http://localhost:8787:
 
@@ -219,7 +219,7 @@ Click **Continue with Google** when you create the account, or turn it on later 
 The account you connected is the only one that opens the dashboard. If you also have a password, both ways work.
 
 Google only sends people back to a registered address, so the trip goes through `entrar.revyapp.com.br`, an address of ours that hands
-the result to your dashboard and stores nothing ([the code](../../entrar/README.md)). The first time you use it with a dashboard on
+the result to your dashboard and stores nothing ([the code](../../signin/README.md)). The first time you use it with a dashboard on
 its own domain, it shows the address you are going to. Your dashboard is what checks that the sign-in is real, by Google's signature.
 To use your own address, fill in `REVY_GOOGLE_ENTRADA` and `REVY_GOOGLE_CLIENTE` in `.env`.
 
@@ -228,7 +228,7 @@ To use your own address, fill in `REVY_GOOGLE_ENTRADA` and `REVY_GOOGLE_CLIENTE`
 ```sh
 docker compose stop             # stops; your data stays
 docker compose up -d            # starts
-ops/docker/atualizar.sh         # updates (below)
+ops/docker/update.sh         # updates (below)
 docker compose exec revy revy registro gateway   # a service's last lines: gateway, painel (dashboard), timer, backup
 ```
 
@@ -239,7 +239,7 @@ docker compose exec revy revy registro gateway   # a service's last lines: gatew
 On Linux and Mac, in the engine's folder:
 
 ```sh
-ops/docker/atualizar.sh
+ops/docker/update.sh
 ```
 
 It gets the code, builds the new image, saves a backup, swaps the containers and waits for Revy to answer. If something fails
@@ -251,7 +251,7 @@ To update by itself every night, run `crontab -e` and add this line with the rig
 restarts; if Revy is stopped, it leaves it alone.
 
 ```
-30 4 * * * /home/you/revy/ops/docker/atualizar.sh >> "$HOME/revy-atualizar.log" 2>&1
+30 4 * * * /home/you/revy/ops/docker/update.sh >> "$HOME/revy-atualizar.log" 2>&1
 ```
 
 On Windows, do it by hand: `docker compose exec revy revy backup`, then `git pull` and `docker compose up -d --build`.
@@ -297,7 +297,7 @@ There is no ready-made image to download: it contains Chrome, which
 computer, on a regular PC or on ARM (Apple silicon Macs, ARM VPSs).
 
 If you have several machines, you can build it once and keep it in a private registry of yours. This line in `.env` makes Compose and
-`atualizar.sh` download it from there instead of building:
+`update.sh` download it from there instead of building:
 
 ```sh
 REVY_IMAGEM=<your registry>/revy:latest

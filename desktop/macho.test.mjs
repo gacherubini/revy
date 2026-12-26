@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { binariosEm, bibliotecasDe, lerMachO } from "./macho.mjs";
-import { assinarBinarios } from "./assinar-mac.mjs";
+import { assinarBinarios } from "./sign-mac.mjs";
 
 // A Mach-O with header only and requested libraries.
 function machO(arch, dylibs = []) {

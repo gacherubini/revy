@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { raizDoMotor } from "../comum/raizes.mjs";
+import { raizDoMotor } from "../common/roots.mjs";
 import { corpoDaSecao, problemasDaSkill } from "./skills.mjs";
-import { SKILLS_DO_MOTOR, arquivoDoMotor, indiceDeSkills, trazerDoMotor } from "./skills-do-motor.mjs";
-import { exemplosDaPessoa } from "../../site/servidor/exemplos.mjs";
+import { SKILLS_DO_MOTOR, arquivoDoMotor, indiceDeSkills, trazerDoMotor } from "./engine-skills.mjs";
+import { exemplosDaPessoa } from "../../site/server/examples.mjs";
 
 const pasta = (nome) => join(raizDoMotor(), nome);
 function workspace(t, idioma) {

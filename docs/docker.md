@@ -219,7 +219,7 @@ Clique em **Continuar com Google** ao criar a conta, ou ligue depois em **Meu pe
 o painel é a conta que você ligou, e nenhuma outra. Com uma senha criada, os dois jeitos valem.
 
 O Google só devolve a pessoa para um endereço cadastrado, então a ida e a volta passam por `entrar.revyapp.com.br`, um endereço
-nosso que entrega o resultado ao seu painel e não guarda nada ([o código](../entrar/README.md)). Na primeira vez num painel com
+nosso que entrega o resultado ao seu painel e não guarda nada ([o código](../signin/README.md)). Na primeira vez num painel com
 domínio, ele mostra o endereço para onde você vai. Quem confere se o login é verdadeiro é o seu painel, pela assinatura do Google.
 Para usar o seu próprio endereço, preencha `REVY_GOOGLE_ENTRADA` e `REVY_GOOGLE_CLIENTE` no `.env`.
 
@@ -228,7 +228,7 @@ Para usar o seu próprio endereço, preencha `REVY_GOOGLE_ENTRADA` e `REVY_GOOGL
 ```sh
 docker compose stop             # para; os dados ficam
 docker compose up -d            # liga
-ops/docker/atualizar.sh         # atualiza (abaixo)
+ops/docker/update.sh         # atualiza (abaixo)
 docker compose exec revy revy registro gateway   # as últimas linhas de um serviço: gateway, painel, timer, backup
 ```
 
@@ -239,7 +239,7 @@ docker compose exec revy revy registro gateway   # as últimas linhas de um serv
 No Linux e no Mac, na pasta do motor:
 
 ```sh
-ops/docker/atualizar.sh
+ops/docker/update.sh
 ```
 
 Ele traz o código, monta a imagem nova, guarda um backup, troca os containers e espera o Revy Agents responder. Se algo falha antes
@@ -251,7 +251,7 @@ Para atualizar sozinha toda madrugada, rode `crontab -e` e ponha esta linha, com
 reinicia; com o Revy Agents parado, ele não mexe em nada.
 
 ```
-30 4 * * * /home/voce/revy/ops/docker/atualizar.sh >> "$HOME/revy-atualizar.log" 2>&1
+30 4 * * * /home/voce/revy/ops/docker/update.sh >> "$HOME/revy-atualizar.log" 2>&1
 ```
 
 No Windows, faça à mão: `docker compose exec revy revy backup` e depois `git pull` e `docker compose up -d --build`.
@@ -294,7 +294,7 @@ disso demora uns minutos a mais.
 Não há uma imagem pronta para baixar: ela leva o Chrome, que [não pode ser redistribuído](../THIRD_PARTY_NOTICES.md#docker-image). Por
 isso o `docker compose up` monta a imagem no seu computador, em PC comum ou ARM (Mac com chip da Apple, VPS ARM).
 
-Se você tem várias máquinas, pode montar uma vez e guardar num registro só seu. Esta linha no `.env` faz o Compose e o `atualizar.sh`
+Se você tem várias máquinas, pode montar uma vez e guardar num registro só seu. Esta linha no `.env` faz o Compose e o `update.sh`
 baixarem de lá em vez de montar:
 
 ```sh

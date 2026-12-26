@@ -1,0 +1,209 @@
+# The engine suite (`node --test`) on GitHub Actions, every night. Never on the VPS: there it already brought the machine down for lack
+# of memory (7 Dec 2026).
+#
+# Two modes (the "screen test" criterion lives in ops/operations/nightly-suite.mjs, `arquivos <mode>`):
+#   - sem-tela: Monday to Saturday, 06:00 UTC (03:00 Brasília). All except files opening a browser. Ceiling 20 min.
+#   - inteira: Sunday, 06:00 UTC. The whole suite, with Playwright's Chromium. Ceiling 35 min.
+# By hand (Run workflow) choose the mode; a PR touching this file runs sem-tela.
+#
+# Cost, how to run by hand and the automatic card when it turns red: .github/workflows/README.md.
+#
+# - `decidir` (seconds): chooses mode and, on scheduled run, stops here if main did not change since last green run
+#   of the SAME mode (mode goes in run name). By hand and on PR, always runs.
+# - `suite`: Postgres (pgvector, like VPS) for BRAIN_DB_URL_TESTE, Chromium only in inteira mode, and the suite. What
+#   failed becomes artifact suite-falhas-1 (falhas.txt, 7 days), which the VPS slow timer reads to open the Developer
+#   card (ops/operations/nightly-suite.mjs).
+#
+# Without secret: only the run's automatic token, for `decidir` to read previous runs.
+name: suite-noturna
+run-name: "suite-noturna: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 6 * * 0') && 'inteira' || (github.event_name == 'workflow_dispatch' && inputs.modo) || 'sem-tela' }}"
+
+on:
+  schedule:
+    - cron: "0 6 * * 1-6" # sem-tela, 03:00 Brasília
+    - cron: "0 6 * * 0" # inteira, Sunday
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: Qual suíte
+        type: choice
+        options: [sem-tela, inteira]
+        default: sem-tela
+  pull_request:
+    paths:
+      - .github/workflows/nightly-suite.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suite-noturna
+  cancel-in-progress: false
+
+jobs:
+  decidir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      rodar: ${{ steps.d.outputs.rodar }}
+      modo: ${{ steps.d.outputs.modo }}
+    steps:
+      - id: d
+        name: Qual modo, e a main mudou desde a última verde dele?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          AGENDA: ${{ github.event.schedule }}
+          PEDIDO: ${{ inputs.modo }}
+        run: |
+          set -euo pipefail
+          case "${GITHUB_EVENT_NAME}" in
+            schedule) if [ "${AGENDA}" = "0 6 * * 0" ]; then modo=inteira; else modo=sem-tela; fi ;;
+            workflow_dispatch) modo="${PEDIDO:-sem-tela}" ;;
+            *) modo=sem-tela ;;
+          esac
+          echo "modo=${modo}" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_EVENT_NAME}" != "schedule" ]; then echo "rodar=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          verde=$(gh run list --workflow nightly-suite.yml --branch main --status success --limit 30 --json headSha,displayTitle \
+            -q "[.[] | select(.displayTitle == \"suite-noturna: ${modo}\")][0].headSha // \"\"")
+          if [ "${verde}" = "${GITHUB_SHA}" ]; then
+            echo "::notice::a main (${GITHUB_SHA::7}) já passou verde no modo ${modo}; a suíte não roda hoje"
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  suite:
+    needs: decidir
+    if: needs.decidir.outputs.rodar == 'true'
+    runs-on: ubuntu-latest
+    # Cost ceiling: 20 min on sem-tela (it takes 11 to 13), 35 on inteira (the step `timeout` cuts the suite 2 min before and it stays
+    # red). Concurrency 2: it is 2 vCPUs, and with 4 the suite got slower (validation of 20 Dec 2026).
+    timeout-minutes: ${{ needs.decidir.outputs.modo == 'inteira' && 35 || 20 }}
+    # The inteira passed 33 min on 22 Dec 2026: goes in three parts, each with a third of files.
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(needs.decidir.outputs.modo == 'inteira' && '[1,2,3]' || '[1]') }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: teste
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: brain_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U teste -d brain_teste"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      BRAIN_DB_URL_TESTE: postgres://teste:teste@localhost:5432/brain_teste
+      MODO: ${{ needs.decidir.outputs.modo }}
+      TELA: ${{ needs.decidir.outputs.modo == 'inteira' }}
+      PARTE: ${{ matrix.parte }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      # Caches are saved right after built, not at job end: with red suite, the end would never save.
+      - id: nm
+        name: Cache das dependências
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            desktop/node_modules
+          key: nm-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'desktop/package-lock.json') }}
+
+      - name: Dependências (só sem cache)
+        if: steps.nm.outputs.cache-hit != 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          # From desktop, only production ones (js-yaml, electron-updater): Electron is not downloaded.
+          npm ci --prefix desktop --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - if: steps.nm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            desktop/node_modules
+          key: ${{ steps.nm.outputs.cache-primary-key }}
+
+      # Chromium only in inteira mode: sem-tela runs no file opening a browser.
+      - id: pw
+        if: env.TELA == 'true'
+        name: Versão do Playwright
+        run: echo "versao=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - id: chromium
+        if: env.TELA == 'true'
+        name: Cache do Chromium
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+
+      - name: Chromium do Playwright (só sem cache)
+        if: env.TELA == 'true' && steps.chromium.outputs.cache-hit != 'true'
+        run: npx playwright install --no-shell chromium
+
+      - if: env.TELA == 'true' && steps.chromium.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.chromium.outputs.cache-primary-key }}
+
+      - name: Chromium e git para os testes
+        run: |
+          if [ "${TELA}" = "true" ]; then
+            echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+          fi
+          # Ubuntu 24.04 blocks Chrome sandbox namespace; the PDF (ops/files) calls Chrome without --no-sandbox.
+          # Also counts in sem-tela: the runner already brings Google Chrome, and a test generating PDF inside finds it by itself.
+          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
+          git config --global user.name "suite-noturna"
+          git config --global user.email "suite-noturna@users.noreply.github.com"
+
+      - name: Suíte (${{ env.MODO }})
+        run: |
+          mkdir -p saida
+          mapfile -t arquivos < <(node ops/operations/nightly-suite.mjs arquivos "${MODO}")
+          echo "modo ${MODO}: ${#arquivos[@]} arquivos de teste"
+          if [ "${TELA}" = "true" ]; then teto=33m; else teto=18m; fi
+          # A stuck test fails in 3 min instead of eating the night.
+          if [ "${TELA}" = "true" ]; then partes=3; else partes=1; fi
+          timeout "${teto}" node --test --test-concurrency=2 --test-timeout=180000 --test-shard="${PARTE}/${partes}" \
+            --test-reporter=dot --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination=saida/saida.tap \
+            "${arquivos[@]}"
+
+      - name: Testes que falharam
+        if: failure()
+        run: |
+          mkdir -p saida
+          node ops/operations/nightly-suite.mjs falhas saida/saida.tap --raiz "${GITHUB_WORKSPACE}" > saida/falhas.txt
+          {
+            echo "### Testes que falharam ($(wc -l < saida/falhas.txt))"
+            head -100 saida/falhas.txt | sed 's/^/- /'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Artifact das falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-falhas-${{ matrix.parte }}
+          path: saida/falhas.txt
+          retention-days: 7
+          if-no-files-found: ignore

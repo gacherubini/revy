@@ -1,0 +1,286 @@
+// Self-vanishing notice (toast.mjs) in browser: one way of saying "done" on every screen, action button
+// (Undo) keyboard reaches, and its place on phone, screen bottom. Real server, no network.
+// Photos: AVISOS_FOTOS=<folder>.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { encontrarChrome } from '../../ops/files/files.mjs';
+import { criarServidor } from './server.mjs';
+import { arquivoPessoas } from '../../ops/common/paths.mjs';
+import { definirSenha } from '../../ops/people/password.mjs';
+
+const CHROME = encontrarChrome();
+const FOTOS = process.env.AVISOS_FOTOS;
+const sem = { skip: !CHROME, timeout: 60_000 };
+
+async function subir(t) {
+  const raiz = await mkdtemp(join(tmpdir(), 'avisos-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
+  for (const d of ['config', 'estado', 'Skills/relatorio', 'Projects/projeto-alfa']) await mkdir(join(raiz, d), { recursive: true });
+  await writeFile(join(raiz, '.env'), '');
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: {} }));
+  await writeFile(join(raiz, 'Skills', 'relatorio', 'SKILL.md'), '---\nname: relatorio\ndescription: Relatório do trabalho\n---\n\n# Relatório\n');
+  await writeFile(join(raiz, 'SKILLS.md'), ['| Skill | Faz |', '|---|---|', '| `relatorio` | Relatório do trabalho |', ''].join('\n'));
+  await writeFile(join(raiz, 'Projects/_indice.md'), '# Projetos\n\n## Ativos\n\n## Encerrados\n');
+  await writeFile(join(raiz, 'Projects/projeto-alfa/projeto.json'), JSON.stringify({ nome: 'Projeto Alfa', descricao: 'Projeto de teste', icone: 'A', cor: '#112233', colaboradores: [], skills: [], fontes: [] }));
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
+  definirSenha(raiz, 'ana', 'senha-da-ana-123');
+  const s = criarServidor({ raiz, senha: 'x', agora: () => Date.now(), env: {}, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, buscar: async () => ({ json: async () => ({}) }) });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  t.after(() => new Promise((ok) => { s.closeAllConnections?.(); s.close(ok); }));
+  return { raiz, url: `http://127.0.0.1:${s.address().port}` };
+}
+let navegador;
+test.after(async () => { await navegador?.close(); });
+async function abrir(t, caminho, { largura = 1440, altura = 900, tema = 'light', toque = false } = {}) {
+  const srv = await subir(t);
+  const e = await fetch(srv.url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
+  const [nome, valor] = e.headers.get('set-cookie').split(';')[0].split('=');
+  navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
+  const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, locale: 'pt-BR', reducedMotion: 'reduce', hasTouch: toque });
+  t.after(() => ctx.close());
+  await ctx.addCookies([{ name: nome, value: valor, url: srv.url }]);
+  const p = await ctx.newPage();
+  if (tema === 'dark') await p.addInitScript(() => localStorage.setItem('revy-tema', 'dark'));
+  const erros = []; p.on('pageerror', (x) => erros.push(x.message));
+  await p.goto(srv.url + caminho);
+  return { ...srv, p, erros };
+}
+const avisar = (p, texto, opcoes = {}) => p.evaluate(async ([texto, o]) => {
+  const { mostrarAviso } = await import('/toast.mjs');
+  window.__aviso = [];
+  mostrarAviso(texto, { ms: o.ms, ...(o.acao && { acao: { texto: o.acao, fazer: () => window.__aviso.push('fez') } }), aoSumir: () => window.__aviso.push('sumiu') });
+}, [texto, opcoes]);
+const caixa = (p, sel) => p.locator(sel).first().evaluate((n) => { const r = n.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
+const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
+
+test('Map: notice shows; index data strip does not take toast container place', sem, async (t) => {
+  const { p, erros } = await abrir(t, '/mapa');
+  await p.locator('#trilho').waitFor();
+  await avisar(p, 'Salvo.');
+  const t1 = p.locator('.toast');
+  await t1.waitFor();
+  assert.equal(await t1.isVisible(), true, 'o toast fica visível');
+  assert.equal(await p.locator('#avisos').getAttribute('role'), 'status');
+  assert.equal(await p.locator('#avisos').getAttribute('aria-live'), 'polite');
+  assert.equal(await p.locator('#avisos').evaluate((n) => n.tagName), 'DIV');
+  assert.equal(await p.locator('[id="avisos"]').count(), 1, 'um id avisos só');
+  assert.deepEqual(erros, []);
+});
+
+test('notice with action: real button, keyboard reachable, pauses while focused; Enter does it and does not call aoSumir', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await avisar(p, 'Histórico apagado', { ms: 400, acao: 'Desfazer' });
+  const botao = p.locator('.toast .toast-acao');
+  await botao.waitFor();
+  assert.equal(await botao.evaluate((b) => b.tagName), 'BUTTON');
+  assert.equal(await botao.textContent(), 'Desfazer');
+  assert.equal(await botao.evaluate((b) => b.tabIndex), 0);
+  assert.equal(await p.locator('.toast').evaluate((n) => n.closest('[aria-live="polite"]') !== null), true, 'texto e botão dentro do aria-live');
+  assert.equal(await p.locator('.toast-texto').textContent(), 'Histórico apagado');
+  // By keyboard: Tab from page end reaches button.
+  await p.evaluate(() => { const ultimo = [...document.querySelectorAll('a[href],button:not([disabled])')].filter((b) => !b.closest('.toast') && b.offsetParent).at(-1); ultimo.focus(); });
+  for (let i = 0; i < 5 && !(await botao.evaluate((b) => b === document.activeElement)); i++) await p.keyboard.press('Tab');
+  assert.equal(await botao.evaluate((b) => b === document.activeElement), true, 'Tab chega no Desfazer');
+  await p.waitForTimeout(700);
+  assert.equal(await p.locator('.toast').count(), 1, 'com foco, o aviso não some');
+  await p.keyboard.press('Enter');
+  assert.equal(await p.locator('.toast').count(), 0);
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['fez']);
+});
+
+test('notice with action: without click, vanishes on time and calls aoSumir once', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await avisar(p, 'Conversa apagada', { ms: 300, acao: 'Desfazer' });
+  await p.waitForFunction(() => window.__aviso.length === 1);
+  await p.waitForTimeout(400);
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['sumiu']);
+  assert.equal(await p.locator('.toast').count(), 0);
+});
+
+// Undo not replaced: what arrives meanwhile waits in queue and appears later, in order.
+const texto = (p) => p.locator('.toast-texto').textContent();
+const depois = (p, ...textos) => p.evaluate(async (ts) => { const { mostrarAviso } = await import('/toast.mjs'); for (const x of ts) mostrarAviso(x, { ms: 400 }); }, textos);
+test('pending Undo: new notices wait in queue; Undo only leaves on time or click, then queue moves', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await avisar(p, 'Primeiro', { ms: 1500, acao: 'Desfazer' });
+  await depois(p, 'Segundo', 'Terceiro');
+  assert.deepEqual(await p.evaluate(() => window.__aviso), [], 'o aviso novo não encerrou o Desfazer');
+  assert.equal(await p.locator('.toast').count(), 1);
+  assert.equal(await texto(p), 'Primeiro');
+  await p.waitForFunction(() => window.__aviso.length === 1);
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['sumiu']);
+  await p.waitForFunction(() => document.querySelector('.toast-texto')?.textContent === 'Segundo');
+  await p.waitForFunction(() => document.querySelector('.toast-texto')?.textContent === 'Terceiro');
+  await p.waitForFunction(() => !document.querySelector('.toast'));
+  // On Undo click nothing is written and queued one appears next.
+  await avisar(p, 'Quarto', { ms: 60_000, acao: 'Desfazer' });
+  await depois(p, 'Quinto');
+  assert.equal(await texto(p), 'Quarto');
+  await p.locator('.toast-acao').click();
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['fez']);
+  assert.equal(await texto(p), 'Quinto');
+  // Notice with action but nothing pending (bell "See") stays replaceable.
+  await p.evaluate(async () => { const { mostrarAviso } = await import('/toast.mjs'); mostrarAviso('Nova proposta', { ms: 60_000, acao: { texto: 'Ver', fazer() {} } }); mostrarAviso('Salvo.'); });
+  assert.equal(await texto(p), 'Salvo.');
+});
+
+test('live region exists before first notice (screen reader reads first change)', sem, async (t) => {
+  const { p } = await abrir(t, '/conversa');
+  await p.locator('#trilho').waitFor();
+  await p.waitForFunction(() => document.querySelector('#sb-lista .hist-lista'));
+  await p.waitForFunction(() => document.querySelectorAll('#avisos[role="status"][aria-live="polite"]').length === 1);
+  assert.equal(await p.locator('.toast').count(), 0);
+});
+
+test('tap on notice text does not hold timer (only mouse over holds)', sem, async (t) => {
+  const { p } = await abrir(t, '/', { largura: 390, altura: 844, toque: true });
+  await p.locator('#trilho').waitFor({ state: 'attached' }); // on phone bar is drawer, closed
+  await avisar(p, 'Histórico apagado', { ms: 800, acao: 'Desfazer' });
+  const b = await caixa(p, '.toast-texto');
+  await p.touchscreen.tap((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+  await p.waitForFunction(() => window.__aviso.length === 1, null, { timeout: 3000 });
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['sumiu']);
+});
+
+test('pendingless notice with focus inside (bell "Ver") not replaced: new one waits', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await p.evaluate(async () => { const { mostrarAviso } = await import('/toast.mjs'); mostrarAviso('Nova proposta', { ms: 600, acao: { texto: 'Ver', fazer() {} } }); });
+  await p.locator('.toast-acao').focus();
+  await p.evaluate(async () => { const { mostrarAviso } = await import('/toast.mjs'); mostrarAviso('Salvo.'); });
+  assert.equal(await texto(p), 'Nova proposta', 'o foco não cai no body');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.waitForFunction(() => document.querySelector('.toast-texto')?.textContent === 'Salvo.', null, { timeout: 3000 });
+});
+
+test('phone 390x844: notice at screen bottom, with safe area inset (bar became drawer); on PC, bottom too', sem, async (t) => {
+  const cel = await abrir(t, '/', { largura: 390, altura: 844 });
+  await cel.p.locator('#trilho').waitFor({ state: 'attached' });
+  await avisar(cel.p, 'Histórico apagado', { ms: 60_000, acao: 'Desfazer' });
+  await cel.p.locator('.toast').waitFor();
+  const aviso = await caixa(cel.p, '.toast');
+  assert.ok(Math.abs(844 - aviso.bottom - 28) <= 1, `o aviso fica a 28 px do pé (${844 - aviso.bottom})`);
+  assert.ok(aviso.left >= 8 && aviso.right <= 390 - 8, `o aviso cabe na largura (${aviso.left}..${aviso.right})`);
+  const css = await readFile(new URL('../public/shell.css', import.meta.url), 'utf8');
+  // Text guard: headless has no safe area (env() gives 0), so only CSS shows it counts.
+  assert.match(css, /\.toast\{[^}]*bottom:calc\([^}]*env\(safe-area-inset-bottom\)/, 'o pé do aviso soma o recuo da área segura');
+  await foto(cel.p, 'toast-390-claro.png');
+  const pc = await abrir(t, '/', { largura: 1440, altura: 900 });
+  await pc.p.locator('#trilho').waitFor();
+  await avisar(pc.p, 'Salvo.', { ms: 60_000 });
+  await pc.p.locator('.toast').waitFor();
+  const noPc = await caixa(pc.p, '.toast');
+  assert.ok(Math.abs(900 - noPc.bottom - 28) <= 1, `no PC o aviso fica a 28 px do pé (${900 - noPc.bottom})`);
+});
+
+test('skill editor: saving says "salvo" in notice, not green top strip', sem, async (t) => {
+  const { p, raiz } = await abrir(t, '/skill?skill=relatorio');
+  await p.locator('#arquivos button').first().waitFor();
+  await p.locator('#ver-editar').click();
+  await p.locator('#texto-md').fill('---\nname: relatorio\ndescription: Relatório do trabalho\n---\n\n# Relatório novo\n');
+  await p.locator('#salvar').click();
+  await p.locator('.toast', { hasText: 'Alterações salvas na skill.' }).waitFor();
+  assert.equal(await p.locator('#mensagem-status').isVisible(), false, 'a faixa do topo fica só para problema');
+  assert.match(await readFile(join(raiz, 'Skills', 'relatorio', 'SKILL.md'), 'utf8'), /Relatório novo/);
+});
+
+test('skill editor: title is skill name, not slug; footer shows no file path', sem, async (t) => {
+  const { p } = await abrir(t, '/skill?skill=relatorio');
+  await p.locator('#arquivos button').first().waitFor();
+  await p.waitForFunction(() => !/Carregando/.test(document.getElementById('markdown').textContent));
+  assert.equal(await p.locator('#nome-skill').textContent(), 'Relatório');
+  assert.match(await p.title(), /^Relatório · /);
+  assert.doesNotMatch(await p.locator('#arquivo-caminho').textContent(), /Skills\/|\//, 'sem caminho');
+});
+
+test('skill editor: +N −N counters only show when changed', sem, async (t) => {
+  const { p } = await abrir(t, '/skill?skill=relatorio');
+  await p.locator('#arquivos button').first().waitFor();
+  await p.waitForFunction(() => !/Carregando/.test(document.getElementById('markdown').textContent));
+  const contagem = p.locator('#contagem-diff');
+  assert.equal(await contagem.isVisible(), false, 'nada mudou: sem "+0 −0"');
+  await p.locator('#ver-editar').click();
+  await p.locator('#texto-md').fill('---\nname: relatorio\ndescription: Relatório do trabalho\n---\n\n# Relatório\n\nLinha nova\n');
+  await p.waitForFunction(() => !document.getElementById('contagem-diff').hidden);
+  assert.equal(await contagem.isVisible(), true);
+  assert.match(await contagem.textContent(), /\+\d+/);
+  await p.locator('#salvar').click();
+  await p.locator('.toast', { hasText: 'Alterações salvas na skill.' }).waitFor();
+  assert.equal(await contagem.isVisible(), false, 'salvo: os contadores somem');
+});
+
+test('projeto: salvar diz "Salvo" no aviso', sem, async (t) => {
+  const { p } = await abrir(t, '/projetos?projeto=projeto-alfa');
+  await p.locator('.titulo [data-a=editar]').click();
+  await p.locator('#janela input[name=descricao]').fill('Outra descrição');
+  // Project skills show by name (SKILL.md "# "), not slug.
+  await p.locator('#janela [data-a=sub-skills]').click();
+  assert.deepEqual(await p.locator('#janela .lista .t').allTextContents(), ['Relatório']);
+  await p.locator('#janela [data-a=sub-volta]').click();
+  await p.locator('#janela [form=f-editar]').click();
+  await p.locator('.toast', { hasText: 'Salvo' }).waitFor();
+});
+
+test('Map: saving browser code says "Código salvo" in notice, not in record line; without token, gateway or .env', sem, async (t) => {
+  const { p } = await abrir(t, '/mapa');
+  await p.route('**/api/fontes/navegador', (r) => r.fulfill({ json: { ok: true } }));
+  await p.locator('[data-k="fonte:navegador"]').first().waitFor({ state: 'attached' });
+  await p.locator('[data-k="fonte:navegador"]').first().evaluate((b) => b.click());
+  await p.locator('.navegador').waitFor();
+  const form = p.locator('.navegador .fonte-form');
+  if (!(await form.isVisible())) await p.locator('.nav-troca > summary').click();
+  await form.locator('input').fill('token-de-teste');
+  await form.locator('button[type=submit]').click();
+  await p.locator('.toast', { hasText: 'Código salvo.' }).waitFor();
+  assert.doesNotMatch(await p.locator('.toast-texto').textContent(), /token|gateway/i);
+  assert.equal(await p.locator('.navegador').getByText('Código salvo.').count(), 0);
+  // Whole sheet (steps, field, buttons) in owner's words.
+  await p.locator('.nav-troca').evaluate((d) => { d.open = true; });
+  assert.doesNotMatch(await p.locator('.navegador').innerText(), /token|gateway|\.env|do dono/i);
+});
+
+// Deadline stops only while mouse over or focus inside; both gone, it restarts.
+test('Undo with focus set by code: hovering and leaving restarts timer (notice does not get stuck)', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await p.mouse.move(5, 5);
+  await p.evaluate(async () => {
+    document.activeElement?.blur();
+    const { mostrarAviso } = await import('/toast.mjs');
+    window.__aviso = [];
+    mostrarAviso('Conversa apagada', { ms: 500, focar: true, acao: { texto: 'Desfazer', fazer() {} }, aoSumir: () => window.__aviso.push('sumiu') });
+  });
+  const botao = p.locator('.toast-acao');
+  assert.equal(await botao.evaluate((b) => b === document.activeElement), true, 'o foco foi para o Desfazer');
+  await p.locator('.toast').hover();
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator('.toast').count(), 1, 'com o mouse em cima, o aviso fica');
+  await p.mouse.move(5, 5);
+  await p.waitForFunction(() => window.__aviso.length === 1, null, { timeout: 2000 });
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['sumiu']);
+  assert.equal(await p.locator('.toast').count(), 0);
+});
+
+test('mouse and focus together: mouse leaving does not release while focus (person set) is inside; leaving both does', sem, async (t) => {
+  const { p } = await abrir(t, '/');
+  await p.locator('#trilho').waitFor();
+  await p.mouse.move(5, 5);
+  await avisar(p, 'Histórico apagado', { ms: 500, acao: 'Desfazer' });
+  await p.evaluate(() => { const ultimo = [...document.querySelectorAll('a[href],button:not([disabled])')].filter((b) => !b.closest('.toast') && b.offsetParent).at(-1); ultimo.focus(); });
+  const botao = p.locator('.toast-acao');
+  for (let i = 0; i < 5 && !(await botao.evaluate((b) => b === document.activeElement)); i++) await p.keyboard.press('Tab');
+  await p.locator('.toast').hover();
+  await p.mouse.move(5, 5);
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator('.toast').count(), 1, 'o foco dentro segura o prazo');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.waitForFunction(() => window.__aviso.length === 1, null, { timeout: 2000 });
+  assert.deepEqual(await p.evaluate(() => window.__aviso), ['sumiu']);
+});

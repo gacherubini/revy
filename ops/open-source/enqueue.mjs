@@ -3,10 +3,10 @@
 // Usage, on the installation: node ops/open-source/enqueue.mjs <agent id> <number> [<number>...]
 // The dashboard takes them in its next check, in up to 2 minutes.
 import { pathToFileURL } from "node:url";
-import { lerAgentes } from "../agente/agentes.mjs";
-import { abrir, urlDoBanco } from "../comum/banco.mjs";
-import { raizDoWorkspace } from "../comum/raizes.mjs";
-import { tokenDoServidor } from "../rotinas/github.mjs";
+import { lerAgentes } from "../agent/agents.mjs";
+import { abrir, urlDoBanco } from "../common/database.mjs";
+import { raizDoWorkspace } from "../common/roots.mjs";
+import { tokenDoServidor } from "../routines/github.mjs";
 import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
 import { createStore } from "./store.mjs";

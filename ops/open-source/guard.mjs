@@ -1,7 +1,7 @@
 // Who may talk to the open source agent: the owner, in the dashboard, by its own path (talk.mjs). It reads text written by strangers,
 // so that text can't reach an agent that has tools, and the owner's memory can't reach it: every other path is refused here.
-import { lerAgentes, tipoDoAgente } from "../agente/agentes.mjs";
-import { erro } from "../comum/util.mjs";
+import { lerAgentes, tipoDoAgente } from "../agent/agents.mjs";
+import { erro } from "../common/util.mjs";
 import { NO_CHAT, OPEN_SOURCE } from "./config.mjs";
 
 export const isOpenSource = (agent) => tipoDoAgente(agent) === OPEN_SOURCE;

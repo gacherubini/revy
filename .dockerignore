@@ -13,11 +13,11 @@ estado
 **/*.key
 **/*.log
 **/*.test.mjs
-**/teste
-ops/testes
+**/fixtures
+ops/tests
 docs
 landing
-entrar
+signin
 backups
 Dockerfile
 compose.yml
