@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { lerCliente } from "../common/client.mjs";
 import { registrarErro } from "../common/errors.mjs";
-import { montarResumo, rodadaDoVigia, verificar } from "./watchdog.mjs";
+import { montarResumo, rodadaDoVigia as runWatchdog, verificar as checkWatchdog } from "./watchdog.mjs";
 import { reiniciar } from "./service.mjs";
 import { migrar } from "../common/database.mjs";
 import { bancoDeTeste, semBanco, URL_TESTE } from "../tests/database-fixture.mjs";
@@ -14,6 +14,11 @@ import { arquivoCronsLog, arquivoPessoas } from "../common/paths.mjs";
 
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const MIN = 60 * 1000;
+
+// The other checks must not depend on the machine running the tests.
+const healthyDisk = () => ({ bavail: 2_000_000, bsize: 1000 });
+const verificar = (options) => checkWatchdog({ readDiskStats: healthyDisk, ...options });
+const rodadaDoVigia = (options) => runWatchdog({ readDiskStats: healthyDisk, ...options });
 
 // A folder with git and timer beat `haMin` minutes ago (null: timer never ran).
 function raiz(haMin = 1) {
@@ -27,6 +32,59 @@ function raiz(haMin = 1) {
 const pronto = async () => ({ json: async () => ({ ready: true, failing: [] }) });
 const falhando = (...nomes) => async () => ({ json: async () => ({ ready: false, failing: nomes }) });
 const caido = async () => { throw new Error("ECONNREFUSED"); };
+
+test("disk: checks available blocks at the workspace and warns below 2 GB", async () => {
+  const r = raiz();
+  const options = { raiz: r, agora: AGORA, buscar: pronto, ambiente: {}, saudeDoBanco: async () => true };
+  const readDiskStats = (path) => {
+    assert.equal(path, r);
+    return { bavail: 1_200_000, bfree: 5_000_000, bsize: 1000 };
+  };
+  assert.deepEqual(await verificar(options), []);
+  assert.deepEqual(await verificar({ ...options, readDiskStats }), [
+    { chave: "disk", detalhe: "O disco está quase cheio: 1.2 GB livres." },
+  ]);
+  assert.deepEqual(await verificar({ ...options, readDiskStats: () => ({ bavail: 0, bsize: 1000 }) }), [
+    { chave: "disk", detalhe: "O disco está quase cheio: 0.0 GB livres." },
+  ]);
+});
+
+test("disk: unavailable or invalid readings do not create problems", async () => {
+  const options = { raiz: raiz(), agora: AGORA, buscar: pronto, ambiente: {}, saudeDoBanco: async () => true };
+  for (const readDiskStats of [
+    () => { throw new Error("EACCES"); },
+    () => ({ bavail: -1, bsize: 1000 }),
+    () => ({ bavail: 1000, bsize: 0 }),
+  ]) {
+    assert.deepEqual(await verificar({ ...options, readDiskStats }), []);
+  }
+});
+
+test("disk: two consecutive readings, daily notice and confirmed recovery", async () => {
+  const r = raiz();
+  const sent = [];
+  const options = { raiz: r, buscar: pronto, ambiente: {}, saudeDoBanco: async () => true, enviar: async (m) => sent.push(m.assunto) };
+  const lowDisk = () => ({ bavail: 1_200_000, bsize: 1000 });
+  const unreadable = () => { throw new Error("EACCES"); };
+  const round = async (mins, readDiskStats) => {
+    const agora = AGORA + mins * MIN;
+    writeFileSync(join(r, ".git/brain-crons-estado.json"), JSON.stringify({ ultimaRodada: agora }));
+    return rodadaDoVigia({ ...options, agora, readDiskStats });
+  };
+  await round(0, lowDisk);
+  await round(1, unreadable);
+  await round(2, lowDisk);
+  assert.deepEqual(sent, []);
+  await round(3, lowDisk);
+  await round(4, lowDisk);
+  assert.deepEqual(sent, ["[brain] O disco está quase cheio: 1.2 GB livres."]);
+  await round(5, unreadable);
+  assert.equal(sent.length, 1, "no recovery notice without a reading");
+  await round(6, healthyDisk);
+  assert.deepEqual(sent.slice(1), ["[brain] voltou: disco"]);
+  await round(7, healthyDisk);
+  assert.equal(sent.length, 2);
+});
 
 test("gateway ready and recent timer: no problem", async () => {
   assert.deepEqual(await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto }), []);
