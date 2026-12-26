@@ -38,8 +38,8 @@ Palavras em português que o código e os commits usam. Uma linha cada; o detalh
 | **bot do agente** | Bot próprio de um agente no Telegram, ligado pelo token no Configurar (módulo `telegramAgentes`); a Revy segue no bot principal. | `ops/agent/agents.mjs` |
 | **canal** | Telegram, WhatsApp ou painel; por onde a pessoa fala. | `ops/channel/` |
 | **aprende com você** | Chave do agente (`aprende`): ele anota sozinho preferências da pessoa, com a linha "Anotei: ..." na conversa. | `ops/company/preferences.mjs` |
-| **trilho** | A barra à esquerda do painel: o menu, os agentes e as conversas deles. | `site/public/rail.js` |
-| **sino** | O sino de notificações: o que chegou, de quem, e uma ação para cada item. | `site/public/bell-items.mjs` |
-| **fato** | Algo que os agentes guardam na memória sobre a pessoa ou a empresa, às vezes com uma data de fim. | `site/public/fact-text.mjs` |
-| **fila** | As propostas esperando um "sim" (tabela `propostas`). | `ops/company/queue.mjs` |
+| **trilho** | A barra lateral do painel: o menu, os agentes e as conversas deles. | `site/public/rail.js` |
+| **sino** | O sino de avisos: o que chegou, de quem, e uma ação para cada item. | `site/public/bell-items.mjs` |
+| **fato** | Algo que os agentes guardam na memória sobre a pessoa ou a empresa, às vezes com data para acabar. | `site/public/fact-text.mjs` |
+| **fila** | As propostas que esperam um "sim" (tabela `propostas`). | `ops/company/queue.mjs` |
 | **personagem** | O desenho que representa um agente. | `site/public/characters.mjs` |
