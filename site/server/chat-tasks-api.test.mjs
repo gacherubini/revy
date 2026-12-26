@@ -378,7 +378,7 @@ comBanco("conversation API: ready tasks and notices, one per fact, person only; 
 
 comBanco("with chat off tools do not exist, even with token in hand", async (t, banco) => {
   const m = chat(t, banco), usar = m.disse("arruma o login"), arq = join(m.raiz, "config", "agentes.json");
-  const d = JSON.parse(readFileSync(arq, "utf8")); delete d.agentes.dev.esteira.chat; writeFileSync(arq, JSON.stringify(d));
+  const d = JSON.parse(readFileSync(arq, "utf8")); d.agentes.dev.esteira.chat = false; writeFileSync(arq, JSON.stringify(d));
   await assert.rejects(usar("listar"), recusa(404, /desligadas/));
   await assert.rejects(usar("criar", { pedido: "x" }), recusa(404));
   assert.equal(await m.rotas.escrever("/api/esteira/confirmacao", { id: randomUUID(), sim: true }, { dono: PESSOA }), undefined);
