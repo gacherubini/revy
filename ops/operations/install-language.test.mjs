@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { idiomaDoInstalador, noIdioma } from "./install-language.mjs";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const ARQUIVOS = ["install.mjs", "install-common.mjs", "install-owners.mjs", "install-maintenance.mjs", "install-runtime.mjs", "install-workspace.mjs"];
+const ARQUIVOS = ["install.mjs", "install-common.mjs", "install-owners.mjs", "install-maintenance.mjs", "install-runtime.mjs", "install-workspace.mjs", "terminal.mjs"];
 const en = (x) => noIdioma("en", x);
 const PT = /[ãõçáéíóúâêô]|\b(não|você|rode|pasta|serviços?|senha de|falta)\b/i;
 // Plain `${...}` becomes a value; a sentence with another inside (condition) goes in the examples below.

@@ -11,7 +11,7 @@ export const CORES = Object.freeze([
 const HEX = /^#[0-9a-f]{6}$/i;
 // Without choice: blue on the agent working by cards, graphite on the rest (Revy included) and on the Developer with chat on, where color
 // is only that of who has the task (chat-tasks.css).
-export const corDoAgente = (a) => (typeof a?.cor === 'string' && HEX.test(a.cor) ? a.cor.toLowerCase() : a?.esteira && a.esteira.chat !== true ? '#4f7df3' : '#8a8f98');
+export const corDoAgente = (a) => (typeof a?.cor === 'string' && HEX.test(a.cor) ? a.cor.toLowerCase() : a?.esteira?.chat === false ? '#4f7df3' : '#8a8f98');
 export const nomeDaCor = (cor) => CORES.find((c) => c.cor === String(cor).toLowerCase())?.nome ?? tx('Outra');
 
 // The /api/agentes/salvar save with the new instructions. Pipeline, prospecting, role, group, learns and color do not go: the server

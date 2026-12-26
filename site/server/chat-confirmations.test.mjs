@@ -40,7 +40,7 @@ comBanco("chat created routine runs read only, and stays so with chat off later"
   assert.ok(p.turnos.at(-1).mcpConfig.mcpServers.tarefas, "com o chat ligado ela consulta e cria tarefas");
   await p.claudeCode.enviar({ texto: "apresente-se", conversa: randomUUID(), pessoa: "ana", agente: "dev", modelo: "claude-code:haiku" });
   soLe(p.turnos.at(-1));
-  configurar(p, "agentes.json", (d) => { delete d.agentes.dev.esteira.chat; });
+  configurar(p, "agentes.json", (d) => { d.agentes.dev.esteira.chat = false; });
   await rodar();
   soLe(p.turnos.at(-1));
   assert.equal(p.turnos.at(-1).mcpConfig?.mcpServers?.tarefas, undefined);

@@ -19,7 +19,7 @@ const RELER_NO_TURNO = 2500, RELER_PARADO = 5000, TROCOU_SOZINHO = 450, VALE_CON
 
 // ---------- what to show (pure functions) ----------
 
-export const chatLigadoNa = (ficha) => ficha?.esteira?.chat === true;
+export const chatLigadoNa = (ficha) => Boolean(ficha?.esteira) && ficha.esteira.chat !== false;
 /** Who the task shows: { ids, nome }, the same as the board and popup (task-shape.mjs). With nobody (queue, ready) or paused, the name is the situation. */
 export function quemEsta(t) {
   const ids = papeisDaTarefa(t);

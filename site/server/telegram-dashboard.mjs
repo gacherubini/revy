@@ -189,7 +189,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
       try {
         if (PARAR.has(palavra)) {
           await escrever("/api/esteira/parar", { numero: n }, pessoa);
-          return { tratada: true, resposta: tx`Parei o card #${n}. Escreva "retomar" para seguir, ou "#${n}" e o que mudar.` };
+          return { tratada: true, resposta: tx`Parei o card #${n}. Escreva "#${n} retomar" para seguir, ou "#${n}" e o que mudar.` };
         }
         if (aprovar) {
           // The chat one, only on the version the popup last showed them: the plan does not fit here.

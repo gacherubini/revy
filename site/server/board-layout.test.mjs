@@ -30,7 +30,7 @@ async function subir(t, { ligado = true } = {}) {
   if (ligado) await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true } }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
-  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { 'desenvolvedor-2': { nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', instrucoes: '', modelo: 'claude', contas: [], criadoEm: '2026-12-03T00:00:00Z', esteira: { freios: { voltas: 4 } } } } }));
+  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { 'desenvolvedor-2': { nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', instrucoes: '', modelo: 'claude', contas: [], criadoEm: '2026-12-03T00:00:00Z', esteira: { chat: false, freios: { voltas: 4 } } } } }));
   const s = criarServidor({ raiz, senha: 'x', agora: () => AGORA, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, banco: { consultar: async () => ({ rows: [] }) }, esteira: {} });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); t.after(() => new Promise((ok) => { s.closeAllConnections?.(); s.close(ok); }));
   const url = `http://127.0.0.1:${s.address().port}`;

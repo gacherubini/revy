@@ -189,7 +189,7 @@ const etapa = (nome, e, { card = {}, raiz: r = {}, ciclo: c = {}, navegador = fa
 
 const CASOS = [
   chat('chat: Revy, assinatura na conta pessoal'),
-  chat('chat: Revy sem terminal (app de desktop)', { raiz: { cliente: { terminal: false, claudeSemTerminal: true } } }),
+  chat('chat: Revy sem terminal (app de desktop)', { raiz: { cliente: { terminal: false, claudeSemTerminal: true } }, env: () => ({ BRAIN_SUPERVISOR: 'desktop' }) }),
   chat('chat: Revy na conta trabalho (contas ligadas)', { pedido: { conta: 'trabalho' }, raiz: { contasClaude: true } }),
   chat('chat: Revy com navegador da conversa', { ciclo: { navegador: 'vps-playwright' } }),
   chat('chat: Revy com navegador da conversa fora do ar', { ciclo: { navegador: 'pc-playwright' } }),

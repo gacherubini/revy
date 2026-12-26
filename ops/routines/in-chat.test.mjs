@@ -175,6 +175,17 @@ test("dashboard: tasks chat routine carries its soLe and task tools dashboard gi
   assert.deepEqual([pedidas[0].pedido, pedidas[0].conversa, pedidas[0].agente], [CRON.pedido, ID, CRON.agente]);
 });
 
+test("dashboard: a routine from before the tasks chat was the default gets no task tools; one approved with the chat on does", async (t) => {
+  for (const [chat, soLe, ganha] of [[undefined, undefined, false], [undefined, true, true], [true, undefined, true]]) {
+    const cron = { ...CRON, agente: DEV, ...(soLe && { soLe }) }, p = painel(t, { tarefas: () => ({ tarefas: "as da rotina" }), crons: [cron] });
+    writeFileSync(join(p.r, "config", "cliente.json"), JSON.stringify({ terminal: true, modulos: { desenvolvedor: true } }));
+    const arq = join(p.r, "config", "agentes.json"), d = JSON.parse(readFileSync(arq, "utf8")); d.agentes[DEV].esteira = { ...(chat && { chat }) }; writeFileSync(arq, JSON.stringify(d));
+    await p.chat.enfileirar(cron, { agora: T });
+    assert.equal(await p.executor.tique(), "feito");
+    assert.equal(p.pedidos[0].tarefas, ganha ? "as da rotina" : undefined, `chat ${chat}, soLe ${soLe}`);
+  }
+});
+
 test("dashboard: busy agent (409) retries in 2 min without spending attempt; after 1 h gives up and says in conversation", async (t) => {
   const p = painel(t, { enviarClaude: () => { throw Object.assign(new Error("ocupado"), { status: 409 }); } });
   await p.chat.enfileirar(CRON, { agora: T });

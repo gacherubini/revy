@@ -5,8 +5,8 @@ import { CORES, corDoAgente, nomeDaCor, salvarInstrucoes, linhasDaGaveta, cadern
 test('palette: 8 named colors, lowercase #rrggbb; Blue and Graphite default', () => {
   assert.deepEqual(CORES.map((c) => c.nome), ['Azul', 'Violeta', 'Verde-mar', 'Petróleo', 'Rosa', 'Âmbar', 'Coral', 'Grafite']);
   for (const c of CORES) assert.match(c.cor, /^#[0-9a-f]{6}$/);
-  assert.equal(corDoAgente({ esteira: {} }), '#4f7df3');
-  assert.equal(corDoAgente({ esteira: { chat: true } }), '#8a8f98');
+  assert.equal(corDoAgente({ esteira: { chat: false } }), '#4f7df3');
+  for (const esteira of [{}, { chat: true }]) assert.equal(corDoAgente({ esteira }), '#8a8f98', 'chat ligado, com a chave ou sem');
   assert.equal(corDoAgente({}), '#8a8f98');
   assert.equal(corDoAgente(null), '#8a8f98');
   assert.equal(corDoAgente({ cor: '#E25C9E' }), '#e25c9e');

@@ -116,7 +116,7 @@ async function rodarComPainel(t, passos, responder, preparo = "") {
   writeFileSync(join(ws, "config", "pessoas.json"), JSON.stringify({ dona: { dono: true, telegram: { id: 111 } }, bia: { telegram: { id: 222 } } }));
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ modulos: { desenvolvedor: true, prospeccao: true } }));
   const base = { personagem: "financas", faz: "", instrucoes: "", contas: [] };
-  writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ agentes: { oficina: { ...base, nome: "Oficina", esteira: {} }, orquestra: { ...base, nome: "Orquestra", esteira: { chat: true } }, vitrine: { ...base, nome: "Vitrine", prospeccao: {} }, caixa: { ...base, nome: "Caixa" } } }));
+  writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ agentes: { oficina: { ...base, nome: "Oficina", esteira: { chat: false } }, orquestra: { ...base, nome: "Orquestra", esteira: {} }, vitrine: { ...base, nome: "Vitrine", prospeccao: {} }, caixa: { ...base, nome: "Caixa" } } }));
   const token = "t".repeat(43);
   writeFileSync(join(ws, "estado", "canal-interno.json"), JSON.stringify({ porta: painel.address().port, token }));
   const script = `

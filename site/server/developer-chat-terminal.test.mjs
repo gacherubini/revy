@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { criarAgente } from "../../ops/agent/agents.mjs";
 import { barradoPeloChat, turnoSoLe } from "../../ops/agent/delegation.mjs";
 import { criarCiclo } from "../../ops/claude-code/cycle.mjs";
 import { TOOLS_LEITURA } from "../../ops/claude-code/execution.mjs";
@@ -82,9 +83,59 @@ test("on by default; false or a strange value turns it off, and it only counts w
   }
   const escrito = montar(t, { esteira: { chat: true, terminal: true } });
   assert.equal((await escrito.enviar()).livre, true, "written by hand is the same as the default");
-  const semChat = montar(t, { esteira: {} }), sem = igual(await semChat.enviar(), semChat.raiz);
-  const m = montar(t, { esteira: { terminal: true } }), o = await m.enviar();
+  const semChat = montar(t, { esteira: { chat: false } }), sem = igual(await semChat.enviar(), semChat.raiz);
+  const m = montar(t, { esteira: { chat: false, terminal: true } }), o = await m.enviar();
   assert.equal(igual(o, m.raiz), sem, "without the chat the key changes nothing"); assert.equal(o.livre, false);
+});
+
+// The default of every installation: neither key in the file, or the agent just created.
+const semChaves = (t, mais = {}) => montar(t, { esteira: {}, ...mais });
+function recemInstalado(t) {
+  const m = montar(t); m.cfg("agentes.json", { agentes: {} });
+  const { id, agente } = criarAgente(m.raiz, { nome: "Desenvolvedor", personagem: "trabalho", faz: "programa", instrucoes: "x", contas: [], esteira: {} });
+  assert.equal("terminal" in agente.esteira, false);
+  return { ...m, enviar: (mais, o) => m.enviar({ agente: id, ...mais }, o) };
+}
+
+test("no key in the file (updated installation) and an agent just created (new one): the owner gets the tasks chat and its terminal", async (t) => {
+  const escrito = montar(t, { esteira: { chat: true, terminal: true } }), base = igual(await escrito.enviar(), escrito.raiz);
+  const antigo = semChaves(t), o = await antigo.enviar();
+  assert.equal(igual(o, antigo.raiz), base, "the same turn as with both keys written on");
+  for (const x of [o, await recemInstalado(t).enviar()]) {
+    assert.equal(x.livre, true); assert.ok(x.settings.permissions.allow.includes("Bash"));
+    assert.ok(x.settings.permissions.allow.includes("mcp__tarefas__*")); assert.ok(x.mcpConfig.mcpServers.tarefas);
+    assert.ok(x.sistema.includes(REGRA_DO_CHAT_COM_TERMINAL));
+  }
+});
+
+test("no key in the file: the limits are the same, and an explicit false still turns each one off", async (t) => {
+  for (const m of [semChaves(t), recemInstalado(t)]) {
+    soLe(await m.enviar({ pessoa: "bia" }), "another person");
+    soLe(await m.enviar({ canal: "sistema" }, { daTela: false }), "the introduction");
+    soLe(await m.enviar({ canal: "telegram" }, { daTela: false }), "another channel");
+  }
+  soLe(await semChaves(t, { cliente: { terminal: false, claudeSemTerminal: true } }).enviar(), "installation without a terminal");
+  soLe(await montar(t, { esteira: { terminal: false } }).enviar(), "terminal: false");
+  const semChat = await montar(t, { esteira: { chat: false } }).enviar({}, { daTela: false });
+  assert.equal(semChat.livre, false); assert.ok(!semChat.sistema.includes(REGRA_DO_CHAT)); assert.ok(!semChat.sistema.includes(REGRA_DO_CHAT_COM_TERMINAL));
+});
+
+test("a routine from before the chat became the default goes on writing; every other one only reads", async (t) => {
+  const antiga = { id: "r2", versao: "a1" }, nova = { ...antiga, soLe: true }, semTela = { daTela: false };
+  const antes = montar(t, { esteira: { chat: false } }), older = await antes.enviar({ rotina: antiga }, semTela);
+  assert.match(older.texto, /envia para a main/);
+  const pedidos = [], ciclo = cicloFalso("/tmp");
+  const m = semChaves(t, { ciclo: { ...ciclo, preparar: async (x) => { pedidos.push(x.soPR); return { ...await ciclo.preparar(x), cwd: antes.turnos[0].cwd, soPR: x.soPR === true }; } } }), o = await m.enviar({ rotina: antiga }, semTela);
+  assert.deepEqual([o.livre, o.ferramentas, Boolean(o.mcpConfig?.mcpServers?.tarefas)], [antes.turnos[0].livre, antes.turnos[0].ferramentas, false]);
+  assert.deepEqual(o.settings.permissions.allow.length, antes.turnos[0].settings.permissions.allow.length);
+  assert.ok(!o.sistema.includes(REGRA_DO_CHAT));
+  // The rule of the tasks chat holds for it too: a repo change never goes straight to main, and the turn is told so.
+  assert.deepEqual(pedidos, [true]); assert.match(o.texto, /PR rascunho/); assert.doesNotMatch(o.texto, /envia para a main/);
+  for (const x of ["Edit", "Write", "Bash"]) assert.ok(o.settings.permissions.allow.includes(x), x);
+  soLe(await m.enviar({ rotina: nova }, semTela), "born in the tasks chat");
+  // The key written: the agent was born with the chat, or its owner had already turned it on.
+  soLe(await montar(t).enviar({ rotina: antiga }, semTela), "chat: true");
+  soLe(await recemInstalado(t).enviar({ rotina: antiga }, semTela), "new agent");
 });
 
 test("a terminal of the installation that is not true or false removes the shell", async (t) => {
@@ -139,7 +190,8 @@ test("card stages do not change with the key", async (t) => {
     }
     return r;
   };
-  assert.deepEqual(await rodadas(LIGADO), await rodadas({ chat: true }));
+  const ligado = await rodadas(LIGADO);
+  for (const esteira of [DESLIGADO, {}, { chat: false }]) assert.deepEqual(await rodadas(esteira), ligado, JSON.stringify(esteira));
 });
 
 test("the open source agent never runs through this path, even with the block written by hand", async (t) => {

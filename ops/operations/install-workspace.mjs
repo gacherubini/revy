@@ -4,13 +4,13 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { createInterface } from "node:readline/promises";
 import { dirname, join, resolve } from "node:path";
 import { arquivoDaInstalacao, lerInstalacao, raizDoMotor } from "../common/roots.mjs";
 import { primeiraLivre, portaLivre } from "../common/ports.mjs";
 import { lerCliente } from "../common/client.mjs";
 import { definirVariavel, lerVariaveis } from "../common/env-file.mjs";
 import { ambienteDeAutor, identidadeDe } from "../common/identity.mjs";
+import { perguntarNaTela } from "../common/terminal.mjs";
 import { gravarAtomico, lerJson } from "../common/util.mjs";
 import { definirPapel, donoDe, lerPessoas, registrar, sincronizar } from "../people/person.mjs";
 import { slugDaPessoa } from "../people/person-base.mjs";
@@ -106,15 +106,9 @@ function configDoGit(git, workspace, chave) {
   return r.status === 0 ? String(r.stdout ?? "").trim() : "";
 }
 
-// Question with echo: name and email are not secret.
-async function perguntarNoTerminal(texto) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try { return await rl.question(texto); } finally { rl.close(); }
-}
-
 // Who signs the workspace commits. A valid config/identidade-git.json counts; otherwise the friend's git config and, if missing,
 // the question in the terminal. Without a terminal does not wait: throws FaltaIdentidade with the command that solves it.
-export async function identidadeDoGit(workspace, { git = gitPadrao, perguntar = perguntarNoTerminal, terminal = process.stdin.isTTY } = {}) {
+export async function identidadeDoGit(workspace, { git = gitPadrao, perguntar = perguntarNaTela, terminal = process.stdin.isTTY } = {}) {
   try { return identidadeDe(workspace); } catch { /* missing or invalid: build it below */ }
   let nome = configDoGit(git, workspace, "user.name");
   let email = configDoGit(git, workspace, "user.email");
@@ -233,6 +227,13 @@ export function anotarPastaDeAntes(motor, workspace) {
   const ws = resolve(workspace);
   if (lerInstalacao({ motor }) || lerJson(arquivo)?.preparando?.pasta === ws) return;
   gravarAtomico(arquivo, JSON.stringify({ preparando: { pasta: ws, jaTinhaConteudo: temOutrasCoisas(ws) } }, null, 2) + "\n");
+}
+
+// This engine never finished putting a workspace here, and the folder was empty before it: nobody has chosen anything in it yet. A run that stopped
+// midway still counts as new; an update, a repair and a folder that already had a workspace do not.
+export function instalacaoNova(motor, workspace) {
+  const { preparando } = lerInstalacao({ motor }) ? {} : lerJson(arquivoDaInstalacao(motor)) ?? {};
+  return preparando?.pasta === resolve(workspace) && preparando.jaTinhaConteudo === false;
 }
 
 // Installation state in the engine, with the names in use: by them --desinstalar proves what belongs to this installation.

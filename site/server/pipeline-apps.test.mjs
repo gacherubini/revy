@@ -98,7 +98,7 @@ test('conversation brings its apps: one per repo, on last entered card; without 
 });
 
 test('without Full access nothing starts; without app address, dashboard says before starting', { skip: semBanco, timeout: 120_000 }, async (t) => {
-  const banco = await bancoDeTeste(t, { migrado: true }), sem = workspace(t, { terminal: false }), c = await card(banco); receita(sem, c); const p1 = await painel(t, sem, banco), ana1 = await p1.entrar('ana', 'senha-da-ana-123');
+  const banco = await bancoDeTeste(t, { migrado: true }), sem = workspace(t, { terminal: false }), c = await card(banco); receita(sem, c); const p1 = await painel(t, sem, banco, { BRAIN_SUPERVISOR: 'desktop' }), ana1 = await p1.entrar('ana', 'senha-da-ana-123');
   const r = await ana1.mandar('/api/esteira/app/abrir', { numero: c.numero }); assert.equal(r.status, 409); assert.match(r.erro, /Acesso completo/); assert.equal((await ana1.mandar('/api/esteira/app/parar', { numero: c.numero })).status, 200);
   const { createServer } = await import('node:net'), dona = createServer(); await new Promise((ok) => dona.listen(0, '127.0.0.1', ok)); t.after(() => dona.close()); t.mock.method(console, 'error', () => {});
   const raiz = workspace(t); receita(raiz, c); const p2 = await painel(t, raiz, banco, { PAINEL_APPS_PORT: String(dona.address().port) }), ana2 = await p2.entrar('ana', 'senha-da-ana-123');

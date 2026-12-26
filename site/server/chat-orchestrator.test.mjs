@@ -149,7 +149,7 @@ comBanco("MCP shows tools only in right place", async (t, banco) => {
   assert.deepEqual(await nomes({ BRAIN_MCP_SO: "tarefas" }), [...NOMES_DE_TAREFA]);
   assert.deepEqual(deTarefa(await nomes({})), [...NOMES_DE_TAREFA]);
   for (const env of [{ BRAIN_MCP_SO: "equipe" }, { BRAIN_MCP_SO: "rotina" }, { BRAIN_PESSOA: "bia" }]) assert.deepEqual(deTarefa(await nomes(env)), []);
-  const a = JSON.parse(readFileSync(join(p.raiz, "config", "agentes.json"), "utf8")); delete a.agentes.dev.esteira.chat; writeFileSync(join(p.raiz, "config", "agentes.json"), JSON.stringify(a));
+  const a = JSON.parse(readFileSync(join(p.raiz, "config", "agentes.json"), "utf8")); a.agentes.dev.esteira.chat = false; writeFileSync(join(p.raiz, "config", "agentes.json"), JSON.stringify(a));
   assert.deepEqual(deTarefa(await nomes({})), []);
 });
 

@@ -114,12 +114,15 @@ test('desktop app without Full access: Chat Claude runs without Bash and never f
   const raiz = pasta(t), chamadas = [];
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ terminal: false, claudeSemTerminal: true }));
-  const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, segredos: () => [], ciclo: cicloFalso() });
-  await cc.enviar({ texto: 'arruma o texto do README', conversa: CONVERSA, pessoa: 'ana' });
+  const criar = (env) => criarClaudeCode({ raiz, env, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, segredos: () => [], ciclo: cicloFalso() });
+  await criar({ BRAIN_SUPERVISOR: 'desktop' }).enviar({ texto: 'arruma o texto do README', conversa: CONVERSA, pessoa: 'ana' });
   assert.equal(chamadas[0].livre, false);
   assert.equal(chamadas[0].ferramentas.split(',').includes('Bash'), false);
   assert.ok(chamadas[0].ferramentas.split(',').includes('Edit'));
-  assert.match(chamadas[0].texto, /SEM TERMINAL/);
+  assert.match(chamadas[0].texto, /SEM TERMINAL/); assert.match(chamadas[0].texto, /Acesso completo \(menu da Revy perto do relógio\)/);
+  // Outside the app there is no such icon: the note has the command of the installation.
+  await criar({}).enviar({ texto: 'arruma o texto do README', conversa: CONVERSA, pessoa: 'ana' });
+  assert.match(chamadas[1].texto, /terminal\.mjs" --raiz "[^"]+" ligar\./); assert.doesNotMatch(chamadas[1].texto, /relógio/);
 });
 
 test('cited repo cloned and pinned to conversation; caixa-de-ferramentas already writes (full access)', async (t) => {

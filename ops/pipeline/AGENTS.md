@@ -57,7 +57,8 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `notices.mjs`: uma linha no Telegram quando o card entra em `pr-pronta` ou `travou`, a pergunta, o plano e a resposta. Com `avisarAgente`
   (o painel passa o de `ops/operations/agent-notice.mjs`), o mesmo evento vai também ao push e ao sino do dono, depois do Telegram e sem mudar
   o que ele devolve. `dizer` só vai além do Telegram com `{ evento }` (`conferir`, `no-ar`, `deploy-falhou`).
-- `tasks-tools.mjs`: o chat como orquestrador (`esteira.chat: true` na ficha do agente; desligado, tudo como antes). As ferramentas `tarefa_*`
+- `tasks-tools.mjs`: o chat como orquestrador, em toda instalação: sem a chave `esteira.chat` na ficha do agente ele está ligado (`comChat`), e nenhuma
+  tela a mostra. `esteira.chat: false`, à mão em `config/agentes.json`, volta ao fluxo antigo, em que cada mensagem vira um card. As ferramentas `tarefa_*`
   (`TOOLS_DE_TAREFA`), a regra do chat (`REGRA_DO_CHAT`) e quando ele vale (`chatLigado`). Quem executa é `site/server/chat-tasks-api.mjs`,
   pelas mesmas funções da tela; o `brain-mcp.mjs` só leva o pedido ao painel (`ROTA_TAREFAS`).
   Esse chat já vem com o shell livre da Revy onde a instalação tem terminal (`terminal` em `config/cliente.json`),
@@ -123,6 +124,8 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   desligado; ela consulta e cria tarefas, cinco por dia somando as rotinas do agente, e nenhuma com uma dela aberta. `soLe` só vale no turno do
   painel: gateway e executor de evento recusam a rotina (`SO_LE_NO_PAINEL`). O agente do chat não escreve no brain, nem o agente a quem ele pergunta (`ESCRITAS_NO_BRAIN`): a memória
   entra no pedido do Dev, e a ficha do projeto traz comandos que a esteira roda.
+  Exceção (`rotinaDeAntesDoChat`): a rotina sem `soLe` de um agente sem a chave `esteira.chat` é de antes de o chat ser o padrão e segue escrevendo,
+  sem as `tarefa_*`. O que ela muda num repo sai em PR rascunho (`soPR`), como tudo desse agente. O agente novo nasce com a chave escrita.
 - O token do chat é de um turno e morre com ele. No gateway, a chave da conversa vem do gancho do plugin, por cima do modelo.
 - Aviso na conversa sai dos eventos já gravados, com id do fato: não acorda modelo nem se repete no reinício. Volta da revisão ao Dev não é aviso.
 - O estado durável fica no banco (`cards.mjs`); em memória só os processos vivos, as perguntas esperando resposta e os relógios do vigia (`lidasPR`, `alcances`).

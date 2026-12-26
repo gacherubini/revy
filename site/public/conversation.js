@@ -2684,11 +2684,18 @@ const modoNovoPedido = () => Boolean(esteiraDoAgente() && !chatDeTarefas() && !c
 // Card model and effort: chosen on New request; in the card conversation, those written at creation, locked. The New request
 // models come from GET /api/esteira/opcoes, once per page; until then, the Claude Code ones the conversation selector already has.
 let opcoesDaEsteira = null, opcoesPedidas = false, escolhaDoPedido = { modelo: null, esforco: null }, chaveDaEsteira = '';
+// Without a terminal the Developer does not run: the server sentence says how to turn it on in this installation, with the command (when there is one) to copy.
+function mostrarSemAcesso() {
+  const [, frase, comando] = /^([\s\S]+?: )((?:node|docker) [\s\S]+)$/.exec(opcoesDaEsteira.semAcesso) ?? [null, opcoesDaEsteira.semAcesso];
+  erroDoChat(frase);
+  if (!comando) return;
+  const linha = elemento('span', undefined, 'cv-comando'), copiar = botaoCopiar(comando); copiar.setAttribute('aria-label', tx('Copiar'));
+  linha.append(elemento('code', comando), copiar); $('chat-erro').append(linha);
+}
 async function pedirOpcoesDaEsteira() {
   opcoesPedidas = true;
   try { opcoesDaEsteira = await pedir('/api/esteira/opcoes', undefined, undefined, { junto: true }); } catch { return; } // without options, the conversation selector ones stay
-  // Desktop app without Full access: the Developer does not run; the server sentence explains how to turn on.
-  if (opcoesDaEsteira?.semAcesso) { const e = $('chat-erro'); e.textContent = opcoesDaEsteira.semAcesso; e.hidden = false; }
+  if (opcoesDaEsteira?.semAcesso && atuais.length === 0) mostrarSemAcesso();
   pintarModeloDaEsteira();
 }
 // With the server selector, the New request list is the same as this agent's selector (seletorDoTipo); old server, the pipeline one.
@@ -2720,6 +2727,7 @@ function seletorDaEsteira() {
 }
 // Runs on each controles() (each key): only repaints when card, mode or choice change.
 function pintarModeloDaEsteira() {
+  if (!opcoesPedidas && chatDeTarefas() && atuais.length === 0) pedirOpcoesDaEsteira(); // in the tasks chat with nothing said, only for the sentence of no terminal
   if (!comEsteira()) { chaveDaEsteira = ''; return; }
   if (!opcoesPedidas && modoNovoPedido()) pedirOpcoesDaEsteira();
   escolherNaEsteira();
@@ -4057,6 +4065,11 @@ async function enviar(evento, daFila) {
     // server. The speech leaves and text returns to the field (or item to queue), with the reason.
     if (conversa !== id || !podeEnviar(estadoDaConta())) {
       desfazerEnvio({ id, pergunta, usuario, pendente, passos, daFila, texto, skill, guardados, tarefa }, conversa === id ? bolinha(estadoDaConta()).dica : '');
+      // No Claude in the chat because the installation has no terminal: the reason is that, not the sign-in.
+      if (conversa === id && !estadoClaudeCode && chatDeTarefas()) {
+        if (!opcoesPedidas) await pedirOpcoesDaEsteira();
+        if (conversa === id && opcoesDaEsteira?.semAcesso) mostrarSemAcesso();
+      }
       return;
     }
     contaDoEnvio = contaDaSkill();
