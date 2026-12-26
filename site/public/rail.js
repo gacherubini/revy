@@ -9,6 +9,7 @@ import { guardarTrilho } from '/stored-rail.mjs';
 import { esquecer, lerJunto } from '/joined-reading.mjs';
 import { ligarPilula } from '/update-pill.mjs';
 import { definirTecnico } from '/preferences.mjs';
+import { isMac, shortcut } from '/shortcut.mjs';
 const botao = document.getElementById('eu-botao'), menu = document.getElementById('eu-menu');
 const PAPEL = { dono: tx('Dono'), colaborador: tx('Colaborador') };
 
@@ -80,6 +81,12 @@ function novaConversa() {
   gaveta(false, { foco: false });
   if (!document.dispatchEvent(new Event('revy-nova', { cancelable: true }))) return;
   location.href = '/conversa?nova=1';
+}
+// The HTML comes with Ctrl K: on a Mac, the button, its tip and what a screen reader says change to ⌘ K.
+const newChat = document.getElementById('sb-nova');
+if (newChat && isMac()) {
+  newChat.title = tx('Nova conversa (⌘ K)'); newChat.setAttribute('aria-keyshortcuts', 'Meta+K');
+  newChat.querySelector('kbd').textContent = shortcut('K');
 }
 if (abrirBarra && recolherBarra) {
   abrirBarra.setAttribute('aria-expanded', 'false');

@@ -48,6 +48,21 @@ test('owner: bar with three sections; sun/moon on their card and short menu, in 
   assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 900, 'o menu cabe na tela');
 });
 
+test('shortcuts of New chat and of the steps window: ⌘ on a Mac, Ctrl on other systems', { skip: !CHROME, timeout: 60000 }, async t => {
+  const p = await subir(t), button = p.locator('#sb-nova');
+  for (const [platform, key, aria] of [['Win32', 'Ctrl', 'Control+K'], ['MacIntel', '⌘', 'Meta+K']]) {
+    await p.addInitScript((name) => Object.defineProperty(navigator, 'platform', { get: () => name, configurable: true }), platform);
+    await p.reload();
+    await button.locator('kbd', { hasText: `${key} K` }).waitFor();
+    assert.deepEqual([await button.getAttribute('title'), await button.getAttribute('aria-keyshortcuts')], [`Nova conversa (${key} K)`, aria], platform);
+    const search = await p.evaluate(async () => {
+      const [{ traceHtml }, { montarTrace }] = await Promise.all([import('/trace-dialog.mjs'), import('/trace.mjs')]);
+      return new DOMParser().parseFromString(traceHtml(montarTrace({ passos: [{ rotulo: 'Lendo arquivos', ms: 900, ok: true, ini: 100 }] })), 'text/html').querySelector('.tr-busca kbd').textContent;
+    });
+    assert.equal(search, `${key} F`, platform);
+  }
+});
+
 test('PC: bar touches left edge top to bottom, at most 272 px, content makes room only for it', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 1440, height: 900 });
   const barra = await p.locator('#sb').boundingBox();
