@@ -92,6 +92,8 @@ if (abrirBarra && recolherBarra) {
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); novaConversa(); }
     else if (e.key === 'Escape' && menu?.hidden !== false) gaveta(false);
+    // Only read when asked for: the list of shortcuts is not worth a file on every page. `?` outside a field; the module checks the rest.
+    else if (e.key === '?') import('/shortcuts.mjs').then((m) => { if (m.opensShortcuts(e, Boolean(document.querySelector('dialog[open]')))) m.openShortcuts(); }).catch(() => {});
   });
   MOVEL.addEventListener('change', () => gaveta(false, { foco: false }));
 }

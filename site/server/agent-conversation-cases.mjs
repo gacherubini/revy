@@ -3294,6 +3294,22 @@ test('esteira: no card aberto, Máximo manda POST /api/esteira/esforco e o model
   assert.deepEqual(fechado.erros, []);
 });
 
+test('shortcuts: ? in the message field is only a character; outside it, the window opens', sem, async (t) => {
+  const r = await abrir(t, '/conversa'), field = r.p.locator('#pedido'), dialog = r.p.locator('dialog.at');
+  await field.click();
+  await r.p.keyboard.type('tudo certo?');
+  await r.p.waitForTimeout(300);
+  assert.equal(await field.inputValue(), 'tudo certo?');
+  assert.equal(await dialog.count(), 0);
+  await field.evaluate((e) => e.blur());
+  await r.p.keyboard.press('?');
+  await dialog.waitFor();
+  await r.p.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await field.inputValue(), 'tudo certo?', 'closing keeps what was written');
+  assert.deepEqual(r.erros, []);
+});
+
 test('esteira: prints do esforço livre no card (claro e escuro, 1440 e 390)', { ...sem, skip: !CHROME || !FOTOS }, async (t) => {
   for (const escuro of [false, true]) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const r = await abrir(t, DO_CARD, { largura, altura, preparar: comEsforcoLivre(CARD_ABERTO(), { escuro }) });
