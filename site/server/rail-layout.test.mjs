@@ -48,6 +48,21 @@ test('owner: bar with three sections; sun/moon on their card and short menu, in 
   assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 900, 'o menu cabe na tela');
 });
 
+test('shortcuts of New chat and of the steps window: ⌘ on a Mac, Ctrl on other systems', { skip: !CHROME, timeout: 60000 }, async t => {
+  const p = await subir(t), button = p.locator('#sb-nova');
+  for (const [platform, key, aria] of [['Win32', 'Ctrl', 'Control+K'], ['MacIntel', '⌘', 'Meta+K']]) {
+    await p.addInitScript((name) => Object.defineProperty(navigator, 'platform', { get: () => name, configurable: true }), platform);
+    await p.reload();
+    await button.locator('kbd', { hasText: `${key} K` }).waitFor();
+    assert.deepEqual([await button.getAttribute('title'), await button.getAttribute('aria-keyshortcuts')], [`Nova conversa (${key} K)`, aria], platform);
+    const search = await p.evaluate(async () => {
+      const [{ traceHtml }, { montarTrace }] = await Promise.all([import('/trace-dialog.mjs'), import('/trace.mjs')]);
+      return new DOMParser().parseFromString(traceHtml(montarTrace({ passos: [{ rotulo: 'Lendo arquivos', ms: 900, ok: true, ini: 100 }] })), 'text/html').querySelector('.tr-busca kbd').textContent;
+    });
+    assert.equal(search, `${key} F`, platform);
+  }
+});
+
 test('PC: bar touches left edge top to bottom, at most 272 px, content makes room only for it', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 1440, height: 900 });
   const barra = await p.locator('#sb').boundingBox();
@@ -178,4 +193,33 @@ test('profile menu: opened by mouse, Esc closes and focus returns; with focus ou
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('#eu-menu').isHidden(), true);
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'eu-botao');
+});
+
+test('? opens the shortcuts, Esc closes and focus returns; typed in a field it is only a character', { skip: !CHROME, timeout: 60000 }, async t => {
+  for (const [dark, width, height] of [[false, 1280, 900], [true, 1280, 900], [true, 390, 844]]) {
+    const p = await subir(t, { width, height }), dialog = p.locator('dialog.at');
+    const mistakes = []; p.on('pageerror', (e) => mistakes.push(e.message));
+    await p.evaluate((theme) => { document.documentElement.dataset.theme = theme; }, dark ? 'dark' : 'light');
+    if (width > 760) await p.focus('#sb-nova'); else await p.focus('#sb-abrir');
+    const before = await p.evaluate(() => document.activeElement.id);
+    await p.keyboard.press('?');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('section').count(), 5);
+    assert.match(await dialog.locator('dl > div').first().innerText(), /(Ctrl|⌘)\s*(Command)?\s*K\s*Nova conversa/);
+    assert.equal(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth), true, 'nothing scrolls sideways');
+    if (process.env.SHORTCUT_PHOTOS) await p.screenshot({ path: join(process.env.SHORTCUT_PHOTOS, `shortcuts-${dark ? 'dark' : 'light'}-${width}.png`) });
+    await p.keyboard.press('?');
+    assert.equal(await dialog.count(), 1, 'a second ? does not open another');
+    await p.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await p.evaluate(() => document.activeElement.id), before);
+    assert.deepEqual(mistakes, []);
+  }
+  const p = await subir(t);
+  await p.goto(new URL(p.url()).origin + '/memoria');
+  await p.locator('#mem-novo:enabled').waitFor();
+  await p.locator('#mem-novo').pressSequentially('tudo certo?');
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator('#mem-novo').inputValue(), 'tudo certo?');
+  assert.equal(await p.locator('dialog.at').count(), 0);
 });

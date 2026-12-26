@@ -81,7 +81,7 @@ export function mapaDosTestes(raiz) {
 // { tudo, testes, porque }
 export function afetados(raiz, mudados, mapa = mapaDosTestes(raiz)) {
   const chao = mudados.find((m) => DE_TODOS.test(m) && !m.endsWith(".test.mjs"));
-  if (chao) return { tudo: true, testes: mapa.map((m) => m.teste), porque: `${chao} vale para todos` };
+  if (chao) return { tudo: true, testes: mapa.map((m) => m.teste), porque: `${chao} affects every test` };
   const testes = new Set();
   for (const m of mudados) {
     const nome = basename(m);

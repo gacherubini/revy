@@ -374,3 +374,24 @@ button[aria-busy=true]>.anel .anel-ponto{fill:currentColor}
 @keyframes ic-toca{10%{transform:rotate(-24deg)}26%{transform:rotate(20deg)}42%{transform:rotate(-14deg)}58%{transform:rotate(9deg)}74%{transform:rotate(-4deg)}88%{transform:rotate(1.5deg)}}
 @keyframes ic-badalo{14%{transform:translateX(2.5px)}30%{transform:translateX(-2.5px)}46%{transform:translateX(1.8px)}62%{transform:translateX(-1px)}}
 @keyframes ic-roda{0%{rotate:0deg}14%{rotate:-20deg}62%{rotate:375deg}82%{rotate:355deg}100%{rotate:360deg}}
+
+/* Keyboard shortcuts (shortcuts.mjs, `?`): two columns of groups, one on a narrow window. */
+.at{box-sizing:border-box;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:22px 24px 24px;border:1px solid var(--line-forte);border-radius:24px;background:var(--surface);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;overflow:auto;overscroll-behavior:contain}
+.at::backdrop{background:rgb(0 0 0/.6)}
+.at *{box-sizing:border-box;min-width:0}
+.at-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.at h2{margin:0;font:650 22px/1.3 Sora,Manrope,sans-serif;letter-spacing:-.03em}
+.at-fechar{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -10px -8px 0;padding:0;border:0;border-radius:12px;background:none;color:inherit;cursor:pointer}
+.at-fechar:hover{background:var(--hover)}
+.at-fechar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+.at-grupos{columns:2;column-gap:32px;margin-top:6px}
+.at section{break-inside:avoid;padding-top:16px}
+.at h3{margin:0 0 4px;font-size:13px;font-weight:650;color:var(--muted)}
+.at dl{display:block;margin:0;font-size:inherit}
+.at dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--line)}
+.at dd{order:-1;margin:0;overflow-wrap:anywhere;text-align:left}
+.at dt{flex:none;color:inherit;white-space:nowrap}
+.at-teclas{display:inline-flex;gap:3px}
+.at kbd{position:relative;display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--line-forte);border-radius:6px;background:var(--raised);text-align:center;font:500 12px/1.6 Manrope,system-ui,sans-serif}
+.at-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:620px){.at{padding:18px}.at-grupos{columns:1}}

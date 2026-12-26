@@ -9,6 +9,7 @@ import { guardarTrilho } from '/stored-rail.mjs';
 import { esquecer, lerJunto } from '/joined-reading.mjs';
 import { ligarPilula } from '/update-pill.mjs';
 import { definirTecnico } from '/preferences.mjs';
+import { isMac, shortcut } from '/shortcut.mjs';
 const botao = document.getElementById('eu-botao'), menu = document.getElementById('eu-menu');
 const PAPEL = { dono: tx('Dono'), colaborador: tx('Colaborador') };
 
@@ -81,6 +82,12 @@ function novaConversa() {
   if (!document.dispatchEvent(new Event('revy-nova', { cancelable: true }))) return;
   location.href = '/conversa?nova=1';
 }
+// The HTML comes with Ctrl K: on a Mac, the button, its tip and what a screen reader says change to ⌘ K.
+const newChat = document.getElementById('sb-nova');
+if (newChat && isMac()) {
+  newChat.title = tx('Nova conversa (⌘ K)'); newChat.setAttribute('aria-keyshortcuts', 'Meta+K');
+  newChat.querySelector('kbd').textContent = shortcut('K');
+}
 if (abrirBarra && recolherBarra) {
   abrirBarra.setAttribute('aria-expanded', 'false');
   pintarRecolher();
@@ -92,6 +99,8 @@ if (abrirBarra && recolherBarra) {
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); novaConversa(); }
     else if (e.key === 'Escape' && menu?.hidden !== false) gaveta(false);
+    // Only read when asked for: the list of shortcuts is not worth a file on every page. `?` outside a field; the module checks the rest.
+    else if (e.key === '?') import('/shortcuts.mjs').then((m) => { if (m.opensShortcuts(e, Boolean(document.querySelector('dialog[open]')))) m.openShortcuts(); }).catch(() => {});
   });
   MOVEL.addEventListener('change', () => gaveta(false, { foco: false }));
 }

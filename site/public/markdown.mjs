@@ -109,10 +109,13 @@ export function separarFontes(texto) {
   }
   return { corpo: fontes.length ? corpo.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() : String(texto), fontes };
 }
-// One line's text in pieces: text, bold/italic (with children), code and link (only http/https; the rest stays raw text).
+// One line's text in pieces: text, bold/italic (with children), code and link, written as `[name](address)` or as a plain address (only http/https; the rest stays raw text).
 // `aberto` (reply still arriving): an unpaired mark goes to the end and a loose mark at the end vanishes, so `**` does not flash on screen.
 // `_italic_` only outside a word: file_name and snake_case stay as is.
-const FECHADO = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(\S(?:[\s\S]*?\S)?)\*\*(?!\*)|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_\n]*[^\s_])?)_(?![\p{L}\p{N}_])/.source;
+// A plain address is a link too. Punctuation at its end and a bracket it did not open stay outside: "(see https://a.b/c)."
+// The target of a `[name](address)` that is broken or still arriving is not a plain address.
+const PLAIN_ADDRESS = /(?<!\]\(|[\p{L}\p{N}])(https?:\/\/(?:[^\s()[\]<>"`]|[([][^\s()[\]<>"`]*[)\]])*(?:[^\s()[\]<>"`.,;:!?'*~…”’»]|[([][^\s()[\]<>"`]*[)\]]))/.source;
+const FECHADO = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(\S(?:[\s\S]*?\S)?)\*\*(?!\*)|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_\n]*[^\s_])?)_(?![\p{L}\p{N}_])/.source + `|${PLAIN_ADDRESS}`;
 const ABERTO = /`([^`]+)$|\*\*(\S[\s\S]*)$|\*([^\s*][^*]*)$/.source;
 export function pedacosInline(texto, { aberto = false } = {}) {
   const t = aberto ? String(texto).replace(/[*`]+$/, '') : String(texto), saida = [];
@@ -120,10 +123,11 @@ export function pedacosInline(texto, { aberto = false } = {}) {
   let pos = 0;
   for (const m of t.matchAll(new RegExp(aberto ? `${FECHADO}|${ABERTO}` : FECHADO, 'gu'))) {
     solto(t.slice(pos, m.index)); pos = m.index + m[0].length;
-    const [, cod, rotulo, endereco, neg, itaAst, itaSub, codA, negA, itaA] = m;
+    const [, cod, rotulo, endereco, neg, itaAst, itaSub, plain, codA, negA, itaA] = m;
     const ita = itaAst ?? itaSub;
     if (cod ?? codA) saida.push({ tipo: 'codigo', texto: cod ?? codA });
     else if (rotulo) { if (/^https?:\/\//i.test(endereco)) saida.push({ tipo: 'link', texto: rotulo, endereco }); else solto(m[0]); }
+    else if (plain) saida.push({ tipo: 'link', texto: plain, endereco: plain });
     else saida.push({ tipo: (neg ?? negA) ? 'negrito' : 'italico', filhos: pedacosInline(neg ?? negA ?? ita ?? itaA, { aberto: Boolean(negA ?? itaA) }) });
   }
   solto(t.slice(pos));
