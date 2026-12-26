@@ -9,7 +9,7 @@ const lista = (x) => `(?:${x})(?:, (?:${x}))*(?: e (?:${x}))?`;
 const SEMANA = `(?:de (?:${D}) a (?:${D})|tod[oa] (?:${D})|${lista(D)})`, NOS_MESES = `(?: de ${lista(M)})`;
 const DIA = `(?:todo dia${NOS_MESES}?|${SEMANA}${NOS_MESES}?|dias? ${lista('\\d+º?')}(?: de todo mês|${NOS_MESES})(?: e ${SEMANA})?)`;
 const HM = '\\d\\d:\\d\\d', FAIXA = `das ${HM} às ${HM}`, AOS = 'aos \\d\\d minutos';
-const HORA = `(?:às ${lista(HM)}|a cada \\d+ minutos(?:, ${FAIXA})?|(?:de hora em hora|a cada \\d+ horas)(?:, (?:${FAIXA}|${AOS}))?)`;
+const HORA = `(?:às ${lista(HM)}|a cada (?:\\d+ minutos|minuto)(?:, ${FAIXA})?|(?:de hora em hora|a cada \\d+ horas)(?:, (?:${FAIXA}|${AOS}))?)`;
 const FRASE = new RegExp(`^${DIA}, ${HORA}$`, 'i');
 
 export function horarioEmIngles(frase) {
@@ -19,7 +19,7 @@ export function horarioEmIngles(frase) {
   const en = (frase[0].toLowerCase() + frase.slice(1))
     .replace(/das (\S+) às (\S+)/, 'from $1 to $2')
     .replace(/aos (\d\d) minutos/, 'at $1 minutes past')
-    .replace(/de hora em hora/, 'every hour').replace(/a cada (\d+) minutos/, 'every $1 minutes').replace(/a cada (\d+) horas/, 'every $1 hours')
+    .replace(/de hora em hora/, 'every hour').replace(/a cada minuto/, 'every minute').replace(/a cada (\d+) minutos/, 'every $1 minutes').replace(/a cada (\d+) horas/, 'every $1 hours')
     .replace(/às /, 'at ')
     .replace(/todo dia/, 'every day').replace(/ de todo mês/, ' of every month')
     .replace(new RegExp(`de (${D}) a (${D})`), '$1 to $2').replace(new RegExp(`tod[oa] (?=${D})`), 'every ')
