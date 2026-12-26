@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { celulas, ehNumero, lerTabela, extrairMedia, nomeNoPainel, partesDaFonte, pedacosInline, readList, separarFontes } from './markdown.mjs';
+import { celulas, codeLanguage, ehNumero, lerTabela, extrairMedia, nomeNoPainel, partesDaFonte, pedacosInline, readList, separarFontes } from './markdown.mjs';
 
 test('partesDaFonte: .md path becomes link, tool stays text', () => {
   assert.deepEqual(partesDaFonte('Fonte: Spaces/acme/MEMORY.md · github (repos.lista)'), [
@@ -215,4 +215,9 @@ test('readList: where a list starts and ends', () => {
   assert.equal(list('- a', '- - -').next, 1, 'rule');
   assert.equal(list('- a', '- b | c', '--- | ---').next, 1, 'table');
   assert.equal(readList(['x', '- a', '- b'], 1).next, 3);
+});
+
+test('codeLanguage: the word after the opening fence, and nothing else', () => {
+  for (const [info, language] of [['js', 'js'], [' c++ ', 'c++'], ['objective-c\r', 'objective-c'], ['', ''], [undefined, ''], ['js title="a.js"', ''], ['code```', ''], ['x'.repeat(21), '']])
+    assert.equal(codeLanguage(info), language, String(info));
 });

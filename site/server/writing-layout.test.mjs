@@ -266,3 +266,19 @@ test('card reloaded mid step: what arrived enters whole and rest written; read m
   assert.ok(qs.some((q) => !q.vivo && q.texto.length < VISTO.length), 'a fala fechou com a escrita no meio'); assert.ok(qs.every((q) => q.falas === 1));
   assert.deepEqual(r.erros, []);
 });
+
+test('code block: its Copy button waits until the reply is written, so it never copies half of the code', sem, async (t) => {
+  const code = Array.from({ length: 12 }, (_, i) => `console.log('line ${i + 1}');`).join('\n');
+  const r = await abrir(t, { turno: async (ev) => { ev({ tipo: 'inicio' }); ev({ tipo: 'fim', ok: true }); return { mensagem: `Aqui está:\n\n\`\`\`js\n${code}\n\`\`\`\n\nÉ só rodar.` }; } });
+  await r.mandar();
+  const middle = await (await r.p.waitForFunction(() => {
+    const block = document.querySelector('#conversa .cv-codigo'), text = block?.querySelector('code')?.textContent ?? '';
+    return text.length > 20 && { text, button: getComputedStyle(block.querySelector('button')).visibility };
+  })).jsonValue();
+  assert.ok(middle.text.length < code.length, `still being written (${middle.text.length} of ${code.length})`);
+  assert.equal(middle.button, 'hidden');
+  const button = r.p.locator('#conversa > .cv-msg.assistant:not(.digitando) .cv-codigo button');
+  await button.click(); // waits until it can be seen
+  assert.equal((await r.p.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', ''), code);
+  assert.deepEqual(r.erros, []);
+});
