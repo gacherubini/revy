@@ -2,6 +2,7 @@
 // content, with the design of Resources/design/tokens.json. Only writes to
 // privado/<person>/arquivos/.
 import { lerCliente } from "../common/client.mjs";
+import { locale, noIdiomaDe } from "../common/text.mjs";
 import { comoRelatorio, htmlApresentacao } from "./presentation.mjs";
 import { caminhoDe } from "./documents.mjs";
 import { spawn, spawnSync } from "node:child_process";
@@ -378,7 +379,7 @@ export function resolverImagens(c, raiz, pessoa) {
 const ehNumero = (v) => typeof v === "number";
 const temCapa = (c) => c.capa ?? Boolean(c.data || c.autor);
 const comSumario = (c) => c.sumario ?? (temCapa(c) && c.secoes.filter((s) => s.titulo).length >= 3);
-const dataCapa = (c) => c.data ?? (temCapa(c) ? new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" }).format(new Date()) : undefined);
+const dataCapa = (c) => c.data ?? (temCapa(c) ? new Intl.DateTimeFormat(locale(),{ day: "numeric", month: "long", year: "numeric" }).format(new Date()) : undefined);
 
 function dataBr(v) {
   const m = typeof v === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
@@ -387,9 +388,9 @@ function dataBr(v) {
 
 function fmt(v, formato) {
   if (!ehNumero(v)) return formato === "data" ? dataBr(v) : v;
-  if (formato === "moeda") return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  if (formato === "porcentagem") return `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
-  return v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (formato === "moeda") return v.toLocaleString(locale(), { style: "currency", currency: "BRL" });
+  if (formato === "porcentagem") return `${(v * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })}%`;
+  return v.toLocaleString(locale(), { maximumFractionDigits: 2 });
 }
 
 function formatosDaTabela(t) {
@@ -415,7 +416,7 @@ function totaisTabela(t) {
 }
 
 const numerica = (formato) => formato === "numero" || formato === "moeda" || formato === "porcentagem";
-const fmtEixo = (v) => v.toLocaleString("pt-BR", { maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 1 });
+const fmtEixo = (v) => v.toLocaleString(locale(),{ maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 1 });
 
 function svgGrafico(g, k) {
   const { texto: t, textoSecundario, borda, verdeMedio } = k.cores;
@@ -1194,7 +1195,7 @@ async function pptx(c, k) {
     capa.addShape("rect", { x: M - 0.12, y: 0.55, w: w + 0.24, h: alt + 0.24, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } });
     capa.addImage({ path: k.logoArquivo, x: M, y: 0.67, w, h: alt });
   }
-  const data = c.data ?? new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const data = c.data ?? new Intl.DateTimeFormat(locale(),{ day: "numeric", month: "long", year: "numeric" }).format(new Date());
   if (data) capa.addText(data.toUpperCase(), { x: 9.0, y: 0.75, w: 3.63, h: 0.3, align: "right", fontFace: k.fontes.texto, fontSize: 10, color: "FFFFFF", charSpacing: 2, margin: 0 });
   capa.addText(c.titulo, { x: M, y: 3.95, w: W, h: 1.9, fontFace: k.fontes.titulo, italic: true, fontSize: c.titulo.length > 60 ? 36 : 44, color: "FFFFFF", valign: "bottom", margin: 0, fit: "shrink" });
   if (c.subtitulo) capa.addText(c.subtitulo.toUpperCase(), { x: M, y: 6.05, w: W, h: 0.4, fontFace: k.fontes.texto, fontSize: 13, color: cor("laranja"), charSpacing: 3, margin: 0 });
@@ -1288,7 +1289,12 @@ async function pptx(c, k) {
 const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "arquivo";
 const hoje = () => diaLocal();
 
-export async function gerarArquivo({ raiz, pessoa, formato, conteudo, nome }) {
+// Numbers and dates come out in the language of the person the file is for.
+export async function gerarArquivo(args) {
+  return noIdiomaDe(args?.pessoa, () => gerarArquivoNo(args));
+}
+
+async function gerarArquivoNo({ raiz, pessoa, formato, conteudo, nome }) {
   if (typeof pessoa !== "string" || !/^[a-z][a-z0-9-]*$/.test(pessoa)) throw new Error("pessoa inválida");
   if (!FORMATOS.includes(formato)) throw new Error(`formato inválido: use ${FORMATOS.join(", ")}`);
   if (nome !== undefined && (typeof nome !== "string" || nome.length > 120)) throw new Error("nome: precisa ser texto de até 120 caracteres");

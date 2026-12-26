@@ -8,6 +8,7 @@ import ExcelJS from "exceljs";
 import { strFromU8, unzipSync } from "fflate";
 import { encontrarChrome, gerarArquivo, htmlDoModelo, lerTokens } from "./files.mjs";
 import { raizDoMotor } from "../common/roots.mjs";
+import { idiomaDeTeste } from "../tests/language-fixture.mjs";
 
 // Fixed test design (ops/files/fixtures/design): engine does not depend on a client's design.
 const DESIGN = join(raizDoMotor(), "ops", "files", "fixtures", "design");
@@ -102,6 +103,36 @@ test("html: escaped text, right-aligned numbers and CSP", () => {
   assert.match(html, /Content-Security-Policy" content="default-src 'none'/);
   assert.doesNotMatch(html, /<script/);
   assert.doesNotMatch(html, /\u0001/);
+});
+
+test("numbers follow the language of the person the file is for", async (t) => {
+  idiomaDeTeste(t, { instalacao: "pt", dono: "rui", perfis: { ana: "en", bia: "pt" } });
+  const numeros = { titulo: "Numbers", secoes: [{ titulo: "T", tabela: { colunas: ["Item", "Valor"], linhas: [["A", 1234.5]] } }] };
+  const en = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "html", conteudo: numeros });
+  assert.match(readFileSync(en.caminho, "utf8"), />1,234\.5</);
+  const pt = await gerarArquivo({ raiz: raiz(), pessoa: "bia", formato: "html", conteudo: numeros });
+  assert.match(readFileSync(pt.caminho, "utf8"), />1\.234,5</);
+});
+
+test("cover date and chart axis follow the language of the person the file is for", async (t) => {
+  idiomaDeTeste(t, { instalacao: "pt", dono: "rui", perfis: { ana: "en", bia: "pt" } });
+  const hojeEn = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const hojePt = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const conteudo = { titulo: "Growth", autor: "Ana", secoes: [{ titulo: "Evolução", grafico: { tipo: "linha", rotulos: ["Jan", "Fev"], valores: [1200, 2500] } }] };
+  const en = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "html", conteudo });
+  const htmlEn = readFileSync(en.caminho, "utf8");
+  assert.ok(htmlEn.includes(hojeEn), hojeEn);
+  assert.match(htmlEn, />1,250</);
+  assert.doesNotMatch(htmlEn, />1\.250</);
+  const pt = await gerarArquivo({ raiz: raiz(), pessoa: "bia", formato: "html", conteudo });
+  const htmlPt = readFileSync(pt.caminho, "utf8");
+  assert.ok(htmlPt.includes(hojePt), hojePt);
+  assert.match(htmlPt, />1\.250</);
+  const pptxEn = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "pptx", conteudo });
+  const slideEn = strFromU8(zipDe(pptxEn.caminho)["ppt/slides/slide1.xml"]);
+  assert.ok(slideEn.includes(hojeEn.toUpperCase()), hojeEn);
+  const pptxPt = await gerarArquivo({ raiz: raiz(), pessoa: "bia", formato: "pptx", conteudo });
+  assert.ok(strFromU8(zipDe(pptxPt.caminho)["ppt/slides/slide1.xml"]).includes(hojePt.toUpperCase()), hojePt);
 });
 
 test("csv: BOM, semicolon, escape and no formula", async () => {
