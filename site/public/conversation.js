@@ -2977,7 +2977,7 @@ function desenharEsteira() {
   const barreira = card.estado === 'feito' ? linhaDeBarreira(c.barrou) : '';
   if (barreira) poe('barreira', elemento('p', barreira, 'es-gasto'));
   const botoes = elemento('div', undefined, 'es-acoes');
-  if (card.estado === 'pr-pronta' && c.podeMandarNaMain) botoes.append(botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), 'es-secundario', () => agirNoCard('/api/esteira/main')));
+  if (card.estado === 'pr-pronta' && c.podeMandarNaMain) botoes.append(botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), 'es-secundario', () => agirNoCard('/api/esteira/main', { commit: c.prCommit })));
   if (card.estado === 'conferir') botoes.append(botaoDeAcao(tx('Conferido'), 'primary-button', () => agirNoCard('/api/esteira/conferido')));
   if (botoes.childElementCount) poe('botoes', botoes);
   // The tip and reports already there stay the same elements: the equal does not change, the different changes in place, what vanished leaves.

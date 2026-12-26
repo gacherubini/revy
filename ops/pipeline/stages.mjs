@@ -48,6 +48,8 @@ export function skillsDaEtapa(etapa, card) {
 // sides (with `conferentes`) comes later; in QA, and in cards from before that, the failure is the `volta` itself.
 export const ehFecho = (e, etapa) => e.tipo === etapa || (e.tipo === "reprovou" && e.dados?.etapa === etapa)
   || (e.tipo === "volta" && e.dados?.origem === etapa && !e.dados?.conferentes);
+// A Dev start that found main in conflict and joined the two sides: from there on the branch also has what other tasks put in main.
+export const juntouComAMain = (e) => e.tipo === "etapa" && e.dados?.juntou === true;
 export const virouCuidadosa = (e) => e.tipo === "nivel" && e.dados?.para === "cuidadosa" && e.dados?.de !== "cuidadosa";
 // The commit a closing looked at: the one saved in it or, in those from before that saving, that of the last green check before it.
 export const commitDoFecho = (lidos, i) => lidos[i]?.dados?.commit ?? lidos.slice(0, i).findLast(verde)?.dados?.cabeca ?? null;
@@ -251,6 +253,10 @@ function comoLerODiff({ diff, anterior, padrao, confira }) {
   const completo = `O diff do card inteiro, contra origin/${padrao || "main"}, já está pronto em ${diff?.completo ?? "diff-completo.patch"}`;
   const emPartes = "Se um diff for longo, leia em partes (offset e limit), até o fim.";
   if (!anterior) return [`${completo}: leia-o uma vez, inteiro, e ${confira}. ${emPartes}`];
+  if (!diff?.novo) return [
+    `Você já conferiu este card: o relatório anterior é ${anterior.arquivo}. Depois dele o card se juntou com o que mudou na ${padrao || "main"}. ${completo}: leia-o uma vez, inteiro, e ${confira}. ${emPartes}`,
+    "Confira também se a junção guardou o que os dois lados faziam e se cada achado aberto do relatório anterior foi resolvido. Repita no novo relatório, com o mesmo número, os achados que continuam valendo.",
+  ];
   return [
     `Você já conferiu este card: o relatório anterior é ${anterior.arquivo}. O que mudou desde ele está em ${diff?.novo ?? "diff-novo.patch"}. ${emPartes}`,
     `Confira se cada achado aberto do relatório anterior foi resolvido, leia esse diff e ${confira} no que ele alcança. Repita no novo relatório, com o mesmo número, os achados que continuam valendo.`,
@@ -573,6 +579,7 @@ function fimDoRetorno(retorno, idioma) {
   if (retorno.origem === "decisao") return `O dono decidiu sobre os achados:\n${lista}`;
   if (retorno.origem === "ci") return `O CI da PR quebrou de novo depois de uma nova tentativa. Fim do log dos jobs que falharam:\n${itens.join("\n\n")}`;
   if (retorno.origem === "comentario") return `Comentários na PR para atender:\n${lista}`;
+  if (retorno.origem === "conflito" && retorno.novo) return `A branch padrão mudou nos mesmos arquivos deste card. Nesta volta, resolva só esse conflito: achado da revisão ainda aberto fica com o dono.`;
   if (retorno.origem === "conflito") return `Ainda há conflito com a branch padrão:\n${lista}`;
   // The previous process answered and crashed before finishing: the request comes back, the answer does not.
   if (retorno.origem === "dono" && retorno.respondida) {
@@ -681,7 +688,7 @@ export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno
   } else if (etapa === "review" && alone) {
     // A round after a correction: one reader for what changed, without the skill that opens two helpers.
   } else if (etapa === "review" && abertura) {
-    partes.push(`${ABERTURA_DO_REVIEW} ponto fixo: \`${anterior?.commit ?? `origin/${padrao || "main"}`}\`; spec: \`${caminhosDoPlano(pasta).spec}\``);
+    partes.push(`${ABERTURA_DO_REVIEW} ponto fixo: \`${(diff?.novo && anterior?.commit) || `origin/${padrao || "main"}`}\`; spec: \`${caminhosDoPlano(pasta).spec}\``);
   } else if (skill) {
     if (SONDA.comandoAbre) partes.push(`/${skill}`);
     else partes.push(`Abra a skill ${skill} e siga o corpo dela.`);
@@ -709,7 +716,8 @@ export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno
   }
   if (etapa === "dev" && conflitos?.length) {
     partes.push("A branch padrão andou e conflita com este card. O servidor já começou a junção neste worktree: resolva os marcadores (<<<<<<<, =======, >>>>>>>) " +
-      "guardando o que os dois lados fizeram, e ajuste este card ao que mudou lá. Não rode git add, commit nem merge: o servidor fecha a junção. Arquivos:\n" +
+      "guardando o que os dois lados fizeram, e ajuste este card ao que mudou lá. " +
+      "Se os dois lados pedem comportamentos diferentes, não escolha sozinho o que o produto faz: pergunte ao dono, sem marcar opção como recomendada. Não rode git add, commit nem merge: o servidor fecha a junção. Arquivos:\n" +
       conflitos.map((a) => `- ${a}`).join("\n"));
   }
   return partes.join("\n\n");

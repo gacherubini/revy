@@ -440,7 +440,7 @@ function abrirCampo(qual) { t.campo = qual; t.erro = ''; pintarPe(); partes.pe.q
 function acoesDoPe(c) {
   const tipo = c.acao?.tipo, pr = prDaTarefa(c.pr), campo = (texto, qual) => botao(texto, () => abrirCampo(qual), { k: `campo-${qual}` });
   const irAPr = pr && link(tx('Abrir a PR'), pr.url, { class: 'ta-bt cheio', 'data-k': 'abrir-pr' });
-  const main = c.podeMandarNaMain && botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => agir('main'));
+  const main = c.podeMandarNaMain && botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => agir('main', { commit: c.prCommit }));
   if (tipo === 'responder') {
     const curta = perguntaCurta(c.acao), { id, perguntas } = c.acao.pergunta, mandarResposta = (textos) => agir('responder', { id, respostas: respostasEmOrdem(perguntas, textos) });
     if (curta) return [curta.opcoes.map((o) => botao(o.rotulo, () => mandarResposta([o.valor]), { k: `op-${id}-${o.valor}` })), campo(tx('Outra resposta'), 'outra')];
@@ -471,7 +471,7 @@ function faixaDasSobras(c) {
   };
   const { commit, total } = c.sobras;
   const arrumar = botao(tx('Arrumar antes'), () => esperar('arrumar', () => agir('arrumar', { commit })), { cheio: true, k: 'arrumar' });
-  const assim = c.podeMandarNaMain && botaoConfirmado(tx('Mandar assim'), tx('Confirmar: mandar na main?'), () => esperar('main', () => agir('main')));
+  const assim = c.podeMandarNaMain && botaoConfirmado(tx('Mandar assim'), tx('Confirmar: mandar na main?'), () => esperar('main', () => agir('main', { commit: c.prCommit })));
   return el('div', { class: 'ta-sobra' }, rosto('reviewer', 52), el('b', {}, fraseDasSobras(total)), el('div', {}, gira(arrumar, 'arrumar'), assim && gira(assim, 'main')));
 }
 // The deploy waiting without set time (ops/operations/deploy-state.mjs).

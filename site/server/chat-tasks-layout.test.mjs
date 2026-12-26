@@ -399,7 +399,7 @@ test('with real popup: tapping card opens, "Falar no chat" closes and links', se
 });
 
 // Task with PR ready, in repo accepting direct push (or not: `podeMandarNaMain`).
-const PRONTA = (x = {}) => T(5, 'Aviso de estoque baixo', { estado: 'pr-pronta', etapa: 'pr', papeis: [], acao: { tipo: 'pr', pr: 'https://github.com/acme/loja/pull/41' }, podeMandarNaMain: true, indoParaMain: false, ...x });
+const PRONTA = (x = {}) => T(5, 'Aviso de estoque baixo', { estado: 'pr-pronta', etapa: 'pr', papeis: [], acao: { tipo: 'pr', pr: 'https://github.com/acme/loja/pull/41' }, podeMandarNaMain: true, prCommit: 'c1', indoParaMain: false, ...x });
 const soPronta = (x) => { const t = PRONTA(x); return { tarefas: [t], avisos: [criada(t, -29.5)], confirmacoes: [] }; };
 const naMain = (m) => m.posts.filter(([r]) => r === '/api/esteira/main').map(([, c]) => c);
 const botoes = (p) => p.locator('.ch-pede .ch-bt').allTextContents();
@@ -428,7 +428,7 @@ test('send to main by card: two taps, one send, and note it went', sem, async (t
   await foto(p, 'main-enviando-1440');
   soltar(); await p.waitForFunction(() => !document.querySelector('.ch-pede'));
   assert.equal(await p.locator('.ch-main p').innerText(), 'Pronto, Aviso de estoque no fim entrou na main.');
-  assert.deepEqual(naMain(m), [{ numero: 5 }]); assert.equal(await p.locator('.ch-recado').count(), 0);
+  assert.deepEqual(naMain(m), [{ numero: 5, commit: 'c1' }]); assert.equal(await p.locator('.ch-recado').count(), 0);
   await foto(p, 'main-foi-1440'); assert.deepEqual(m.erros, []);
 });
 

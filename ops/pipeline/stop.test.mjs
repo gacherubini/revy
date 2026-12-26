@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bancoDeTeste, semBanco } from "../tests/database-fixture.mjs";
-import { criarCard as novoCard, eventos, lerCard, mudar } from "./cards.mjs";
+import { mandar, verde } from "../tests/whole-pipeline.mjs";
+import { criarCard as novoCard, evento, eventos, lerCard, mudar } from "./cards.mjs";
 import { criarEsteira, PARADO_PELO_DONO } from "./pipeline.mjs";
 import { pastaDeTrabalho } from "./folder.mjs";
 import { rodarChecagem } from "./check.mjs";
@@ -347,13 +348,14 @@ test("Stop with answer-only turn (blocked card): turn stops, becomes no line or 
 test("Stop going to main: send is single step; Stop waits it end and says so", { skip: semBanco, timeout: 30_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null;
-  const m = montar(t, banco, { ciclo: {
-    alcancaRepo: async () => ALCANCA, estadoDe: () => ({ worktree: "/wt", escrita: true }), estadoDaPR: async () => null,
+  const m = montar(t, banco, { github: verde(), ciclo: {
+    alcancaRepo: async () => ALCANCA, estadoDe: () => ({ worktree: "/wt", escrita: true }), estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }),
     mandarNaPadrao: async () => { await new Promise((ok) => { soltar = ok; }); return { main: "main", commit: "abc1234", commitInteiro: "a".repeat(40) }; },
   } });
   const card = await cardNoDev(m, banco);
   await mudar(banco, card.numero, { estado: "pr-pronta", pr: "https://github.com/gustavocardoso/x/pull/1" });
-  const indo = m.esteira.mandarNaMain(card.numero);
+  await evento(banco, card.numero, "pr", { commit: "s1" });
+  const indo = mandar(m, banco, card.numero);
   await ate(() => soltar !== null);
   assert.equal(m.esteira.podeParar(card.numero), true);
   const parando = m.esteira.parar(card.numero);

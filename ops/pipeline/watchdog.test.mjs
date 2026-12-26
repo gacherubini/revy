@@ -56,17 +56,26 @@ test("lerPR returns null with non-JSON output", async () => {
 
 test("runsDoCommit filters by sha and returns avaliarCI format", async () => {
   const lista = [
-    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc" },
+    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc", startedAt: "2026-12-25T12:00:00Z" },
     { databaseId: 2, name: "teste", status: "completed", conclusion: "success", attempt: 1, headSha: "velho" },
     { databaseId: 3, name: "outro", status: "in_progress", conclusion: "", attempt: 1, headSha: "abc" },
   ];
   const { executar, chamadas } = falso({ "run list": ok(JSON.stringify(lista)) });
   const runs = await criarLeitorGitHub({ executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" });
   assert.deepEqual(runs, [
-    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2 },
-    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1 },
+    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2, inicio: "2026-12-25T12:00:00Z" },
+    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1, inicio: null },
   ]);
-  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha"]);
+  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
+});
+
+test("temTestes: true with an active workflow, false with none, null when gh fails or answers something else", async () => {
+  const com = async (r) => { const { executar, chamadas } = falso(r === null ? {} : { "api repos/acme/x/actions/workflows?per_page=100": r }); return [await criarLeitorGitHub({ executar }).temTestes({ slug: "acme/x" }), chamadas.length]; };
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 2, workflows: [{ state: "disabled_manually" }, { state: "active" }] }))), [true, 1]);
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 1, workflows: [{ state: "disabled_manually" }] }))), [false, 1]);
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 0, workflows: [] }))), [false, 1]);
+  assert.deepEqual(await com(ok("{}")), [null, 1]);
+  assert.deepEqual(await com(null), [null, 1]);
 });
 
 test("runsDoCommit returns null on failure", async () => {

@@ -520,6 +520,29 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     } catch (erro) { return { conflitos: [], erro: String(erro?.message ?? erro) }; }
   }
 
+  // Would `commit` merge clean with GitHub's default branch as it is now? { estado: "limpo" | "conflito" | "nao-sei", main, arquivos }. `main`: the commit
+  // compared. Only asks: changes no file, index or branch. Any git or network failure is "nao-sei", never "limpo".
+  async function conflitoComPadrao({ conversa, commit }) {
+    const naoSei = { estado: "nao-sei", main: null, arquivos: [] };
+    const e = ler(conversa);
+    if (!e?.branch || !e.padrao || e.repoTravado || !/^[0-9a-f]{7,64}$/.test(commit ?? "")) return naoSei;
+    try {
+      if ((await git(e.principal, ["fetch", "origin"], {}, { rede: true })).status !== 0) return naoSei;
+      // In the worktree the repo's own .gitattributes count, as in the real merge; cleaned after 7 days, the clone answers.
+      const comWt = Boolean(e.worktree) && existsSync(e.worktree);
+      if (comWt) conferirPonteiro(e);
+      const rodar = (args) => (comWt ? gitWt(e, args) : git(e.principal, args));
+      const m = await rodar(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${e.padrao}^{commit}`]);
+      if (m.status !== 0) return naoSei;
+      const main = m.stdout.trim();
+      const r = await rodar(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", commit, main]);
+      const [arvore, ...arquivos] = r.stdout.split("\0").filter(Boolean);
+      // 0 merges clean, 1 conflicts; without the tree in the output it was another failure.
+      if (![0, 1].includes(r.status) || !/^[0-9a-f]{40,64}$/.test((arvore ?? "").trim())) return naoSei;
+      return { estado: r.status ? "conflito" : "limpo", main, arquivos };
+    } catch { return naoSei; }
+  }
+
   // Merge of the root's current branch into the conversation worktree. `base`: the root commit it now has. Conflict: aborts and returns the
   // error (nothing is merged).
   async function trazerDaRaiz(e) {
@@ -1157,5 +1180,5 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // Turn stopped by the button: the flag stays in the state until the conversation's next message reads it (and erases it).
   function parou(conversa) { const e = ler(conversa); if (e) { e.parado = true; gravar(e, { liberacao: true }); } }
   function consumirParado(conversa) { const e = ler(conversa); if (!e?.parado) return false; delete e.parado; gravar(e, { liberacao: true }); return true; }
-  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
+  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, conflitoComPadrao, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
 }

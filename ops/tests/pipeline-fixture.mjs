@@ -50,6 +50,7 @@ export function montar(t, banco, { etapas = {}, rodar = {}, ciclo = {}, freios =
       commitarCard: async () => { if (git.mudou === false) return { mudou: false }; if (commits++) git.cabeca = `a00000${commits}`; return { mudou: true }; },
       descartarMudancas: async () => ({ descartou: false, novos: [] }), cabecaDoCard: async () => git.cabeca, arquivosMudados: async () => git.mudados,
       arquivosEntre: async () => git.entre, diffDoCard: async (d) => { diffs.push(d); return { ok: true }; }, naBranch: async () => true, estadoDaPR: async () => null,
+      conflitoComPadrao: async () => ({ estado: "limpo", main: "m1", arquivos: [] }),
       entregarCard: async (o) => { entregas.push(o); return { pr: "https://github.com/acme/x/pull/1" }; }, ...ciclo,
     },
     checagem: { rodarChecagem: async () => (checar ? checar() : { ok: true, saida: "ok", assinatura: "" }), checagemDoBrain: async () => ({ ok: true, saida: "", assinatura: "" }) },

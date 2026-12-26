@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bancoDeTeste, semBanco } from "../tests/database-fixture.mjs";
+import { mandar, verde } from "../tests/whole-pipeline.mjs";
 import { criarCard as novoCard, evento, eventos, lerCard, listarCards, mudar } from "./cards.mjs";
 import { criarEsteira } from "./pipeline.mjs";
 import { pastaDeTrabalho } from "./folder.mjs";
@@ -58,7 +59,7 @@ function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: 
       alcancaRepo: async () => ({ ok: true, permissao: "ADMIN", arquivado: false, privado: true, dono: "gustavocardoso", slug: "gustavocardoso/x" }),
       estadoDe: () => ({ worktree: "/wt", padrao: "main" }), commitarCard: async () => ({ mudou: true }), salvarWip: async () => ({ mudou: false }), entregarCard: async () => ({ pr: PR }),
       naoRastreados: async () => [], descartarMudancas: async () => ({ descartou: false, novos: [] }), cabecaDoCard: async () => "c0ffee", arquivosMudados: async () => ["src/a.mjs"],
-      naBranch: async () => true, estadoDaPR: async () => null, mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }), ...ciclo,
+      naBranch: async () => true, estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }), mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }), ...ciclo,
     },
     checagem: { rodarChecagem: async () => ({ ok: true, saida: "ok", assinatura: "" }), checagemDoBrain: async () => ({ ok: true, saida: "ok", assinatura: "" }) },
     base: { rodarNaBase: async () => null }, limites: { ler: () => ({}) }, sincronizar: async () => ({ status: "feito" }),
@@ -180,9 +181,10 @@ test("live card never called lost: stage running, check, PR opening, process clo
   }
   { // `mandando`: the card changes state from outside while push runs.
     let indo = false;
-    const m = montar(t, banco, { ciclo: { mandarNaPadrao: () => { indo = true; return nunca(); } } });
+    const m = montar(t, banco, { github: verde(), ciclo: { mandarNaPadrao: () => { indo = true; return nunca(); } } });
     const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-    m.esteira.mandarNaMain(c.numero).catch(() => {}); await ate(() => indo);
+  await evento(banco, c.numero, "pr", { commit: "s1" });
+    mandar(m, banco, c.numero).catch(() => {}); await ate(() => indo);
     await mudar(banco, c.numero, { estado: "fazendo" });
     await intacto(m, c, "indo para a main", 0);
   }
@@ -428,12 +430,14 @@ test("Mandar na main with watcher midway: PR own send closed does not cancel car
   const banco = await bancoDeTeste(t, { migrado: true });
   let seguir, lidas = 0;
   const m = montar(t, banco, { ciclo: { estadoDaPR: async () => "fechada", mandarNaPadrao: () => new Promise((ok) => { seguir = () => ok({ main: "main", commit: "abc1234", commitInteiro: "a".repeat(40) }); }) },
-    github: { lerPR: async () => { lidas++; return null; } } });
+    github: verde("s1", { get pr() { lidas++; return { estado: "OPEN", sha: "s1", branch: "card-1" }; } }) });
   const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-  const indo = m.esteira.mandarNaMain(c.numero); await ate(() => seguir);
+  await evento(banco, c.numero, "pr", { commit: "s1" });
+  const indo = mandar(m, banco, c.numero); await ate(() => seguir);
+  const antes = lidas;
   await m.esteira.vigiarFechadas(); await m.esteira.vigiarPRs();
   assert.equal((await lerCard(banco, c.numero)).estado, "pr-pronta");
-  assert.equal(lidas, 0);
+  assert.equal(lidas, antes, "o vigia não leu a PR");
   seguir();
   assert.equal((await indo).estado, "feito");
 });
@@ -441,10 +445,11 @@ test("Mandar na main with watcher midway: PR own send closed does not cancel car
 test("watcher already asking PR when owner tapped Mandar na main: stale answer does not cancel card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let responder, seguir;
-  const m = montar(t, banco, { ciclo: { estadoDaPR: () => new Promise((ok) => { responder = ok; }), mandarNaPadrao: () => new Promise((ok) => { seguir = () => ok({ main: "main", commit: "abc1234" }); }) } });
+  const m = montar(t, banco, { github: verde(), ciclo: { estadoDaPR: () => new Promise((ok) => { responder = ok; }), mandarNaPadrao: () => new Promise((ok) => { seguir = () => ok({ main: "main", commit: "abc1234" }); }) } });
   const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
+  await evento(banco, c.numero, "pr", { commit: "s1" });
   const vigia = m.esteira.vigiarFechadas(); await ate(() => responder);
-  const indo = m.esteira.mandarNaMain(c.numero); await ate(() => seguir);
+  const indo = mandar(m, banco, c.numero); await ate(() => seguir);
   responder("fechada"); await vigia;
   assert.equal((await lerCard(banco, c.numero)).estado, "pr-pronta");
   seguir(); assert.equal((await indo).estado, "feito");

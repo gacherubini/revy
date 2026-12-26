@@ -952,14 +952,14 @@ test('esteira: Mandar na main só existe quando o servidor permite', sem, async 
   assert.equal(await sem_.p.getByRole('button', { name: 'Mandar na main' }).count(), 0);
   assert.equal(await sem_.p.locator('#faixa-esteira a.es-link').getAttribute('href'), 'https://github.com/gustavocardoso/app-a/pull/3');
   assert.equal(await sem_.p.locator('#faixa-esteira a.es-link').innerText(), 'Ver as mudanças');
-  const com = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({ podeMandarNaMain: true }, { estado: 'pr-pronta', etapa: 'pr' }) }) });
+  const com = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({ podeMandarNaMain: true, prCommit: 'c1' }, { estado: 'pr-pronta', etapa: 'pr' }) }) });
   await com.p.getByRole('button', { name: 'Mandar na main' }).click();
   await com.p.getByRole('button', { name: 'Confirmar: mandar na main?' }).waitFor();
   await com.p.waitForTimeout(200);
   assert.equal(com.posts.some((x) => x.url === '/api/esteira/main'), false);
   await com.p.getByRole('button', { name: 'Confirmar: mandar na main?' }).click();
   for (let i = 0; i < 50 && !com.posts.some((x) => x.url === '/api/esteira/main'); i++) await com.p.waitForTimeout(50);
-  assert.deepEqual(com.posts.find((x) => x.url === '/api/esteira/main').corpo, { numero: 7 });
+  assert.deepEqual(com.posts.find((x) => x.url === '/api/esteira/main').corpo, { numero: 7, commit: 'c1' });
 });
 
 test('esteira: mensagem com o card rodando vai para /api/esteira/mensagem, não para as rotas comuns', sem, async (t) => {

@@ -41,10 +41,19 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
   }
 
   async function runsDoCommit({ slug, branch, sha }) {
-    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha"]);
+    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
     const lista = r && json(r);
     if (!Array.isArray(lista)) return null;
-    return lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1 }));
+    return lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null }));
+  }
+
+  // Does the repo have tests on GitHub (an active Actions workflow)? null: could not know.
+  // shortcut: only GitHub Actions, like runsDoCommit; checks from other services (CircleCI, Vercel) are not seen, read the commit's checks when a repo needs them.
+  async function temTestes({ slug }) {
+    const r = await gh(["api", `repos/${slug}/actions/workflows?per_page=100`]);
+    const lido = r && json(r), lista = lido?.workflows;
+    if (!Array.isArray(lista)) return null;
+    return lista.some((w) => w?.state === "active") || lido.total_count > lista.length;
   }
 
   async function rodarDeNovo({ slug, id }) {
@@ -91,5 +100,5 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
     ];
   }
 
-  return { quemSouEu, lerPR, runsDoCommit, rodarDeNovo, logDaFalha, comentarios };
+  return { quemSouEu, lerPR, runsDoCommit, temTestes, rodarDeNovo, logDaFalha, comentarios };
 }

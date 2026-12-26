@@ -6,7 +6,7 @@ import { evento, eventos, lerCard, listarCards, mudar } from "./cards.mjs";
 import { criarAvisos } from "./notices.mjs";
 import { ehUmSim, pendentes } from "./pipeline.mjs";
 import { criarVagas } from "../claude-code/slots.mjs";
-import { PEDIDO, DO_DONO, nunca, ate, QA, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, comTela, semLinhaDeChecagem, TUDO, etapasDe, escrever, falsoGitHub, naPR, prontaCom, linhas, gravadas, respondidas, falasDe, fim, fimDePasso, aberto, comDevAberto, espera } from "../tests/whole-pipeline.mjs";
+import { PEDIDO, DO_DONO, nunca, ate, QA, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, comTela, semLinhaDeChecagem, TUDO, etapasDe, escrever, falsoGitHub, naPR, prontaCom, linhas, gravadas, respondidas, falasDe, fim, fimDePasso, aberto, comDevAberto, espera, verde, mandar } from "../tests/whole-pipeline.mjs";
 
 // --- Delivery 2, Task 7: Telegram notice when card enters pr-pronta or stuck ---
 test("card blocked by brake writes travou even with Telegram down; notice becomes aviso-falhou event and does not repeat", { skip: semBanco }, async (t) => {
@@ -571,14 +571,14 @@ test("Mandar na main with conflict: card returns to Dev with files, notifies in 
     mandarNaPadrao: async () => ({ erro: "Não enviei para a main: conflito.", conflito: true }),
     trazerPadrao: async () => ({ conflitos: ["site/tela.css"] }),
     commitarCard: async () => (++commits === 2 ? { mudou: false, conflitos: ["site/tela.css"] } : { mudou: true }),
-  });
-  assert.equal((await m.esteira.mandarNaMain(card.numero)).estado, "na-fila");
+  }, { github: verde("c0ffee") });
+  assert.equal((await mandar(m, banco, card.numero)).estado, "na-fila");
   assert.match(falas().at(-1).texto, /deu conflito\. Vou arrumar/);
   await rodada(m);
   assert.match(m.chamadas[1].texto, /O servidor já começou a junção[\s\S]*- site\/tela\.css/);
   assert.equal((await lerCard(banco, card.numero)).estado, "na-fila");
   await rodada(m);
-  assert.match(m.chamadas[2].texto, /Ele tocou em Mandar na main[\s\S]*Ainda há conflito com a branch padrão:\n- site\/tela\.css/);
+  assert.match(m.chamadas[2].texto, /Ainda há conflito com a branch padrão:\n- site\/tela\.css[\s\S]*O servidor já começou a junção/);
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 

@@ -12,7 +12,7 @@ import { cardDaConversa, cardsDaOrigem, cardsTerminados, evento, eventos, evento
 import { ESTEIRA_PADRAO, TICKETS_JUNTOS, esforcosDoCard, podeMandarNaMain, modelosDaEsteira, nomeDoModeloDoCard } from "../../ops/pipeline/config.mjs";
 import { CLAUDE_CODE, ehClaudeCodeOpencode } from "../../ops/agent/model.mjs";
 import { lerContas } from "../../ops/claude-code/accounts.mjs";
-import { sobrasDaPR, ESTADOS_COM_ESFORCO, PARADO_PELO_DONO, contaParada, comentariosAbertos, discordanciasAbertas, perguntaDeDesfazer } from "../../ops/pipeline/pipeline.mjs";
+import { sobrasDaPR, situacaoDaPR, ESTADOS_COM_ESFORCO, PARADO_PELO_DONO, contaParada, comentariosAbertos, discordanciasAbertas, perguntaDeDesfazer } from "../../ops/pipeline/pipeline.mjs";
 import { MAX_ANEXOS, NOME_GERADO } from "./attachments.mjs";
 import { ROTAS_POST_DO_APP } from "./pipeline-apps.mjs";
 import { localizarArquivo } from "./files.mjs";
@@ -367,19 +367,25 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const agora = new Date().toISOString();
     // `deCard`: the conversation is a card's, with its screen.
     if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
-    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar"], { manter: ["perguntas", "respostas", "achados", "daSeguranca"] }), historico()]);
+    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar", "leitura-pr"], { manter: ["perguntas", "respostas", "achados", "daSeguranca"] }), historico()]);
     const agentes = lerAgentes(raiz), regras = lerCliente(raiz).esteira, segredos = segredosPadrao(), limpar = (t) => mascarar(String(t), segredos);
     const tarefas = [], avisos = [];
     for (const c of lista) {
       const doCard = lidos.get(c.numero), pergunta = perguntaDo(c, doCard);
       const comentarios = c.estado === "pr-pronta" ? comentariosAbertos(doCard) : [];
       const r = resumo(c, doCard, { bloco: agentes[c.agente]?.esteira ?? null, perfis, comentarios }), dela = avisosDoCard(c, doCard, { pergunta, limpar });
-      tarefas.push({ ...r, desde: desdeQuando(c, doCard, { acao: r.acao, avisos: dela }), motivo: r.motivo ? limpar(r.motivo) : null, podeMandarNaMain: c.estado === "pr-pronta" && podeMandarNaMain(c.repo, regras), indoParaMain: esteira.fase?.(c.numero)?.nome === "main",
+      tarefas.push({ ...r, desde: desdeQuando(c, doCard, { acao: r.acao, avisos: dela }), motivo: r.motivo ? limpar(r.motivo) : null, ...envioDe(c, doCard, regras), indoParaMain: esteira.fase?.(c.numero)?.nome === "main",
         ...(c.estado === "spec-para-aprovar" && { plano: planoNoChat(c, await eventos(banco, c.numero)) }),
         sobras: sobrasNaTela(c, doCard, agentes[c.agente]?.esteira) });
       avisos.push(...dela);
     }
     return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(apps && { apps: await apps.dosCards(lista, dono) }) };
+  }
+  // The ready PR for the screen: { prCommit, testes, conflito } and whether "Send to main" shows, the same rule in every place that has the button.
+  // The commit goes back in the tap; the pipeline reads GitHub again there.
+  function envioDe(c, lidos, regras) {
+    const s = situacaoDaPR(c, lidos);
+    return { ...s, podeMandarNaMain: Boolean(s.prCommit) && podeMandarNaMain(c.repo, regras) && s.conflito === "limpo" && s.testes.pode };
   }
   // What was left from the review on the ready PR (sobrasDaPR), for the owner to decide: { commit, total, itens }, those worth fixing first.
   // Each item is the reviewer's line for the owner; without it (`vale` null), the finding text as it was written.
@@ -494,7 +500,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       podeRetomar: c.estado === "travou" && abertas.length === 0,
       perguntaAberta: perguntaDo(c, todos),
       comentarios,
-      podeMandarNaMain: c.estado === "pr-pronta" && podeMandarNaMain(c.repo, lerCliente(raiz).esteira),
+      ...envioDe(c, todos, lerCliente(raiz).esteira),
       sobras: sobrasNaTela(c, todos, bloco),
       // `{ sha, sobeAs }` only while the card commit waits the 10 min of the engine deploy: the "Publish now" button.
       esperaAoVivo: await esperaAoVivo(c, todos),
@@ -656,7 +662,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
         case "/api/esteira/cancelar": return { card: await esteira.cancelar(d.numero) };
         case "/api/esteira/main": {
           try {
-            const card = await esteira.mandarNaMain(d.numero);
+            const card = await esteira.mandarNaMain({ numero: d.numero, commit: d.commit });
             if (card?.estado === "na-fila") tiqueSeLigado(esteira, raiz); // conflict with main: the agent already went to fix it
             return { card };
           } catch (e) { return como409(e); }

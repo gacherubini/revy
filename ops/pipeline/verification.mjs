@@ -1,7 +1,7 @@
 // What is left to check on a card before the PR: the review (Review and Security, together) and, once passed, QA. Reads only the card
 // events and what changed in the code since each check; criarEsteira (pipeline.mjs) is who runs the stages.
 import { createHash } from "node:crypto";
-import { CONFERENCIAS, DA_REVISAO, commitDoFecho, ehFecho, precisa, virouCuidadosa } from "./stages.mjs";
+import { CONFERENCIAS, DA_REVISAO, commitDoFecho, ehFecho, juntouComAMain, precisa, virouCuidadosa } from "./stages.mjs";
 import { TESTE, nivelDo, sensiveis } from "./level.mjs";
 import { onlyCorrections } from "./small-fix.mjs";
 
@@ -35,7 +35,7 @@ export function ultimoFecho(lidos, etapa) {
 // What is missing for the PR of commit `cabeca`: { revisao, reprovados, qa }.
 // `revisao`: the sides that still need to run (["review"], ["seguranca"] or both). `reprovados`: those that already failed this commit and
 // whose return has not gone to Dev yet (the other side was still running, or the dashboard crashed midway). `qa`: QA needs to run, after review.
-// Repeats whoever failed, whoever the new code reaches, and everything when the card became careful later; on a careful one, Review and QA are of
+// Repeats whoever failed, whoever the new code reaches, and everything when the card became careful or joined with main later; on a careful one, Review and QA are of
 // the commit that goes to the PR, and Security too unless only corrections outside sensitive files came after it. With any check on, at least one
 // saw that commit.
 // `arquivosEntre(commit)`: the files that changed from there to `cabeca`, or null if it could not be known.
@@ -48,7 +48,7 @@ export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = ""
     if (!f) { falta.push(etapa); continue; }
     const noCommit = Boolean(cabeca) && f.commit === cabeca;
     if (f.tipo === "reprovou" && noCommit && !f.depois.some((e) => e.tipo === "volta")) { reprovados.push(f); continue; }
-    if (!f.passou || !cabeca || !f.commit || f.virou || (f.spec && etapa !== "seguranca" && f.spec !== marcaDoSpec(spec))) { falta.push(etapa); continue; }
+    if (!f.passou || !cabeca || !f.commit || f.virou || f.depois.some(juntouComAMain) || (f.spec && etapa !== "seguranca" && f.spec !== marcaDoSpec(spec))) { falta.push(etapa); continue; }
     if (noCommit) { vista = true; continue; }
     // A closing from before the spec was marked: on another commit, there is no way to know whether it is the same.
     const correction = onlyCorrections(f.depois);
@@ -66,13 +66,15 @@ export function relidosDaSeguranca(lidos) {
 export const achadosDaSeguranca = (lidos) => relidosDaSeguranca(lidos) ?? ultimoFecho(lidos, "seguranca")?.achados ?? [];
 
 // The non-blocking findings the review left on commit `cabeca`, from those who passed and those who failed: [{ etapa, itens }].
-export function levesDoCommit({ card, lidos, ligadas, cabeca }) {
+export const levesDoCommit = (o) => achadosDoCommit(o).map((l) => ({ ...l, itens: l.itens.filter((a) => a.bloqueante === false) })).filter((l) => l.itens.length);
+// The blocking ones, in one list.
+export const relevantesDoCommit = (o) => achadosDoCommit(o).flatMap((l) => l.itens.filter((a) => a.bloqueante !== false));
+function achadosDoCommit({ card, lidos, ligadas, cabeca }) {
   if (!cabeca) return [];
   return DA_REVISAO.filter((e) => precisa(card, e, ligadas)).map((etapa) => {
     const f = etapa === "review" && ultimoFecho(lidos, etapa);
-    const achados = etapa === "seguranca" ? achadosDaSeguranca(lidos) : f?.commit === cabeca ? f.achados : [];
-    return { etapa, itens: achados.filter((a) => a.bloqueante === false) };
-  }).filter((l) => l.itens.length);
+    return { etapa, itens: etapa === "seguranca" ? achadosDaSeguranca(lidos) : f?.commit === cabeca ? f.achados : [] };
+  });
 }
 // The commit of the open PR: the one saved in the `pr` event; on a card from before that, that of the last green check.
 export function commitDaPR(lidos) {

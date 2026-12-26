@@ -9,7 +9,7 @@ import { evento, eventos, lerCard, mudar, vencidosParaLimpar } from "./cards.mjs
 import { corpoDaPR, DESFAZER, MANTER, NADA_LIGADO, PERGUNTA_DESFAZER, PERGUNTA_DO_REPO, SEM_TESTES } from "./pipeline.mjs";
 import { LINHAS } from "./voice.mjs";
 import { pastaDeTrabalho } from "./folder.mjs";
-import { MARCADOR, SPEC, PEDIDO, ALCANCA, DO_DONO, nunca, pasta, ate, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, projetoNoBrain, perguntaDoRepo, semLinhaDeChecagem, noMeio, TUDO, etapasDe, falasDe } from "../tests/whole-pipeline.mjs";
+import { MARCADOR, SPEC, PEDIDO, ALCANCA, DO_DONO, nunca, pasta, ate, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, projetoNoBrain, perguntaDoRepo, semLinhaDeChecagem, noMeio, TUDO, etapasDe, falasDe, naPR, verde, mandar } from "../tests/whole-pipeline.mjs";
 
 // --- Task 13: dispatcher, Dev, check, PR and recovery ---
 test("tick: queued card runs Dev, check passes and PR opens; body has Acceptance criteria and Card: line", { skip: semBanco }, async (t) => {
@@ -575,21 +575,21 @@ test("mandarNaMain: AcmeLabs gives 403 without calling mandarNaPadrao; mandarNaP
   const banco = await bancoDeTeste(t, { migrado: true });
   const chamados = [];
   let resposta = { erro: "a main andou no GitHub" };
-  const m = montar(t, banco, { ciclo: { mandarNaPadrao: async (o) => { chamados.push(o); return resposta; } } });
+  const m = montar(t, banco, { github: verde(), ciclo: { mandarNaPadrao: async (o) => { chamados.push(o); return resposta; } } });
   const ub = await cardEm(m, banco, { estado: "pr-pronta", pr: PR }, { repo: "AcmeLabs/caixa-de-ferramentas", projeto: "ub" });
-  await assert.rejects(m.esteira.mandarNaMain(ub.numero), (e) => e.status === 403 && e.message === "Este repo não aceita envio direto na main.");
+  await assert.rejects(mandar(m, banco, ub.numero), (e) => e.status === 403 && e.message === "Este repo não aceita envio direto na main.");
   assert.equal(chamados.length, 0);
-  const x = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-  await assert.rejects(m.esteira.mandarNaMain(x.numero), (e) => e.status === 409 && e.message === "a main andou no GitHub");
+  const x = await naPR(m, banco);
+  await assert.rejects(mandar(m, banco, x.numero), (e) => e.status === 409 && e.message === "a main andou no GitHub");
   assert.equal(chamados.length, 1);
   assert.equal(chamados[0].conversa, x.conversa);
   assert.deepEqual(chamados[0].cliente.esteira, { donosMain: ["gustavocardoso"], orgsBarradas: ["AcmeLabs"], qaBarrado: ["AcmeLabs/caixa-de-ferramentas"] });
   assert.equal((await lerCard(banco, x.numero)).estado, "pr-pronta");
   resposta = { main: "main", commit: "abc1234" };
-  assert.equal((await m.esteira.mandarNaMain(x.numero)).estado, "feito");
-  await assert.rejects(m.esteira.mandarNaMain(x.numero), (e) => e.status === 409);
+  assert.equal((await mandar(m, banco, x.numero)).estado, "feito");
+  await assert.rejects(mandar(m, banco, x.numero), (e) => e.status === 409);
   const fila = await cardEm(m, banco);
-  await assert.rejects(m.esteira.mandarNaMain(fila.numero), (e) => e.status === 409);
+  await assert.rejects(mandar(m, banco, fila.numero), (e) => e.status === 409);
 });
 
 test("recuperar: fazendo card returns to queue with new dispatch; concluir arriving later with old dispatch is ignored", { skip: semBanco }, async (t) => {
@@ -762,13 +762,13 @@ test("merged: send to main keeps whole commit; without it, null commit", { skip:
   const banco = await bancoDeTeste(t, { migrado: true });
   const INTEIRO = "c".repeat(40);
   let resposta = { main: "main", commit: "ccccccc", commitInteiro: INTEIRO };
-  const m = montar(t, banco, { ciclo: { mandarNaPadrao: async () => resposta } });
-  const x = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-  await m.esteira.mandarNaMain(x.numero);
+  const m = montar(t, banco, { github: verde(), ciclo: { mandarNaPadrao: async () => resposta } });
+  const x = await naPR(m, banco);
+  await mandar(m, banco, x.numero);
   assert.deepEqual((await tipos(banco, x.numero, "entrou")).map((e) => e.dados), [{ commit: INTEIRO, repo: x.repo, por: "main" }]);
   resposta = { main: "main", commit: "abc1234" };
-  const y = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-  await m.esteira.mandarNaMain(y.numero);
+  const y = await naPR(m, banco);
+  await mandar(m, banco, y.numero);
   assert.deepEqual((await tipos(banco, y.numero, "entrou")).map((e) => e.dados), [{ commit: null, repo: y.repo, por: "main" }]);
 });
 
@@ -899,10 +899,10 @@ test("limit without voltaEm: retomarEm becomes full window of limites.json or 30
 test("mandarNaMain: if card left pr-pronta midway, writes no main event", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let numero;
-  const m = montar(t, banco, { ciclo: { mandarNaPadrao: async () => { await mudar(banco, numero, { estado: "cancelado" }); return { main: "main", commit: "abc" }; } } });
-  const card = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
+  const m = montar(t, banco, { github: verde(), ciclo: { mandarNaPadrao: async () => { await mudar(banco, numero, { estado: "cancelado" }); return { main: "main", commit: "abc" }; } } });
+  const card = await naPR(m, banco);
   numero = card.numero;
-  assert.equal((await m.esteira.mandarNaMain(card.numero)).estado, "cancelado");
+  assert.equal((await mandar(m, banco, card.numero)).estado, "cancelado");
   assert.equal((await tipos(banco, card.numero, "main")).length, 0);
 });
 

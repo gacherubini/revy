@@ -224,7 +224,7 @@ export function criarChatDeTarefas(d) {
     desarmar(); armado = qual; desarma = setTimeout(() => { desarmar(); pintarPedido(true); }, VALE_CONFIRMAR);
     trocouEm = performance.now(); pintarPedido(true); // the double click does not confirm
   }, 'verde'));
-  const botaoDaMain = (t) => emDoisToques(`main-${t.numero}`, 'main', tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => mandarNaMain(t.numero));
+  const botaoDaMain = (t) => emDoisToques(`main-${t.numero}-${t.prCommit}`, 'main', tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => mandarNaMain(t.numero, t.prCommit));
   // The yes counts for the version that came with this card's parts: a new plan goes back to the first tap. Without version there is no text to approve.
   function botaoDeAprovar(t) {
     const versao = t?.plano?.versao; if (!versao) return null;
@@ -235,10 +235,10 @@ export function criarChatDeTarefas(d) {
     });
   }
   const desarmar = () => { clearTimeout(desarma); armado = null; };
-  async function mandarNaMain(numero) {
+  async function mandarNaMain(numero, commit) {
     if (cedo()) return;
     desarmar();
-    const envio = enviarUmaVez(mostrado, '/api/esteira/main', { numero }), id = dados.id;
+    const envio = enviarUmaVez(mostrado, '/api/esteira/main', { numero, commit }), id = dados.id;
     pintarPedido(true); // the card already says it is going
     if ((await envio)?.card?.estado !== 'na-fila' || dados.id !== id) return;
     recado = tx('A main mudou no mesmo lugar e deu conflito. O Dev vai arrumar. Quando a PR ficar pronta de novo, toque em Mandar na main outra vez.'); pintarPedido();
@@ -246,7 +246,7 @@ export function criarChatDeTarefas(d) {
 
   // The card changed by itself under the finger: a click already coming does not count for the new one.
   const cedo = () => performance.now() - trocouEm < TROCOU_SOZINHO;
-  const assinaturaDe = (item) => JSON.stringify([item.chave, item.confirmacao, item.tarefa && [item.tarefa.titulo, item.tarefa.papeis, item.tarefa.motivo, item.tarefa.acao, item.tarefa.plano, item.tarefa.podeMandarNaMain, item.tarefa.indoParaMain, item.tarefa.sobras, item.tarefa.contaParada, item.tarefa.podeTrocarConta, item.tarefa.retomarEm, item.tarefa.conta]]);
+  const assinaturaDe = (item) => JSON.stringify([item.chave, item.confirmacao, item.tarefa && [item.tarefa.titulo, item.tarefa.papeis, item.tarefa.motivo, item.tarefa.acao, item.tarefa.plano, item.tarefa.podeMandarNaMain, item.tarefa.prCommit, item.tarefa.indoParaMain, item.tarefa.sobras, item.tarefa.contaParada, item.tarefa.podeTrocarConta, item.tarefa.retomarEm, item.tarefa.conta]]);
   // An answered confirmation still hides the same task's request, until the next read says how it ended.
   const abertos = () => pedidosAbertos(dados).filter((x) => !resolvidas.has(x.chave));
   function pintarPedido(forcar = false) {
