@@ -461,6 +461,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   const slugSoLeituraDe = (e) => slugSoLeitura(e.slug, soLeitura()) ?? pastaSoLeitura(e.principal ?? join(reposDir, String(e.nome ?? "")), soLeitura())
     ?? soLeitura().find((s) => nomeDaPasta(s).toLowerCase() === String(e.nome ?? "").toLowerCase()) ?? null;
   const slugDe = (e) => (e.repoTravado ? slugSoLeituraDe(e) : e.slug ?? null);
+  // With a browser in the conversation, the MCP saves an explicitly named capture at the client root (the worktree: Claude Code
+  // sends the worktree as root and it beats the process cwd). Only at the root: a new asset in a subfolder (public/og.png) is work.
+  const capturaSolta = (e, arquivo) => navegador(e.conversa) !== "nenhum" && IMAGEM_DE_CAPTURA.test(arquivo) && !arquivo.includes("/");
   async function commitar(e, resumo, reserva = "") {
     conferirPonteiro(e);
     if (e.restrito) await limparCaixa(e);
@@ -473,13 +476,10 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     let foraDoCommit = [];
     if (sujo) {
       await exigirWt(e, ["add", "-A"]);
-      // With a browser in the conversation, the MCP saves an explicitly named capture at the client root (the worktree: Claude Code
-      // sends the worktree as root and it beats the process cwd). A new image stays out of the commit, loose in the worktree. Only at the root: a new asset in a subfolder (public/og.png) stays in the commit.
-      if (navegador(e.conversa) !== "nenhum") {
-        const novas = (await exigirWt(e, ["diff", "--cached", "--name-only", "--diff-filter=A", "-z"])).split("\0").filter((f) => IMAGEM_DE_CAPTURA.test(f) && !f.includes("/"));
-        // `:(literal)`: the capture name is not a glob (a*.png).
-        if (novas.length) { await exigirWt(e, ["reset", "-q", "--", ...novas.map((n) => `:(literal)${n}`)]); foraDoCommit = novas; }
-      }
+      // A new capture stays out of the commit, loose in the worktree.
+      const novas = (await exigirWt(e, ["diff", "--cached", "--name-only", "--diff-filter=A", "-z"])).split("\0").filter((f) => f && capturaSolta(e, f));
+      // `:(literal)`: the capture name is not a glob (a*.png).
+      if (novas.length) { await exigirWt(e, ["reset", "-q", "--", ...novas.map((n) => `:(literal)${n}`)]); foraDoCommit = novas; }
       // Only new images: nothing stayed in the index, there is nothing to commit.
       sujo = (await exigirWt(e, ["diff", "--cached", "--name-only"])).length > 0;
       // Open merge (trazerPadrao) resolved exactly as the branch already was: nothing in the index, and its commit is still missing.
@@ -989,7 +989,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       const comWt = Boolean(e.worktree) && existsSync(e.worktree);
       if (comWt) {
         conferirPonteiro(e);
-        const sujo = e.recorte ? (await mudancasDoRecorte(e)).podem.length > 0 : (await exigirWt(e, ["status", "--porcelain"])).length > 0;
+        // The captures the commit leaves out are not missing from the PR: they never go.
+        const sujo = e.recorte ? (await mudancasDoRecorte(e)).podem.length > 0
+          : (await exigirWt(e, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"])).split("\0").some((l) => l && !(l.startsWith("?? ") && capturaSolta(e, l.slice(3))));
         if (sujo) return false;
       }
       const rodar = (args) => (comWt ? gitWt(e, args) : git(e.principal, args));

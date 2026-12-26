@@ -1075,6 +1075,21 @@ test('soOCommit: only a card folder with nothing beyond the commit; changes, new
   assert.equal(await ler(), false, 'a pasta foi limpa, a branch continua na frente');
 });
 
+test('soOCommit: a loose root image that the commit leaves out does not block the send; any other new file does', async (t) => {
+  const { cl } = entrega(t);
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
+  writeFileSync(join(p.cwd, 'tela.png'), 'x');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  const commit = git(p.cwd, 'rev-parse', 'HEAD'), ler = () => cl.soOCommit({ conversa: CONVERSA, commit });
+  assert.equal(await ler(), true);
+  mkdirSync(join(p.cwd, 'public')); writeFileSync(join(p.cwd, 'public', 'og.png'), 'x');
+  assert.equal(await ler(), false, 'imagem em subpasta entraria na PR');
+  rmSync(join(p.cwd, 'public'), { recursive: true });
+  cl.escolherNavegador({ conversa: CONVERSA, id: 'nenhum' });
+  assert.equal(await ler(), false, 'sem navegador o commit levaria a imagem');
+});
+
 test('mandarNaPadrao: push refused on main returns { erro }, without draft PR', async (t) => {
   const { origem, cl, gh } = entrega(t);
   writeFileSync(join(origem, 'hooks', 'pre-receive'), '#!/bin/sh\nwhile read o n ref; do\n  if [ "$ref" = "refs/heads/main" ]; then echo "main protegida" >&2; exit 1; fi\ndone\nexit 0\n', { mode: 0o755 });
