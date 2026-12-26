@@ -87,6 +87,10 @@ test("on by default; false or a strange value turns it off, and it only counts w
   assert.equal(igual(o, m.raiz), sem, "without the chat the key changes nothing"); assert.equal(o.livre, false);
 });
 
+test("a terminal of the installation that is not true or false removes the shell", async (t) => {
+  for (const terminal of ["false", 0, null, {}]) soLe(await montar(t, { cliente: { terminal } }).enviar(), JSON.stringify(terminal));
+});
+
 test("terminal: false of the installation removes the shell, whatever the key says", async (t) => {
   const m = montar(t, { cliente: { terminal: false, claudeSemTerminal: true } });
   soLe(await m.enviar(), "app without Full access");
@@ -161,6 +165,18 @@ test("session created read only: with the terminal back on, the resumed turn get
   const desligou = await m.enviar();
   soLe(desligou, "off again"); assert.match(desligou.texto, /sem terminal/);
   assert.doesNotMatch((await m.enviar()).texto, /sem terminal/);
+});
+
+test("what this agent changes in a repo goes to a draft PR, in every turn, and the turn with the terminal is told so; Revy's goes on to main", async (t) => {
+  const pedidos = [], base = cicloFalso("/tmp");
+  const m = montar(t, { ciclo: { ...base, preparar: async (o) => { pedidos.push(o); return { ...await base.preparar(o), soPR: o.soPR === true }; } } });
+  mkdirSync(join(m.raiz, "repos", "x", ".git"), { recursive: true });
+  const texto = "olha o repo acme/x", dono = await m.enviar({ texto }); await m.enviar({ pessoa: "bia", conversa: OUTRA }); await m.enviar({}, { daTela: false });
+  assert.deepEqual(pedidos.map((o) => o.soPR), [true, true, true]);
+  assert.match(dono.texto, /PR rascunho/); assert.doesNotMatch(dono.texto, /envia para a main/);
+  const revy = await m.enviar({ texto, agente: null, conversa: "11111111-2222-4333-8444-555555555555" });
+  assert.equal(pedidos.at(-1).soPR, false); assert.match(revy.texto, /envia para a main/);
+  assert.match(REGRA_DO_CHAT_COM_TERMINAL, /PR rascunho, nunca direto na main/);
 });
 
 test("the rule of each mode says what the session can do", () => {

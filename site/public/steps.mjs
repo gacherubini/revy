@@ -5,7 +5,7 @@
 // `envoltos` keeps the tool_call that left the list because the inner tool already appears (events arrive repeated).
 // Trace (trace.mjs): `t0` is the turn's `inicio` hour, `desde` the hour each step started (epoch ms, from the `t` the
 // server writes on each line or the end's `desde`), `modelos` the model calls and `resumo` what the engine summed at the end.
-import { locale, tx } from './language.mjs';
+import { locale, tx, txDado } from './language.mjs';
 import { decimal } from './numbers.mjs';
 import { rotuloDaEtapa } from './pipeline-conversation.mjs';
 
@@ -48,6 +48,10 @@ function ligarAoPasso(estado, id, passo) {
 export const PULOU_PARA_O_MEIO = 'Skipped to process an incoming message.';
 const NADA_A_FAZER = /^[\s*_`]*\(?nada a fazer\)?[.!\s*_`]*$/i;
 const comecoDoNada = (t) => { const x = String(t ?? '').trim().toLowerCase(); return x.length >= 2 && '(nada a fazer)'.startsWith(x); };
+// The heavy turn's hook (ops/claude-code/heavy-hook.mjs) held a test or the browser: the command did not run and the session tries it again. Claude
+// Code puts the hook's command, with the server's paths, before the sentence: only the sentence stays, and the step (`vez`) is not a failure.
+const RECUSA_DA_VEZ = /^\w+:\S+ hook error: \[[^]*?heavy-hook\.mjs[^]*?\]: *([^]+)$/;
+const recusaDaVez = (e) => (e.ok === false && typeof e.saida === 'string' ? RECUSA_DA_VEZ.exec(e.saida)?.[1].trim() : undefined);
 export function juntar(estado, eventos, titulos = {}) {
   for (const e of eventos ?? []) {
     if (e.tipo === 'passo' && e.fase === 'fim' && e.saida === PULOU_PARA_O_MEIO) {
@@ -129,16 +133,17 @@ export function juntar(estado, eventos, titulos = {}) {
         if (!envelope && (igual || deNovo) && !ultimo.texto && ultimo.rotulo === rotulo) { ultimo.juntos = [...(ultimo.juntos ?? []), e.id]; ultimo.antes = ultimo.ms ?? 0; ultimo.ok = undefined; if (deNovo) delete ultimo.saida; }
         else estado.passos.push({ id: e.id, rotulo, ...skill, ms: null, ok: undefined, ...(hora(e.t) && { desde: e.t }), ...(typeof e.detalhe === 'string' && e.detalhe && { detalhe: e.detalhe }), ...(envelope ? { envelope } : {}), ...(estado.simDe?.[e.id] && { sim: estado.simDe[e.id] }) });
       } else if (e.fase === 'fim') {
-        if (p && typeof e.saida === 'string' && e.saida) p.saida = e.saida;
+        const recusa = recusaDaVez(e), saida = recusa ? txDado(recusa) : e.saida;
+        if (p && typeof saida === 'string' && saida) p.saida = saida;
         // The end may know more than the start (waiting for helpers says how many parts came back).
         if (p && typeof e.detalhe === 'string' && e.detalhe) p.detalhe = e.detalhe;
         if (p && e.ok !== false && typeof e.anotei === 'string' && e.anotei) p.anotei = e.anotei.slice(0, 300);
         // The end's `desde` is the start measured by the server; it counts more than the time the start was written.
         const desde = hora(e.desde) ?? (hora(e.t) && Number.isFinite(e.ms) ? e.t - e.ms : undefined);
         // `sim` at the end: the approval hook held the call waiting for the owner's "yes" (ops/agent/steps.mjs, criarEsperas).
-        const barrado = e.ok === false && ID_DO_PEDIDO.test(e.sim ?? '') ? { sim: e.sim, barrado: true } : {};
+        const barrado = e.ok === false && ID_DO_PEDIDO.test(e.sim ?? '') ? { sim: e.sim, barrado: true } : recusa ? { vez: true } : {};
         if (p) { p.ms = e.ms == null ? null : (p.antes ?? 0) + e.ms; p.ok = p.ok !== false && e.ok !== false; if (desde !== undefined && !p.juntos) p.desde = desde; Object.assign(p, barrado); }
-        else estado.passos.push({ id: e.id, rotulo, ...skill, ms: e.ms ?? null, ok: e.ok !== false, ...barrado, ...(estado.simDe?.[e.id] && !barrado.sim && { sim: estado.simDe[e.id] }), ...(desde !== undefined && { desde }), ...(typeof e.detalhe === 'string' && e.detalhe && { detalhe: e.detalhe }), ...(typeof e.saida === 'string' && e.saida && { saida: e.saida }), ...(e.ok !== false && typeof e.anotei === 'string' && e.anotei && { anotei: e.anotei.slice(0, 300) }) });
+        else estado.passos.push({ id: e.id, rotulo, ...skill, ms: e.ms ?? null, ok: e.ok !== false, ...barrado, ...(estado.simDe?.[e.id] && !barrado.sim && { sim: estado.simDe[e.id] }), ...(desde !== undefined && { desde }), ...(typeof e.detalhe === 'string' && e.detalhe && { detalhe: e.detalhe }), ...(typeof saida === 'string' && saida && { saida }), ...(e.ok !== false && typeof e.anotei === 'string' && e.anotei && { anotei: e.anotei.slice(0, 300) }) });
       }
     }
   }
@@ -186,9 +191,11 @@ export function situacaoDaAprovacao(a, agora) {
 // - refused or expired: "refused" / "expired" (the action was not done because the owner did not want it, not an error);
 // - accepted: on gateway the barred call (`barrado`) stays "accepted" and the action runs in the next turn; on Claude Code the call
 //   runs after the yes, and its result is that of a common step (its error is an error).
+// - without a request, `vez`: the heavy turn had not come and the command did not run.
 // `aprovacoes`: those of the message (state updated by the card); without the request in them, the barred call stays "asked your yes".
-export const TEXTO_DA_DECISAO = Object.freeze({ esperando: tx('esperando seu sim'), aceito: 'aceito', recusado: 'recusado', expirado: 'expirou', pediu: tx('pediu seu sim') });
+export const TEXTO_DA_DECISAO = Object.freeze({ esperando: tx('esperando seu sim'), aceito: 'aceito', recusado: 'recusado', expirado: 'expirou', pediu: tx('pediu seu sim'), vez: tx('não rodou') });
 export function decisaoDoPasso(p, aprovacoes, agora = Date.now()) {
+  if (p?.vez === true && p.ok === false) return { estado: 'vez', texto: TEXTO_DA_DECISAO.vez };
   if (!p || typeof p.sim !== 'string' || !p.sim || p.ok === true) return null;
   const a = (Array.isArray(aprovacoes) ? aprovacoes : []).find(x => x?.id === p.sim);
   const estado = !a ? (p.barrado || p.ok === undefined ? 'pediu' : null)
@@ -224,7 +231,7 @@ export function fimDaSaida(texto, { linhas = 40, bytes = 4096 } = {}) {
 }
 // `t0` (turn start time): with it, the step keeps `ini`, how many ms after start it began (for the Trace).
 // `erro`: a failed step takes the end of output (fimDaSaida). Only for the screen (Trace of a turn read from the engine), never the database.
-export const passoParaGravar = (p, t0, { erro = false } = {}) => ({ rotulo: p.rotulo.slice(0, 80), ms: Number.isFinite(p.ms) ? p.ms : null, ok: p.ok !== false, ...iniDe(p, t0), ...(typeof p.detalhe === 'string' && p.detalhe && { detalhe: p.detalhe.slice(0, 300) }), ...(typeof p.anotei === 'string' && p.anotei && { anotei: p.anotei.slice(0, 300) }), ...(ID_DO_PEDIDO.test(p.sim ?? '') && { sim: p.sim, ...(p.barrado === true && { barrado: true }) }), ...(p.rotulo.startsWith('Perguntei ao ') && typeof p.saida === 'string' && p.saida ? { saida: p.saida.slice(0, MAX_RESPOSTA_DELEGACAO) }
+export const passoParaGravar = (p, t0, { erro = false } = {}) => ({ rotulo: p.rotulo.slice(0, 80), ms: Number.isFinite(p.ms) ? p.ms : null, ok: p.ok !== false, ...(p.vez === true && p.ok === false && { vez: true }), ...iniDe(p, t0), ...(typeof p.detalhe === 'string' && p.detalhe && { detalhe: p.detalhe.slice(0, 300) }), ...(typeof p.anotei === 'string' && p.anotei && { anotei: p.anotei.slice(0, 300) }), ...(ID_DO_PEDIDO.test(p.sim ?? '') && { sim: p.sim, ...(p.barrado === true && { barrado: true }) }), ...(p.rotulo.startsWith('Perguntei ao ') && typeof p.saida === 'string' && p.saida ? { saida: p.saida.slice(0, MAX_RESPOSTA_DELEGACAO) }
   : erro && p.ok === false && typeof p.saida === 'string' && p.saida.trim() ? { saida: fimDaSaida(p.saida) } : {}) });
 
 // Live open output: only what the person opened. Nothing opens by itself (chat stays readable at a glance).

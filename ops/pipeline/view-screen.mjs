@@ -7,6 +7,7 @@ import { ambienteDoFilho } from "../claude-code/environment.mjs";
 import { comandoNoEscopo } from "../claude-code/scopes.mjs";
 import { executar } from "../claude-code/proc.mjs";
 import { raizDoMotor } from "../common/roots.mjs";
+import { criarTemporaria } from "../common/temporary.mjs";
 
 // Opaque origin, no network, no disk. Applies to the dashboard (GET /api/esteira/design) and the photo.
 export const CSP_DA_TELA = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
@@ -60,7 +61,7 @@ const MAX_ARQUIVO = 1_048_576;
  */
 export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.env }) {
   const saida = join(pasta, "telas");
-  let escopo = null;
+  let escopo = null, temporaria = null;
   try {
     rmSync(saida, { recursive: true, force: true });
     const arquivo = join(pasta, "design.html");
@@ -68,7 +69,9 @@ export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.en
     // A shortcut does not count: the photo would read to the model a file its Read refuses.
     if (!s?.isFile() || s.size > MAX_ARQUIVO) return { ok: false, motivo: "sem design.html" };
     mkdirSync(saida);
-    const ambiente = ambienteDoFilho(env);
+    // The Chromium killed by the time limit leaves its profile in it.
+    temporaria = criarTemporaria();
+    const ambiente = { ...ambienteDoFilho(env), ...temporaria.env };
     for (const nome of DO_NAVEGADOR) if (env[nome]) ambiente[nome] = env[nome];
     escopo = comandoNoEscopo({ bin: process.execPath, args: [PROCESSO, arquivo, saida, String(Math.max(1000, tempoMs - 5000))], ambiente, teto: "1500M" });
     const r = await executar(escopo.comando, escopo.args, { ambiente: escopo.env, tempo: tempoMs, sinal: sinal ?? new AbortController().signal });
@@ -82,5 +85,6 @@ export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.en
     return { ok: false, motivo: String(e?.message ?? e) };
   } finally {
     await escopo?.parar().catch(() => {});
+    await temporaria?.apagar();
   }
 }

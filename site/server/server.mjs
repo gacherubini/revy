@@ -106,8 +106,9 @@ import { criarGastos, usoNoBanco } from '../../ops/operations/usage-log.mjs';
 import { detectorDeReformulacao, sinaisNoBanco } from '../../ops/company/signals.mjs';
 import { colherTudo, formatar } from '../../ops/company/harvest.mjs';
 import { criarClaudeCode, DO_CARD } from './claude-code.mjs';
-import { criarVagas, maximoDeProcessos } from '../../ops/claude-code/slots.mjs';
+import { criarCapacidade } from '../../ops/pipeline/capacity.mjs';
 import { pararEscoposOrfaos } from '../../ops/claude-code/scopes.mjs';
+import { varrerTemporarias } from '../../ops/common/temporary.mjs';
 import { adicionarConta, contaEfetiva, lerContas, prepararPasta, removerConta, renomearConta } from '../../ops/claude-code/accounts.mjs';
 import { moverLimites } from '../../ops/claude-code/limits.mjs';
 import { criarLimitesProvedores, gravarContaDoMenu } from './provider-limits.mjs';
@@ -383,7 +384,7 @@ export function origemDoPainel({ host, dominio, doTunel, portas = null }) {
 
 // `doRoot`: where the owner's terminal leaves the ticket and code in the container, and whose the file must be (ticket.mjs).
 export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, uid: 0 }, buscarGoogle = (...a) => fetch(...a), autonomia: autonomiaDada = null, telaVps = criarTela(), agora = () => Date.now(), env, prospeccao = criarProspeccao({ env: env ?? process.env }), canalWhatsapp = criarCanalWhatsapp({ raiz, agora }), agente = criarAgente({ raiz, env }), sincronizar = sincronizarEmFilho, reiniciar = reiniciarServicos, regenerarConfig = null, validador = null, comandoGateway = undefined, esperaPareamentoMs = undefined, buscarMcp = fetch, buscarProvedor = fetch, loginGithub = criarLoginGithub({ env: env ?? process.env }), pausaSync = 1000, periodoVarredura = 60000, buscar, buscarTelegram, telegram = criarTelegram({ raiz, ambiente: env ?? process.env, buscar: buscarTelegram, agora }), audio = { ligado: () => audioLigado(env ?? process.env), transcrever: (dados) => transcrever(dados, { ambiente: env ?? process.env }) }, conferirTelegram = false, conferirWhatsapp = false, retomar = (r, decisao) => retomarNoCanal(raiz, r, decisao), retomarColaborador = (r, decisao) => retomarPedido({ raiz, aprovacao: r, decisao }), estadoOpenClaw, buscarContas, buscarMarcas, buscarFontes, buscarApps = fetch, buscarGithub = fetch, ownersLogin = ownersGithub, banco = bancoPreguicoso({ raiz, env: env ?? process.env }), fila = filaNoBanco(typeof banco === 'function' ? banco : async () => banco), conversas = criarConversas(banco), aprovacoes = registroNoBanco(banco), push = criarPush({ raiz, abrirBanco: banco, env: env ?? process.env }), gastos = criarGastos(banco), claudeCode = criarClaudeCode({ raiz, env: env ?? process.env, estadoPassos: () => estadoOpenClaw ?? estadoDoOpenClaw() }), limitesProvedores = criarLimitesProvedores({ raiz, env: env ?? process.env, agora }), sinais = sinaisNoBanco(banco), uso = usoNoBanco(banco), sino = dispensadosNoBanco(typeof banco === 'function' ? banco : async () => banco), ocupacao = null, fontes = criarFontes({ raiz, env: env ?? process.env, buscar: buscarFontes, buscarMarcas: buscarFontes, pausa: buscarFontes ? async () => {} : undefined }),
-  conectarVoz, voz = criarVoz({ env: env ?? process.env, agora, conectar: conectarVoz, ajustes: () => lerVozDoCliente(raiz), panorama: ({ pessoa, camadas }) => iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa, dono: true, env: env ?? process.env }).filter((f) => f.id === 'pessoa' || camadas?.[f.id] !== false) }) }), casaClaude = homedir(), deploy = criarLeitorDoDeploy({ motor: raizDoMotor() }), loginClaude = criarLoginClaude({ home: casaClaude, env: env ?? process.env }), esteira: esteiraInjetada, preferenciasDeAviso: preferenciasInjetadas = null, recomecarSessoes = null, buscasDaProspeccao: buscasInjetadas, conexaoDaProspeccao: conexaoInjetada, acordarDaProspeccao: acordarInjetado, printsDaProspeccao: printsInjetados, turnosDoChat = criarTurnosEmCurso({ pasta: PASTA_DOS_TURNOS(raiz) }), lerGateway = null, pararUnidade = pararScopeDoChat, abortarNoGateway = (t) => abortarTurnoNoGateway({ raiz, entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), env: env ?? process.env }), matarOrfao = (t) => matarClaudeOrfao({ pid: t.processo.pid, marca: t.conversa }), esperasDaRetomada = {} }) {
+  conectarVoz, voz = criarVoz({ env: env ?? process.env, agora, conectar: conectarVoz, ajustes: () => lerVozDoCliente(raiz), panorama: ({ pessoa, camadas }) => iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa, dono: true, env: env ?? process.env }).filter((f) => f.id === 'pessoa' || camadas?.[f.id] !== false) }) }), casaClaude = homedir(), deploy = criarLeitorDoDeploy({ motor: raizDoMotor() }), loginClaude = criarLoginClaude({ home: casaClaude, env: env ?? process.env }), esteira: esteiraInjetada, preferenciasDeAviso: preferenciasInjetadas = null, recomecarSessoes = null, buscasDaProspeccao: buscasInjetadas, conexaoDaProspeccao: conexaoInjetada, acordarDaProspeccao: acordarInjetado, printsDaProspeccao: printsInjetados, turnosDoChat = criarTurnosEmCurso({ pasta: PASTA_DOS_TURNOS(raiz) }), lerGateway = null, pararUnidade = pararScopeDoChat, abortarNoGateway = (t) => abortarTurnoNoGateway({ raiz, entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), env: env ?? process.env }), matarOrfao = (t) => matarClaudeOrfao({ pid: t.processo.pid, marca: t.conversa }), esperasDaRetomada = {}, vez = null }) {
   // Telegram state for the Health block. Asking the bot costs a network trip, so it stays
   // kept for one minute and is renewed in the background: the dashboard read never waits for it.
   const logosFalhas = new Map(); // catalog app logo that did not come: slug -> time of the attempt
@@ -515,7 +516,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   });
   const esteira = moduloLigado('desenvolvedor', raiz)
     ? (esteiraInjetada ?? criarEsteira({
-        raiz, banco: bancoEsteira, claudeCode, ciclo: claudeCode.ciclo, sincronizar, conversas, agora, durante, env: env ?? process.env, home: casaClaude, vagas: claudeCode.vagas ?? null, matarOrfao: matarClaudeOrfao,
+        raiz, banco: bancoEsteira, claudeCode, ciclo: claudeCode.ciclo, sincronizar, conversas, agora, durante, env: env ?? process.env, home: casaClaude, vagas: claudeCode.vagas ?? null, vez, matarOrfao: matarClaudeOrfao,
         avisos: avisosDaEsteira(),
         // The ready PRs watcher reads CI and comments with the server's gh (ops/pipeline/watchdog.mjs).
         github: criarLeitorGitHub(),
@@ -527,7 +528,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     : null;
   // The "Open the app" of the card on main: runs the app and shows it on another port, with another origin (apps-port.mjs).
   const appsDoPainel = esteira ? ligarApps({ raiz, banco: bancoEsteira, env: env ?? process.env, agora, estadoDe: (c) => claudeCode.ciclo?.estadoDe?.(c), portaDoPainel: () => servidor.address()?.port }) : null;
-  const rotasEsteira = esteira ? criarRotasEsteira({ raiz, banco: bancoEsteira, esteira, claudeCode, deploy, env: env ?? process.env, apps: appsDoPainel.apps, sino }) : null;
+  const rotasEsteira = esteira ? criarRotasEsteira({ raiz, banco: bancoEsteira, esteira, claudeCode, vez, deploy, env: env ?? process.env, apps: appsDoPainel.apps, sino }) : null;
   const esteiraLigada = () => rotasEsteira !== null && moduloLigado('desenvolvedor', raiz);
   // The Developer chat that creates and follows tasks (esteira.chat in the agent config, off by default).
   const tarefasDoChat = rotasEsteira ? criarTarefasDoChat({
@@ -1163,7 +1164,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             if (!eu) throw erro(503,'Nenhum dono cadastrado em config/pessoas.json.');
             const registro = lerPessoas(raiz)[eu] ?? {};
             resposta.setHeader('Cache-Control','no-store');
-            return json(200,{...lerPerfil(raiz,eu),...preferenciasDe(raiz,eu),idioma:idioma(),...(ehDono() && {fuso:fusoDe(raiz)}),papel:registro.dono === true ? 'dono' : 'colaborador',...perfilExtra(eu,registro),temSenha:Object.hasOwn(lerSenhas(raiz),eu),...(semSenhaDe(eu) && {semSenha:true}),...(ehDono() && googleDoPerfil(eu,pedido)),minSenha:MIN_SENHA,...(contasClaudeLigado() && ehDono() && {contasClaude:{padrao:lerContas(raiz).padrao,contas:await claudeCode.contas()}}),...(vozLigada() && ehDono() && {voz:{ajustes:lerVozDoCliente(raiz) ?? normalizarVoz(AJUSTES_PADRAO),opcoes:opcoesDaVoz()}}),csrf});
+            return json(200,{...lerPerfil(raiz,eu),...preferenciasDe(raiz,eu),idioma:idioma(),...(ehDono() && {fuso:fusoDe(raiz)}),papel:registro.dono === true ? 'dono' : 'colaborador',...perfilExtra(eu,registro),temSenha:Object.hasOwn(lerSenhas(raiz),eu),...(semSenhaDe(eu) && {semSenha:true}),...(ehDono() && googleDoPerfil(eu,pedido)),minSenha:MIN_SENHA,...(contasClaudeLigado() && ehDono() && {contasClaude:{padrao:lerContas(raiz).padrao,contas:await claudeCode.contas()}}),...(vozLigada() && ehDono() && {voz:{ajustes:lerVozDoCliente(raiz) ?? normalizarVoz(AJUSTES_PADRAO),opcoes:opcoesDaVoz(),falta:voz.estado().falta}}),csrf});
           }
           // "Your week": only the conversations of who is in the session, and only of agents the person still uses.
           if (caminho === '/api/perfil/semana') {
@@ -2353,7 +2354,9 @@ function iniciar() {
     // Conversation history in the database: a session the engine lost restarts with the last messages (conversation-history.mjs).
     const conversasDoBanco = criarConversas(banco);
     const historico = (pessoa, id, opcoes) => conversasDoBanco.historico(pessoa, id, opcoes);
-    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico, openSource: () => servidor.openSource });
+    // The `claude` slots and the line for tests and browser: one of each for the whole dashboard, sized by this computer (capacity.mjs).
+    const { vagas, vez } = criarCapacidade({ banco: { consultar: async (...a) => (await banco()).consultar(...a) }, env: process.env });
+    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas, vez, prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico, openSource: () => servidor.openSource });
     let ocupacao = null;
     try { ocupacao = criarOcupacao(arquivoDoMarcador(pastaDeEstado(raizDoPainel)), { limparJa: false }); } catch { /* outside git: no automatic deploy to hold */ }
     const validador = criarValidador({ raiz: raizDoPainel });
@@ -2366,6 +2369,7 @@ function iniciar() {
       // Where the per-person use of the "consumption" block comes from: this profile's OpenClaw state folder.
       estadoOpenClaw: estadoDoOpenClaw(),
       claudeCode,
+      vez,
       agente: criarAgente({ raiz: raizDoPainel, historico }),
       conversas: conversasDoBanco,
       banco,
@@ -2384,6 +2388,11 @@ function iniciar() {
       // Claude Code conversation worktrees idle for 7 days leave (the branch stays).
       claudeCode.limpar().catch(() => {});
       setInterval(() => claudeCode.limpar().catch(() => {}), 6 * 3600_000).unref();
+      // The temporary folders a dashboard that crashed left (ops/common/temporary.mjs). A little later, so the pipeline has already killed what
+      // survived with it; again every 6 h, for what was locked.
+      const varrer = () => varrerTemporarias().then((n) => { if (n) console.log(`Painel: ${n} pasta(s) temporária(s) que tinham sobrado saíram.`); }).catch(() => {});
+      setTimeout(varrer, 20_000).unref();
+      setInterval(varrer, 6 * 3600_000).unref();
       // With Claude or OpenCode in use, each account's use is read every 10 minutes (usage-reading.mjs).
       setInterval(() => servidor.leituraDoUso.tique(), 60_000).unref();
       // Pipeline (desenvolvedor module): the orphan scopes already stopped above; only then recuperar reopens the stages, and only then

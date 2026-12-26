@@ -3,9 +3,10 @@
 // `deny` beats `allow`. Commit and push belong to the server (cycle.mjs): Claude only edits, so no session
 // commits or pushes in restricted mode. Every released conversation (read-only repo included) runs without a sandbox, with a free shell
 // (owner's decision, 01 Dec 2026; released read-only repo too): without deny or hook; the server still commits at the end (cycle.mjs).
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { argumentoDoHook, listaSoLeitura, nomeDaPasta } from "./read-only.mjs";
 import { TIMEOUT_DO_HOOK_S } from "./approval-wait.mjs";
+import { TEMPO_DO_GANCHO_S } from "./heavy-folder.mjs";
 
 // Released conversation (any repo, read-only included): any Bash, without deny or hook (no sandbox, owner's decision, 01 Dec 2026).
 const LIVRE = ["Read", "Glob", "Grep", "Edit", "Write", "Bash"];
@@ -61,24 +62,36 @@ function hooksDosAjudantes({ ajudantes, node }) {
   return { PreToolUse: h(`${cmd} || exit 2`), PostToolUse: h(cmd), PostToolUseFailure: h(cmd) };
 }
 
+// Heavy turn (card Dev and QA): `heavy-hook.mjs` waits for the turn before a test or the browser, and returns it after. `onFailure` (Claude Code 2.1.295
+// or later) also refuses when the hook overruns `timeout`, which `|| exit 2` cannot do: before it, an overrun lets the command through.
+// The folder the hook and the server talk through is closed by name to the file tools. The free shell still reaches it, like the rest of the computer.
+function hooksDaVez({ vez, node }) {
+  if (!vez) return {};
+  const cmd = [node, vez.script, "--pasta", vez.pasta].map(aspas).join(" ");
+  const h = (command, extra) => [{ matcher: "Bash|PowerShell|Monitor|mcp__.*__browser_.*", hooks: [{ type: "command", command, ...extra }] }];
+  return { PreToolUse: h(`${cmd} || exit 2`, { timeout: TEMPO_DO_GANCHO_S, onFailure: "block" }), PostToolUse: h(cmd), PostToolUseFailure: h(cmd) };
+}
+const semAPastaDaVez = (vez) => (vez ? ["Read", "Edit"].map((t) => `${t}(${dentroDe(dirname(vez.pasta))}/**)`) : []);
+
 // `tarefas`: the tasks chat with the free terminal (esteira.terminal). The read-only one is configuracaoDoChatDeTarefas.
 // `ajudantes` ({ script, pasta, limite? }) or null: with it, `Agent` goes into allow and the helper hook goes into both modes.
-export function configuracaoDaSessao({ repoTravado = false, soLeitura = [], escrita = false, navegador = false, vigiaNavegador = false, prospeccao = false, aprende = false, rotina = false, equipe = false, pesquisa = false, tarefas = false, conexoes = [], aprovacao = null, ajudantes = null, node, script, reposDir }) {
+// `vez` ({ script, pasta }) or null: the heavy turn of a card's Dev and QA. No other session passes it.
+export function configuracaoDaSessao({ repoTravado = false, soLeitura = [], escrita = false, navegador = false, vigiaNavegador = false, prospeccao = false, aprende = false, rotina = false, equipe = false, pesquisa = false, tarefas = false, conexoes = [], aprovacao = null, ajudantes = null, vez = null, node, script, reposDir }) {
   const lista = Array.isArray(conexoes) ? conexoes : [];
   const extras = [...(navegador ? ["mcp__navegador__*"] : []), ...(prospeccao ? ["mcp__prospeccao__*"] : []), ...(aprende ? ["mcp__memoria__aprender"] : []), ...(rotina ? ["mcp__rotina__propor_cron", "mcp__rotina__crons"] : []), ...(equipe ? ["mcp__equipe__perguntar_ao_agente"] : []), ...(pesquisa ? ["mcp__pesquisa__web_search", "mcp__pesquisa__web_fetch"] : []), ...(tarefas ? ["mcp__tarefas__*"] : []), ...(ajudantes ? ["Agent"] : []), ...padroesDeConexao(lista)];
   const hookConexao = hookDeAprovacao({ conexoes: lista, navegador: navegador && vigiaNavegador, aprovacao, node });
-  const aj = hooksDosAjudantes({ ajudantes, node });
-  const pre = [...(hookConexao ? [hookConexao.PreToolUse] : []), ...(aj.PreToolUse ?? [])];
-  const falha = [...(hookConexao ? [hookConexao.PostToolUseFailure] : []), ...(aj.PostToolUseFailure ?? [])];
-  const depois = { ...aj, ...(falha.length && { PostToolUseFailure: falha }) };
-  if (escrita) return { permissions: { allow: [...LIVRE, ...extras], deny: navegador ? NAVEGADOR_NEGADO : [] }, ...(pre.length && { hooks: { ...depois, PreToolUse: pre } }) };
+  const aj = hooksDosAjudantes({ ajudantes, node }), pesada = hooksDaVez({ vez, node });
+  const juntos = (ev) => [...(hookConexao?.[ev] ? [hookConexao[ev]] : []), ...(aj[ev] ?? []), ...(pesada[ev] ?? [])];
+  const pre = juntos("PreToolUse"), passou = juntos("PostToolUse"), falha = juntos("PostToolUseFailure");
+  const depois = { ...aj, ...pesada, ...(passou.length && { PostToolUse: passou }), ...(falha.length && { PostToolUseFailure: falha }) };
+  if (escrita) return { permissions: { allow: [...LIVRE, ...extras], deny: [...(navegador ? NAVEGADOR_NEGADO : []), ...semAPastaDaVez(vez)] }, ...(pre.length && { hooks: { ...depois, PreToolUse: pre } }) };
   const listaSL = listaSoLeitura(soLeitura);
   const semEdit = listaSL.map((s) => {
     const ub = join(reposDir, nomeDaPasta(s)).replace(/\\/g, "/");
     return `Edit(${ub.startsWith("/") ? `/${ub}` : ub}/**)`; // `//` = absolute in Claude Code rule syntax
   });
   const doUB = repoTravado ? DO_SO_LEITURA : [];
-  const deny = [...NUNCA_PUSH, ...NUNCA_COMMIT, ...GIT_ESCREVE, ...SEM_SEGREDO, ...semEdit, ...doUB, "Edit", "Write", "Bash", ...(navegador ? NAVEGADOR_NEGADO : [])];
+  const deny = [...NUNCA_PUSH, ...NUNCA_COMMIT, ...GIT_ESCREVE, ...SEM_SEGREDO, ...semEdit, ...doUB, "Edit", "Write", "Bash", ...(navegador ? NAVEGADOR_NEGADO : []), ...semAPastaDaVez(vez)];
   return {
     permissions: { allow: [...SOMENTE_LEITURA, ...extras], deny },
     hooks: { ...depois, PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: `"${node}" "${script}"${argumentoDoHook(listaSL)} || exit 2` }] }, ...pre] },

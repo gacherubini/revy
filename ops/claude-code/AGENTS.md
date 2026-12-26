@@ -14,6 +14,13 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
 - `permissions.mjs`, `lock.mjs`, `lock-hook.mjs`, `safe-git.mjs`: o que o `claude` pode fazer e as travas de push e de repos protegidos.
 - `helpers-hook.mjs`: com o módulo `subagentes`, o chat ganha `Agent`; o hook nega o 5º ajudante aberto na conversa,
   `Agent` dentro de ajudante e `run_in_background`. Regra e modelo do ajudante em `ops/agent/helpers.mjs`.
+- `heavy-hook.mjs`: o hook da vez pesada (`ops/pipeline/heavy-turn.mjs`), nas sessões de Dev e QA de um card e nos ajudantes delas. Antes de um teste ou do navegador pede a
+  vez e espera; depois, devolve. Um hook que estoura o próprio tempo deixa o comando passar: por isso ele responde antes, recusa e pede o mesmo comando, com o lugar
+  na fila guardado. Teste em segundo plano, erro do hook e painel fora do ar também recusam. A recusa não é falha da tarefa: a tela mostra só a frase (`site/public/steps.mjs`).
+  - `heavy-command.mjs`: diz se uma chamada é teste ou navegador (`ehComandoPesado`). O reconhecimento é aproximado: na dúvida é teste, e algum escapa. Função pura.
+  - `heavy-folder.mjs`: a pasta onde o hook e o servidor conversam, uma por processo de etapa, porque a etapa roda sem o endereço do banco. `atenderVez` é o lado do servidor.
+  - **A fila organiza o trabalho, não é barreira de segurança**: o Dev tem terminal com o mesmo usuário do sistema e consegue rodar um teste sem a vez. As travas de `permissions.mjs` são outra coisa.
+- `slots.mjs`: as vagas de `claude` do painel inteiro. O máximo vem de `ops/pipeline/machine-limits.mjs`; `CLAUDE_PROCESSOS_MAX` escrito à mão manda.
 - `memory-mcp.mjs`, `routine-mcp.mjs`, `team-mcp.mjs`: o brain-mcp com uma fatia só (`BRAIN_MCP_SO`), no `--mcp-config` do chat.
   `equipe` dá o `perguntar_ao_agente` (só no chat, nunca na etapa do card); a chave da conversa vai em `BRAIN_MCP_CHAVE`.
   `tarefas` dá as `tarefa_*` ao chat com `esteira.chat` (`ops/pipeline/tasks-tools.mjs`): a sessão só lê (`configuracaoDoChatDeTarefas`),
@@ -21,6 +28,7 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
   `--so-le`: "Age sozinho" não vale, e clicar, digitar ou rodar código na página pede o sim. A etapa do card não leva a marca.
   Salvo `esteira.terminal: false` (`terminalDoChat`), a mensagem do próprio dono nesse chat roda no modo `livre` da Revy, com as `tarefa_*`; a marca
   `--so-le` continua, então as conexões seguem pedindo o sim. Ao ligar ou desligar, a sessão retomada recebe a nota uma vez (`terminalMudou`, em `cycle.mjs`).
+  O que esse agente muda num repo vira PR rascunho, nunca vai direto para a main (`soPR`, em `cycle.mjs`; fica na conversa mesmo com o chat desligado depois).
 - `research-mcp.mjs`: `web_search` e `web_fetch` em toda conversa do chat, para todo agente e todo modelo, pelo provedor grátis do gateway
   (`ops/connections/web-research.mjs`: resultado vazio é erro, endereço interno e segredo são recusados). A etapa do card, a rodada da
   prospecção e a rotina de review não o levam. O WebSearch do próprio Claude Code só fica na Prospecção com o Claude de verdade: com
@@ -46,6 +54,8 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
   travas de push valem na rotina por evento e no modo restrito.
 - Os hooks (aprovação, travas, ajudantes) rodam também dentro do ajudante; ele herda o modo da conversa. Com `provedor`,
   o ajudante fica preso ao modelo do provedor (`ambienteDoAjudante`): nunca um id da Anthropic no OpenCode.
+- A pasta temporária do processo de uma etapa do card é dele e some com ele (`ops/common/temporary.mjs`; vai também em `CLAUDE_CODE_TMPDIR`). O chat comum não tem isso:
+  cada mensagem é um processo, e apagar no fim levaria o arquivo que a pessoa pediu e quer achar na mensagem seguinte. O chat na caixa já tem a dele, por mensagem.
 - Ambiente do filho por allowlist (`environment.mjs`): lint e teste podem rodar código escrito pelo modelo e não veem `.env`.
   Exceção: o `claude` da rotina por evento (`rodarRotina`) leva o `GH_TOKEN` do `gh` do servidor no ambiente (nunca no argv,
   log ou erro); por isso o Bash dele passa todo pelo `rotina-hook` e o hook roda sem o token (`env -u GH_TOKEN`).

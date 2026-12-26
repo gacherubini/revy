@@ -46,7 +46,7 @@ export const EN = {
   "a trava dos repos só leitura está desligada": "the read-only repo lock is off",
   "as regras da esteira (o que vai direto na main, o que nunca vai, o que trava no QA) voltaram ao padrão": "the developer rules (what goes straight to main, what never does, what stops at QA) went back to the defaults",
   "as peças com erro ficaram desligadas": "the parts with an error are off",
-  "o terminal do dono voltou ao padrão (ligado)": "the owner's terminal went back to the default (on)",
+  "o terminal do dono ficou desligado": "the owner's terminal was turned off",
   "ele voltou ao padrão": "it went back to the default",
   // backup.mjs
   "cópia do backup na nuvem falhou: {0}": "copying the backup to the cloud failed: {0}",

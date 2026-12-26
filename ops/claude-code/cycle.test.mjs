@@ -173,6 +173,40 @@ test('personal repo: commit goes to origin main, without PR; second message push
   assert.equal(r2.pr, undefined); assert.equal(r2.main, 'main');
 });
 
+test('tasks chat (soPR): a change becomes a draft PR, never a push to main, also on later messages', async (t) => {
+  const { origem, gh, cl } = pessoal(t), abrir = (mais) => cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' }, ...mais });
+  const mainAntes = git(origem, 'rev-parse', 'main'), criadas = () => gh.filter((a) => a[1] === 'create').length;
+  const p = await abrir({ soPR: true });
+  assert.equal(p.soPR, true);
+  writeFileSync(join(p.cwd, 'disco.txt'), '1\n');
+  const r = await cl.fechar({ conversa: CONVERSA });
+  assert.ok(r.pr, JSON.stringify(r)); assert.equal(r.main, undefined); assert.equal(r.aviso, undefined); assert.equal(criadas(), 1);
+  assert.ok(git(origem, 'ls-tree', '--name-only', p.branch).split('\n').includes('disco.txt'));
+  // A message that changes nothing sends nothing, and does not repeat the PR in the reply.
+  await abrir({ soPR: true });
+  assert.deepEqual(await cl.fechar({ conversa: CONVERSA }), { mudou: false });
+  // The chat turned off later: what this conversation has pending still does not go to main.
+  assert.equal((await abrir()).soPR, true);
+  writeFileSync(join(p.cwd, 'disco.txt'), '2\n');
+  assert.ok((await cl.fechar({ conversa: CONVERSA })).pr);
+  assert.equal(criadas(), 1, 'the same PR');
+  assert.equal(git(origem, 'rev-parse', 'main'), mainAntes);
+});
+
+test('tasks chat (soPR): with its PR already merged, a new change opens another one', async (t) => {
+  let estado = 'OPEN', criadas = 0;
+  const exe = async (cmd, args, o) => {
+    if (cmd !== 'gh') return executar(cmd, args, o);
+    if (args[1] === 'view') return { status: 0, stdout: JSON.stringify({ state: estado }), stderr: '' };
+    return { status: 0, stdout: args[1] === 'create' ? `https://github.com/gustavocardoso/crm/pull/${++criadas}\n` : '', stderr: '' };
+  };
+  const { cl } = pessoal(t, { executar: exe }), p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' }, soPR: true });
+  const mudar = async (n) => { writeFileSync(join(p.cwd, 'm.txt'), `${n}\n`); return (await cl.fechar({ conversa: CONVERSA })).pr; };
+  assert.match(await mudar(1), /pull\/1$/); assert.match(await mudar(2), /pull\/1$/);
+  estado = 'MERGED';
+  assert.match(await mudar(3), /pull\/2$/);
+});
+
 test('personal repo: main moved without conflict → rebase and push; conversation commit stays on top', async (t) => {
   const { origem, cl, outro, clonar } = pessoal(t);
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' } });
@@ -1105,6 +1139,28 @@ test('mandarNaPadrao: push refused on main returns { erro }, without draft PR', 
   const r = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: { esteira: { donosMain: ['gustavocardoso'], orgsBarradas: [] } } });
   assert.match(r.erro, /recusou/); assert.equal(r.main, undefined);
   assert.equal(comando(gh, 'pr', 'create').length, 0); assert.equal(comando(gh, 'pr', 'close').length, 0);
+});
+
+test('mandarNaPadrao: refused after main moved, the card goes back to the commit of its PR: the next send works, and so does another delivery', async (t) => {
+  const { origem, cl, c } = entrega(t), CLIENTE_DA_MAIN = { esteira: { donosMain: ['gustavocardoso'], orgsBarradas: [] } };
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), '1\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  assert.ok((await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' })).pr);
+  const daPR = git(p.cwd, 'rev-parse', 'HEAD'), outro = join(c.tmp, 'outro-main');
+  git(c.tmp, 'clone', '-q', origem, outro); git(outro, 'config', 'user.email', 'o@x.invalid'); git(outro, 'config', 'user.name', 'o'); git(outro, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(outro, 'n.txt'), 'n\n'); git(outro, 'add', '-A'); git(outro, 'commit', '-q', '-m', 'main moves'); git(outro, 'push', '-q', 'origin', 'main');
+  const hook = join(origem, 'hooks', 'pre-receive'), recusar = () => writeFileSync(hook, '#!/bin/sh\necho "fora do ar" >&2; exit 1\n', { mode: 0o755 });
+  recusar();
+  assert.match((await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE_DA_MAIN })).erro, /recusou/);
+  rmSync(hook);
+  assert.equal(git(p.cwd, 'rev-parse', 'HEAD'), daPR); assert.equal(git(p.cwd, 'rev-parse', '--abbrev-ref', 'HEAD'), p.branch); assert.equal(git(p.cwd, 'status', '--porcelain'), '');
+  assert.equal(await cl.soOCommit({ conversa: CONVERSA, commit: daPR }), true);
+  // Another round of the Dev into the same PR is not refused as a branch that moved.
+  writeFileSync(join(p.cwd, 'm.txt'), '2\n'); await cl.commitarCard({ conversa: CONVERSA, resumo: 'Change m' });
+  assert.ok((await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' })).pr);
+  assert.equal((await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE_DA_MAIN })).main, 'main');
+  assert.equal(git(origem, 'show', 'main:m.txt'), '2'); assert.equal(git(origem, 'show', 'main:n.txt'), 'n');
 });
 
 test('entregarCard on brain: uses brain origin, without gate or merge', async (t) => {

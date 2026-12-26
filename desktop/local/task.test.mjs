@@ -33,13 +33,19 @@ test("workspace: creates with owner, .env, first commit and no password; again c
   assert.equal(fim.ok, true);
   assert.equal(fim.dono, "ana-souza");
   assert.ok(existsSync(join(ws, "AGENTS.md")));
+  const cliente = join(ws, "config", "cliente.json"), { modulos } = JSON.parse(readFileSync(cliente, "utf8"));
+  for (const m of ["voz", "rotinasEvento", "guardarSkill"]) assert.equal(modulos[m], true, `a new installation starts with ${m}`);
   const env = readFileSync(join(ws, ".env"), "utf8");
   assert.match(env, /^BRAIN_DB_URL=postgres:\/\/brain:[0-9a-f]+@127\.0\.0\.1:\d+\/brain$/m);
   const log = spawnSync("git", ["log", "--format=%an <%ae> %s"], { cwd: ws, encoding: "utf8" });
   assert.equal(log.stdout.trim(), "Ana Souza <ana@exemplo.com> Create the workspace");
   const { ARQUIVO_SENHAS } = await import(pathToFileURL(join(MOTOR, "ops", "people", "password.mjs")).href);
   assert.equal(existsSync(join(ws, ...ARQUIVO_SENHAS.split("/"))), false, "neste computador entra-se com bilhete");
+  // The app opens the same folder again on every start: what an earlier installation has in `modulos` stays.
+  const antiga = JSON.stringify({ nome: "Revy", local: true, modulos: { pessoas: true } });
+  writeFileSync(cliente, antiga);
   const de2 = await rodarTarefa("workspace", { ...PEDIDO(ws), nome: "Outro Nome" });
+  assert.equal(readFileSync(cliente, "utf8"), antiga);
   assert.equal(de2.linhas.at(-1).dono, "ana-souza");
   assert.equal(readFileSync(join(ws, ".env"), "utf8"), env);
 });

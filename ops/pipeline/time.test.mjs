@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { PESOS } from "./progress.mjs";
 import { seguinte } from "./stages.mjs";
 import { medir, soLeitura } from "./measure-time.mjs";
+import { ESPEROU, SAIU } from "./heavy-turn.mjs";
 import { bancoDeTeste, semBanco } from "../tests/database-fixture.mjs";
-import { MINIMO_DE_PARECIDOS, deixarUmDeFora, parecidos, perfilDoCard, pesosDe, tempoDoCard, trabalhoPorEtapa } from "./time.mjs";
+import { MINIMO_DE_PARECIDOS, deixarUmDeFora, esperasDaVez, gastosSemEspera, parecidos, perfilDoCard, pesosDe, tempoDoCard, trabalhoPorEtapa } from "./time.mjs";
 
 const MIN = 60_000, T0 = Date.parse("2026-12-20T10:00:00Z");
 const LIGADAS = { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: false };
@@ -154,4 +155,28 @@ test("honesty: leaving one out, range hits near promised 80%", () => {
   // With today's 12, split in three levels, almost nothing gets a range: that is right.
   const poucos = deixarUmDeFora(lista.slice(0, 12).map((h, i) => ({ ...h, card: { ...h.card, nivel: ["rapida", "normal", "cuidadosa"][i % 3] } })), { ligadas: LIGADAS });
   assert.equal(poucos.pontos, 0); assert.ok(poucos.semFaixa > 0); assert.equal(poucos.acerto, null);
+});
+
+test("heavy turn: the wait before the check, before QA and inside Dev leaves the work, the spend and the forecast as they were without it", () => {
+  const sem = [ev("etapa", 0, { etapa: "dev" }), gasto("dev", 10, 10), ev("checagem", 14), ev("entregas", 14, { de: 0, ate: 1, total: 2 }), ev("etapa", 14, { etapa: "dev" }), gasto("dev", 24, 10), ev("checagem", 28), ev("etapa", 28, { etapa: "qa" }), gasto("qa", 36, 8), ev("pr", 36)];
+  // The same task, waiting 50 min before the check, 20 inside the Dev's process and 5 before QA.
+  const com = [ev("etapa", 0, { etapa: "dev" }), gasto("dev", 10, 10), ev(ESPEROU, 10, { motivo: "vez" }), ev(ESPEROU, 40, { motivo: "folga" }), ev(SAIU, 60, { chegou: true }), ev("checagem", 64), ev("entregas", 64, { de: 0, ate: 1, total: 2 }),
+    ev("etapa", 64, { etapa: "dev" }), ev(ESPEROU, 68, { motivo: "folga" }), ev(SAIU, 88, { chegou: true }), gasto("dev", 94, 30), ev("checagem", 98), ev("etapa", 98, { etapa: "qa" }), ev(ESPEROU, 98, { motivo: "vez" }), ev(SAIU, 103, { chegou: true }), gasto("qa", 111, 8), ev("pr", 111)];
+  const { fim: _, ...comEspera } = perfilDoCard(card(), com), { fim: __, ...semEspera } = perfilDoCard(card(), sem);
+  assert.deepEqual(comEspera, semEspera);
+  assert.deepEqual(perfilDoCard(card(), com).ms, { dev: 28 * MIN, qa: 8 * MIN });
+  assert.deepEqual(gastosSemEspera(com).map((g) => g.ms / MIN), [10, 10, 8]);
+  assert.deepEqual(gastosSemEspera(sem), sem.filter((e) => e.tipo === "gasto").map((e) => e.dados));
+  const tempo = (eventos, agora) => tempoDoCard({ card: card(), eventos, ligadas: LIGADAS, partes: 2, historico: varios(12), agora: +em(agora) });
+  const aberta = com.slice(0, 3);
+  assert.deepEqual(tempo(aberta, 11), tempo(aberta, 300), "waiting, the forecast does not move");
+  assert.deepEqual(tempo(com.slice(0, 7), 64), tempo(sem.slice(0, 4), 14));
+});
+
+test("heavy turn: a wait left open ends on the crash, Stop, cancel or next stage; a second reason is the same wait", () => {
+  const espera = (...depois) => esperasDaVez([ev(ESPEROU, 5, { motivo: "vez" }), ...depois], +em(90)).map((p) => p.map((x) => (x - T0) / MIN));
+  for (const tipo of ["recuperado", "parado", "cancelado", "etapa", "travou", "limite"]) assert.deepEqual(espera(ev(tipo, 9), ev(SAIU, 20, { chegou: false })), [[5, 9]], tipo);
+  assert.deepEqual(espera(ev(ESPEROU, 7, { motivo: "folga" }), gasto("resposta", 8, 1), ev(SAIU, 12, { chegou: true })), [[5, 12]]);
+  assert.deepEqual(espera(), [[5, 90]], "still waiting");
+  assert.deepEqual(esperasDaVez([ev(SAIU, 3, { chegou: true }), ev("etapa", 4)], +em(90)), []);
 });

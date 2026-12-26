@@ -13,6 +13,7 @@ import { mascarar, segredosPadrao } from '../../ops/common/mask.mjs';
 import { lerCliente, moduloLigado } from '../../ops/common/client.mjs';
 import { estadoDoClaude, executarSimples, BINARIO, DICA_LOGIN_APP } from '../../ops/claude-code/login.mjs';
 import { lerContas, pastaDaConta, prepararPasta, prepararPastaDoOpencode } from '../../ops/claude-code/accounts.mjs';
+import { COMANDO_MAX_MS, atenderVez, pastaDaVez } from '../../ops/claude-code/heavy-folder.mjs';
 import { PASTA_SUPERPOWERS } from '../../ops/claude-code/superpowers.mjs';
 import { gravarLimites, lerLimites } from '../../ops/claude-code/limits.mjs';
 import { acharRepo, atualizarSoLeitura, ehBaseDeRotina, garantirClone, listarLocais, pastaDeRepos, pastaDoRepo } from '../../ops/claude-code/repos.mjs';
@@ -74,6 +75,7 @@ import { PASTA_DOS_ANEXOS } from '../../ops/pipeline/plan.mjs';
 import { pastaEsteira } from '../../ops/common/paths.mjs';
 import { LIMITE as LIMITE_DE_AJUDANTES, orientacao } from '../../ops/agent/helpers.mjs';
 import { esquecerAjudantes, pastaDosAjudantes } from '../../ops/claude-code/helpers-folder.mjs';
+import { criarTemporaria } from '../../ops/common/temporary.mjs';
 import { semFormatoDoPainel } from '../public/dashboard-format.mjs';
 import { AVISO_RETOMOU, lerNotaDoHistorico } from './conversation-history.mjs';
 import { busyChat } from './busy-chat.mjs';
@@ -94,6 +96,9 @@ const HOOK_APROVACAO = fileURLToPath(new URL('../../ops/claude-code/approval-hoo
 const SEM_PLANO_AINDA = (pasta) => `O dono ainda não aprovou o plano deste card. Nesta etapa não há terminal, rede nem conexões: leia o repo com Read, Glob e Grep (comece pelo CLAUDE.md e pelo AGENTS.md dele, se houver) e grave só dentro de ${pasta}. Se uma skill pedir comando, siga sem ele. O que só um comando responderia vai para o plano, como coisa que o Dev confere.`;
 const HOOK_SO_NA_PASTA = fileURLToPath(new URL('../../ops/claude-code/folder-only-hook.mjs', import.meta.url));
 const HOOK_AJUDANTES = fileURLToPath(new URL('../../ops/claude-code/helpers-hook.mjs', import.meta.url));
+// The card stages that test or use the browser: they join the queue of the heavy turn. No other session does (rodarEtapaDoCard).
+const HOOK_DA_VEZ = fileURLToPath(new URL('../../ops/claude-code/heavy-hook.mjs', import.meta.url));
+const COM_VEZ = ['dev', 'qa'];
 // Helper cap of the card stage (the pipeline always has `Agent`): the chat one, or more if the Dev can do more tickets in one
 // round. The batch asks for one subagent per ticket, all at the same time, and `freios.ticketsJuntos` goes up to TICKETS_JUNTOS_MAX.
 export const LIMITE_DE_AJUDANTES_DO_CARD = Math.max(LIMITE_DE_AJUDANTES, TICKETS_JUNTOS_MAX);
@@ -114,9 +119,11 @@ export const doProduto = (status, frase) => Object.assign(erro(status, frase), {
 // `livre`: Revy conversation (read-only repo included) or the Developer tasks chat with `esteira.terminal`, without sandbox, with free shell on the VPS (permissions.mjs, environment.mjs).
 // `brain`: the conversation is about the brain itself (no repo cited). The note goes in the first message and again when the mode changes
 // (an old conversation that ran read only gets the note once).
-const DEPOIS_DO_COMMIT = (brain) => brain
+const DEPOIS_DO_COMMIT = (brain, soPR) => brain
   ? " No brain, o painel roda lint, skills:teste e npm test e só junta na main se passarem; depois de juntar, o deploy automático sobe em até 1 min. Não diga que está pronto ou no ar: se algo não entrar, o painel avisa na resposta."
-  : " O servidor envia para a main do repo (ou abre um PR rascunho se não der). Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu.";
+  : soPR
+    ? " O servidor abre um PR rascunho com o que mudou aqui; nada vai direto para a main. Não rode git push nem gh pr para isso. Saída de comando que precisar guardar vai numa pasta temporária, não na worktree. Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu."
+    : " O servidor envia para a main do repo (ou abre um PR rascunho se não der). Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu.";
 // --resume of a session Claude Code cannot find (history deleted, account folder without the `projects` link): the message
 // runs again as a new conversation, with the first message note, and the owner is told.
 const SEM_CONVERSA = /No conversation found with session ID/i;
@@ -140,8 +147,8 @@ export const notaDeAnexosDoClaude = (caminhos) => `[Painel: o dono anexou ${cami
 const LUGAR_DO_SHELL = (container) => container
   ? `shell livre dentro do container da Revy como o usuário ${userInfo().username}, sem sandbox: logs em .git/brain-servico-*.log do workspace, .env, qualquer pasta pelo Bash (Read/Edit/Write só na worktree, na sua pasta e na home). Não há systemd: reinicie um serviço com node ${join(raizDoMotor(), 'ops/operations/service.mjs')} reiniciar <nome>. O que se instala fora da home some quando o container é recriado.`
   : `shell livre na VPS como o usuário ${userInfo().username}, sem sandbox: systemctl --user, logs, .env, qualquer pasta pelo Bash (Read/Edit/Write só na worktree, na sua pasta e na home).`;
-const NOTA = (cwd, branch, livre, brain, container, superpowers = true) => livre
-    ? `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e tem ${LUGAR_DO_SHELL(container)} O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${DEPOIS_DO_COMMIT(brain)}${superpowers ? NOTA_SUPERPOWERS : ""}]`
+const NOTA = (cwd, branch, livre, brain, container, superpowers = true, soPR = false) => livre
+    ? `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e tem ${LUGAR_DO_SHELL(container)} O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${DEPOIS_DO_COMMIT(brain, soPR)}${superpowers ? NOTA_SUPERPOWERS : ""}]`
     : `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""}. Não commite: o servidor commita ao fim da mensagem. Se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres> (vira a mensagem do commit e o dono não a vê). Não rode git push nem gh pr: o servidor commita e envia para a main do repo (ou abre um PR rascunho se não der). O que não estiver nas permissões é negado: diga o que precisaria.${NOTA_SUPERPOWERS}]`;
 
 // The tasks chat session that had the terminal in the last turn and does not have it in this one.
@@ -226,7 +233,8 @@ const CAMPOS_DO_ERRO = ['cancelado', 'limite', 'janelas', 'gasto'];
 
 // `historico(person, conversation, { limite })`: the last messages of the conversation in the dashboard database (conversas.historico), for the
 // session that restarts without the previous one (conversation-history.mjs). Without it, the restart goes on without history, as before.
-export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null }) {
+// `vez`: the queue of the heavy turn, one per installation (criarVezPesada, ops/pipeline/heavy-turn.mjs). Without it, no stage waits.
+export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null, vez = null }) {
   const bin = binario ?? BINARIO(env);
   // Every `claude` from here (chat, summary, card stage, routine) counts as account use; the limits reading does not (usage-reading.mjs).
   const usoRecente = criarUsoRecente({ agora }), rodar = (pedido) => usoRecente.durante(() => rodarDeFora(pedido));
@@ -402,12 +410,12 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
 
   // The settings of an input (chat or card stage), from what extrasDaEntrada built: the permissions of connections,
   // browser, prospecting, memory and routine, the approval hook (with the input and conversation session) and the
-  // helpers one (`ajudantes`: `{ script, pasta, limite? }` or null). Every input writes; the chat Prospecting agent has its own
+  // helpers one (`ajudantes`: `{ script, pasta, limite? }` or null) and the heavy turn one (`vez`: `{ script, pasta }` or null). Every input writes; the chat Prospecting agent has its own
   // configuration (`prospeccaoDoAgente`: `{ pastaDoAgente, raiz, mcp, webNativa }`), without terminal.
-  function settingsDaEntrada({ p, soLeitura, pessoa, agente, id, extras, ajudantes, prospeccaoDoAgente = null, rotina = null, vigiaNavegador = false }) {
+  function settingsDaEntrada({ p, soLeitura, pessoa, agente, id, extras, ajudantes, vez = null, prospeccaoDoAgente = null, rotina = null, vigiaNavegador = false }) {
     // Routine turn: the hook checks the action against what the person approved in it. Id or version out of format: keeps asking for the "yes".
     const daRotina = /^[a-z0-9-]{1,80}$/i.test(rotina?.id ?? '') && /^[0-9a-f]{1,64}$/.test(rotina?.versao ?? '') ? ['--rotina', rotina.id, '--rotina-versao', rotina.versao] : [];
-    const sessao = { repoTravado: p.ub, soLeitura, navegador: Boolean(extras.mcpConfig?.mcpServers.navegador), vigiaNavegador, prospeccao: extras.prospeccao, aprende: extras.aprende, rotina: extras.rotina, equipe: extras.equipe, pesquisa: extras.pesquisa, tarefas: extras.tarefas === true, conexoes: extras.conexoes, aprovacao: { script: HOOK_APROVACAO, args: ['--raiz', raiz, '--estado', estadoPassos(), '--entrada', idDaEntrada(pessoa, agente || REVY), '--sessao', id, ...(extras.doChat ? ['--so-le'] : []), ...daRotina] }, ajudantes, node: process.execPath, script: HOOK, reposDir };
+    const sessao = { repoTravado: p.ub, soLeitura, navegador: Boolean(extras.mcpConfig?.mcpServers.navegador), vigiaNavegador, prospeccao: extras.prospeccao, aprende: extras.aprende, rotina: extras.rotina, equipe: extras.equipe, pesquisa: extras.pesquisa, tarefas: extras.tarefas === true, conexoes: extras.conexoes, aprovacao: { script: HOOK_APROVACAO, args: ['--raiz', raiz, '--estado', estadoPassos(), '--entrada', idDaEntrada(pessoa, agente || REVY), '--sessao', id, ...(extras.doChat ? ['--so-le'] : []), ...daRotina] }, ajudantes, vez, node: process.execPath, script: HOOK, reposDir };
     const feitas = extras.travado ? configuracaoDoChatDeTarefas({ ...sessao, raiz }) : prospeccaoDoAgente ? configuracaoDoAgenteProspeccao({ ...sessao, ...prospeccaoDoAgente }) : configuracaoDaSessao({ ...sessao, escrita: true });
     return semAsSkillsDeFora(feitas, skillsForaDoAgente(raiz, agente || REVY));
   }
@@ -712,23 +720,23 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       // The Developer's tasks chat with `esteira.terminal` (owner's decision, 26 Dec 2026): Revy's free shell, only in the owner's own message. The routine,
       // another person, the agent with chosen projects and the machine without a terminal stay read only.
       const terminal = Boolean(tarefas) && !rotina && !semShell && !restrito && ehDono(raiz, pessoa) && terminalDoChat(raiz, agente);
+      // With the tasks chat on, every turn of this agent without `terminal` only reads, also what is not the owner's speech (routine, presentation): otherwise
+      // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
+      // `doChat` also keeps the connections asking for the "yes" and `aprender` out, with the terminal or without, and what changes in a repo in a draft PR (`soPR`).
+      const doChat = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true, travado = doChat && !terminal;
       let p;
-      try { p = await ciclo.preparar({ conversa: id, repo, titulo, pr, restrito, terminal }); }
+      try { p = await ciclo.preparar({ conversa: id, repo, titulo, pr, restrito, terminal, soPR: doChat }); }
       catch (e) {
         if (!pr) throw e;
         avisoPR = `Não vou trabalhar na PR #${pr.numero}: ${e.message} Segui na branch da conversa.`;
         pr = null;
-        p = await ciclo.preparar({ conversa: id, repo, titulo, pr: null, restrito, terminal });
+        p = await ciclo.preparar({ conversa: id, repo, titulo, pr: null, restrito, terminal, soPR: doChat });
       }
       passo({ tipo: 'inicio' });
       // Every conversation writes (full access, owner's decision of 19 Dec 2026). Revy has a free shell, without sandbox
       // (request of 01 Dec 2026; read-only repo too). An agent that is not Revy writes, but never in free mode (whole
       // dashboard environment, with the Composio keys), except the tasks chat with `terminal`.
       const ehAgente = Boolean(agente && agente !== REVY);
-      // With the tasks chat on, every turn of this agent without `terminal` only reads, also what is not the owner's speech (routine, presentation): otherwise
-      // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
-      // `doChat` also keeps the connections asking for the "yes" and `aprender` out, with the terminal or without.
-      const doChat = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true, travado = doChat && !terminal;
       const livre = terminal || (!ehAgente && !semShell && !travado);
       // With the chat off, the agent this routine called would have no way to know the request came from it (delegation.mjs, vemDoChat): it does not call.
       const soLeSemChat = rotina?.soLe === true && !chatLigado(raiz, agente);
@@ -778,7 +786,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       const doAgente = ehAgente ? semReescreverOAgente(settingsDoTurno, pastaPropria) : settingsDoTurno;
       const settings = !restrito ? doAgente : configuracaoDoRestrito(doAgente, { cwd: p.cwd, pasta: pastaPropria, tmp: tmpDaCaixa, raiz, reposDir, caixa, lidas: pastasLidas, gitDoClone: repo ? join(reposDir, repo.nome, '.git') : null, extras: [nodeDaHome()] });
       // The Prospecting agent has no commit note: it writes in its folder and the commit is not its own.
-      const nota = ehProspeccao || travado ? (travado && p.terminalMudou ? NOTA_PERDEU_O_TERMINAL : null) : restrito ? NOTA_DO_RESTRITO(p.branch, { caixa, brain: !repo }) : semShell ? NOTA_SEM_SHELL(p.branch) : NOTA(p.cwd, p.branch, livre, !repo, env.BRAIN_SUPERVISOR === 'docker', !tarefas);
+      const nota = ehProspeccao || travado ? (travado && p.terminalMudou ? NOTA_PERDEU_O_TERMINAL : null) : restrito ? NOTA_DO_RESTRITO(p.branch, { caixa, brain: !repo }) : semShell ? NOTA_SEM_SHELL(p.branch) : NOTA(p.cwd, p.branch, livre, !repo, env.BRAIN_SUPERVISOR === 'docker', !tarefas, p.soPR);
       const avisos = [...((p.terminalMudou || (p.nota ?? p.primeira)) && nota ? [nota] : []), ...(p.aviso ? [`[Painel: ${p.aviso}]`] : []), ...(semNavegador ? [`[Painel: o navegador ${semNavegador} não respondeu; esta mensagem rodou sem navegador.]`] : [])];
       if (ciclo.consumirParado(id)) avisos.unshift(NOTA_PARADO);
       if (typeof notaDeFora === 'string' && notaDeFora) avisos.unshift(notaDeFora);
@@ -1094,11 +1102,14 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     } });
     const sistema = semPlano ? [extras.sistema, SEM_PLANO_AINDA(pastaDoCard)].filter(Boolean).join('\n\n') : extras.sistema, mcpConfig = soConfere || semPlano ? null : extras.mcpConfig;
     const ajudantes = { script: HOOK_AJUDANTES, pasta: pastaDosAjudantes(raiz), limite: LIMITE_DE_AJUDANTES_DO_CARD };
+    // Heavy turn: the hook asks through a folder of this session only, and `atende` answers it while the process lives.
+    const daVez = vez && COM_VEZ.includes(etapa) && !semPlano ? { script: HOOK_DA_VEZ, pasta: pastaDaVez(raiz, sessao) } : null;
+    let atende = null;
     // The stage's own Chromium is clean, without anyone's login: never asks. The conversation's follows the chat rule.
     const settings = shortSkillList(semPlano ? configuracaoDoPlano({ ajudantes, node: process.execPath, hook: HOOK_SO_NA_PASTA, pasta: pastaDoCard, raiz })
       : soConfere ? configuracaoDaConferencia({ ajudantes: alone ? null : ajudantes, node: process.execPath })
         // In the chat card, anexos/ is the owner's at every stage: only the engine writes there.
-        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []));
+        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vez: daVez, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []));
     const { passo, aoEvento: aoEventoDoTurno } = passosDoTurno(id, { etapa: true, daEsteira: aoEvento, turno });
     // The message the owner writes on the card with the stage running (pipeline.mjs, mandar: `enviar(texto, id, doDono)`) follows the
     // chat rule (midturn.mjs): the reading echo writes the `lida` step (the screen closes there the block of what it did and puts the message
@@ -1115,7 +1126,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           if (ok === true && typeof idm === 'string' && !doMeio.some((m) => m.id === idm)) doMeio.push({ id: idm, texto: String(doDono ?? t), lida: false });
           return ok;
         },
-        interromper: () => c.interromper(),
+        // The command cut in the middle runs no hook to return the turn.
+        interromper: () => { const r = c.interromper(); atende?.interrompeu(); return r; },
       });
     };
     const aoLida = (idm) => { if (meio.leu(idm)) passo({ tipo: 'lida', id: idm }); };
@@ -1159,14 +1171,25 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     // One stage process at a time: the previous one on this session (stopped, at the limit, or the dashboard that restarted) already closed, and the
     // helpers the hook still counts for it do not exist.
     esquecerAjudantes(raiz, sessao);
+    const devolverAVez = () => atende?.fechar();
+    // The stage's own temporary folder, for claude, what it runs and its browser. The same name when the session comes back: the conversation cites it.
+    const temporaria = criarTemporaria({ chave: String(sessao).slice(0, 6) }), envDaTemporaria = temporaria.pasta ? { ...temporaria.env, CLAUDE_CODE_TMPDIR: temporaria.pasta } : {};
     try {
+      if (daVez) atende = atenderVez({ vez, numero: card.numero, pasta: daVez.pasta });
+      const envDaEtapa = { ...envConta, ...envDaTemporaria, ...(daVez && { BASH_DEFAULT_TIMEOUT_MS: String(COMANDO_MAX_MS) }) };
       // Live text (`parciais`), as in chat: only goes to the steps of the card conversation (passosDoTurno), never to the pipeline.
-      let r = await rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
+      const rodando = rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
         ...(semPlano && { ferramentas: TOOLS_DO_PLANO, soNaPasta: pastaDoCard }),
         // The reply to a stopped card only reads: does not edit, does not run commands, does not call a helper.
         ...(etapa === 'resposta' && { ferramentas: TOOLS_LEITURA }), ...(soConfere && { ferramentas: alone ? TOOLS_ALONE : TOOLS_CONFERENCIA }),
-        aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(envConta && { env: envConta }),
+        aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(Object.keys(envDaEtapa).length && { env: envDaEtapa }),
+        ...(daVez && { esperando: () => Boolean(vez.situacao(card.numero)?.espera) }),
         aoSessao: () => ciclo.iniciou(id) });
+      // On Stop the turn goes back right after the kill (`rodar` listens first), without waiting for the process to close: a hook still alive
+      // would put the card back in the queue. Then at every other end, before the reply turn, which only reads.
+      sinal?.addEventListener('abort', devolverAVez, { once: true });
+      let r;
+      try { r = await rodando; } finally { sinal?.removeEventListener('abort', devolverAVez); devolverAVez(); }
       ciclo.iniciou(id);
       turno.gastou(r);
       guardarUso(r?.janelas);
@@ -1178,7 +1201,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (caladas.length) {
         try {
           const so = (e) => { if (e?.tipo === 'pensamento' || e?.tipo === 'passo') passo(e); };
-          const r2 = await rodar({ bin, binArgs, cwd: p.cwd, texto: RESPONDA_O_MEIO(caladas.map((m) => m.texto.trim())), sessao, primeira: false, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, sinal, ferramentas: TOOLS_LEITURA, ...(semPlano && { soNaPasta: pastaDoCard }), aoEvento: so, ...(envConta && { env: envConta }) });
+          const r2 = await rodar({ bin, binArgs, cwd: p.cwd, texto: RESPONDA_O_MEIO(caladas.map((m) => m.texto.trim())), sessao, primeira: false, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, sinal, ferramentas: TOOLS_LEITURA, ...(semPlano && { soNaPasta: pastaDoCard }), aoEvento: so, env: { ...envConta, ...envDaTemporaria } });
           turno.gastou(r2);
           guardarUso(r2?.janelas);
           const resposta = r2?.erro ? '' : resumoDoTurno(r2?.textos?.length ? r2.textos : [r2?.texto ?? '']).resposta.trim();
@@ -1199,10 +1222,12 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (frase) e.message = frase;
       throw e;
     } finally {
+      devolverAVez();
       etapas.delete(registro);
       if (!naEtapa(id)) passo({ tipo: 'fim' });
       // `rodar` only returns with the stage scope stopped: Chromium has already exited and the profile can vanish.
       if (proprio) await rm(proprio.perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => { /* the recovery deletes whatever is left */ });
+      await temporaria.apagar();
     }
   }
 

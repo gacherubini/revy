@@ -998,3 +998,11 @@ test("QA: criterion only partly holding is fail, and test-own doubt has limit", 
   assert.match(pedido, /só vale em parte é `\[fail\]`/);
   assert.match(pedido, /se a falha é da app ou do seu próprio teste/);
 });
+
+test("Dev: tests in the foreground, same command again without the turn, browser only at the end and closed; in every Dev request", () => {
+  const card = { numero: 1, titulo: "T", pedido: "x", tela: true };
+  const volta = { origem: "dono", itens: ["Deixa vermelho"], de: "pr-pronta" };
+  for (const p of [...["rapida", "normal", "cuidadosa"].map((nivel) => pedidoDaEtapa({ card: { ...card, nivel }, etapa: "dev", pasta: "/p" })), pedidoDaEtapa({ card, etapa: "dev", pasta: "/p", retorno: volta })])
+    for (const x of ["em primeiro plano", "rode de novo o mesmo comando", "navegador só no fim", "browser_close"]) assert.equal(p.split(x).length, 2, x);
+  for (const etapa of ["grill", "produto", "design", "review", "seguranca"]) assert.doesNotMatch(pedidoDaEtapa({ card, etapa, pasta: "/p" }), /browser_close/, etapa);
+});

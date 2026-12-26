@@ -391,3 +391,22 @@ test('juntar: continuation saying only "(nada a fazer)" not shown even while arr
   juntar(e, [{ tipo: 'parcial', texto: 'Li os sete.' }]);
   assert.equal(e.parcial, 'Li os sete.');
 });
+
+test('heavy turn: the refused command shows only the sentence, without the hook command and its paths, and is not a failure', () => {
+  const frase = 'Ainda não chegou a vez de testar desta tarefa: outra está testando, ou o computador está sem folga. O lugar na fila está guardado. Rode agora o mesmo comando, sem mudar nada.';
+  const bruto = `PreToolUse:Bash hook error: ["/opt/exemplo [1]/bin/node" "/srv/exemplo/ops/claude-code/heavy-hook.mjs" --pasta "/srv/exemplo/estado/vez-pesada/abc" || exit 2]: ${frase}\n`;
+  const inicio = { tipo: 'passo', fase: 'inicio', id: 'a', tool: 'Bash', rotulo: 'Rodando um comando', detalhe: 'npm test' }, fim = { ...inicio, fase: 'fim', ok: false, ms: 9, saida: bruto };
+  for (const eventos of [[inicio, fim], [fim]]) {
+    const [p] = juntar(novoPassos(), eventos).passos;
+    assert.equal(p.saida, frase);
+    assert.deepEqual(decisaoDoPasso(p), { estado: 'vez', texto: 'não rodou' });
+    assert.equal(falhou(comDecisao([p])[0]), false);
+    // The same after the turn ends, in the block and in the Trace.
+    const salvo = passoParaGravar(p, 0, { erro: true });
+    assert.equal(salvo.saida, frase); assert.equal(falhou(comDecisao([salvo])[0]), false);
+  }
+  const depois = juntar(novoPassos(), [inicio, fim, { ...inicio, id: 'b' }, { ...fim, id: 'b', ok: true, saida: 'ok' }]).passos;
+  assert.deepEqual(depois.map((p) => p.ok), [false, true], 'the same command, run again, is its own step');
+  // Another hook, or a test that prints this text, stays a failure.
+  for (const saida of ['PreToolUse:Bash hook error: ["/srv/exemplo/outro.mjs"]: não pode', `falhou: ${bruto}`]) { const [p] = juntar(novoPassos(), [inicio, { ...fim, saida }]).passos; assert.equal(p.saida, saida); assert.equal(falhou(comDecisao([p])[0]), true); }
+});

@@ -5,6 +5,7 @@ import { PESOS, caminhoDoCard, contagemDosCards, emAndamento, modoDoCard, progre
 
 import { seguinte } from "./stages.mjs";
 import { motivoDaEspera } from "./place.mjs";
+import { ESPEROU, FRASE_DA_ESPERA, SAIU } from "./heavy-turn.mjs";
 
 const LIGADAS = { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: false };
 const card = (o = {}) => ({ numero: 1, nivel: "normal", tamanho: "medio", tipo: "feature", tela: false, estado: "fazendo", etapa: "dev", subcard: 0, pr: null, ...o });
@@ -198,4 +199,12 @@ test("count: each card in one place only; finished and cancelled stay out", () =
   assert.deepEqual(contagemDosCards([c("pr-pronta"), c("pr-pronta", true), c("travou", true), c("fazendo"), c("grill", true), c("grill"), c("na-fila"), c("feito"), c("cancelado"), c("conferir", true)]),
     { prontas: 1, esperando: 4, trabalhando: 2, fila: 1 });
   assert.deepEqual(contagemDosCards([]), { prontas: 0, esperando: 0, trabalhando: 0, fila: 0 });
+});
+
+test("heavy turn: the sentence is the wait's and the bar stays; a question open comes first", () => {
+  const lidos = [etapa("dev"), lote(0, 1, 4)], espera = FRASE_DA_ESPERA.vez, antes = ver(card(), lidos);
+  assert.deepEqual(ver(card(), [...lidos, ev(ESPEROU, { motivo: "vez" }), ev(ESPEROU, { motivo: "folga" })], { espera }), { ...antes, frase: espera });
+  assert.deepEqual(ver(card(), [...lidos, ev(ESPEROU, { motivo: "vez" }), ev(SAIU, { chegou: true })]), antes);
+  assert.equal(ver(card(), lidos, { espera, fase: "checagem", respondendo: true }).frase, espera);
+  assert.equal(ver(card(), lidos, { espera, pergunta: true }).frase, "Esperando a sua resposta");
 });

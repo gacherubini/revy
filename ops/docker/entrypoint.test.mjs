@@ -14,7 +14,7 @@ import { noIdioma } from "./language.mjs";
 import { definirSenha, lerSenhas, quemEntra } from "../people/password.mjs";
 import { hashDaProva, normalizarCodigo } from "./signin.mjs";
 import { PEDIDOS_DO_APP } from "../operations/service.mjs";
-import { idiomaDaInstalacao, ambienteDosServicos, atenderPedidos, criarSegredos, destinoDoBackup, dominioDosApps, enderecoPublico, ESPERAS_DO_CLAUDE_MS, instalarClaude, lerRegistro, ligarGitAoGithub, mudarTerminal, podarExtras, prepararWorkspace, primeiraEntrada, restaurar, SERVICOS_DO_CONTAINER } from "./entrypoint.mjs";
+import { idiomaDaInstalacao, nomeEmPortugues, ambienteDosServicos, atenderPedidos, criarSegredos, destinoDoBackup, dominioDosApps, enderecoPublico, ESPERAS_DO_CLAUDE_MS, instalarClaude, lerRegistro, ligarGitAoGithub, mudarTerminal, podarExtras, prepararWorkspace, primeiraEntrada, restaurar, SERVICOS_DO_CONTAINER } from "./entrypoint.mjs";
 
 function pasta(t) {
   const base = mkdtempSync(join(tmpdir(), "docker-"));
@@ -38,6 +38,7 @@ test("first start: workspace ready, owner without any password, database by netw
   assert.equal(cliente.modulos.rotinas, true, "a instalação nova tem Rotinas");
   assert.equal(cliente.modulos.telegramAgentes, true, "todo agente liga o próprio bot do Telegram");
   assert.equal(cliente.modulos.subagentes, true, "a new installation lets every agent open helpers");
+  for (const m of ["voz", "rotinasEvento", "guardarSkill"]) assert.equal(cliente.modulos[m], true, `a new installation starts with ${m}`);
   assert.equal(env.BRAIN_NAVEGADOR, "servico");
   assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: ws, encoding: "utf8" }), "");
 });
@@ -326,4 +327,14 @@ test("existing install: starting new version turns on no module", async (t) => {
   writeFileSync(arquivo, JSON.stringify(antiga));
   await prepararWorkspace(ws, { env: {}, senhaDoBanco: "abc123" });
   assert.deepEqual(lerCliente(ws).modulos, { pessoas: true });
+});
+
+test("English command names translate to the Portuguese ones", () => {
+  assert.deepEqual(nomeEmPortugues(["password"]), ["senha"]);
+  assert.deepEqual(nomeEmPortugues(["key"]), ["chave"]);
+  assert.deepEqual(nomeEmPortugues(["logs", "painel"]), ["registro", "painel"]);
+  assert.deepEqual(nomeEmPortugues(["restore", "copia.gbb", "--replace"]), ["restaurar", "copia.gbb", "--substituir"]);
+  assert.deepEqual(nomeEmPortugues(["senha"]), ["senha"]);
+  assert.deepEqual(nomeEmPortugues(["frobnicate"]), ["frobnicate"]);
+  assert.deepEqual(nomeEmPortugues([]), [undefined]);
 });

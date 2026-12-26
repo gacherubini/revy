@@ -29,6 +29,7 @@ import { navegadorDaConversa, navegadoresDoLugar } from "./browsers.mjs";
 import { citaSoLeitura, listaSoLeitura, nomeDaPasta, pastaSoLeitura, slugSoLeitura, urlSoLeitura } from "./read-only.mjs";
 import { executar as executarPadrao } from "./proc.mjs";
 import { ambienteDoFilho } from "./environment.mjs";
+import { criarTemporaria } from "../common/temporary.mjs";
 import { FALTOU_MEMORIA, comandoNoEscopo } from "./scopes.mjs";
 import { ehSoLeitura } from "./lock.mjs";
 import { pastaClaudeCode } from "../common/paths.mjs";
@@ -141,7 +142,8 @@ function testesDoPortao(cwd) {
 export async function portaoPadrao({ cwd, raiz, motor = raizDoMotor(), executar = executarPadrao, sinal, escopo = {}, soLint = false, naBase = null, consertar = null }) {
   // Allowlisted environment: the lint/test may be code the model wrote; it sees neither .env nor GH_TOKEN.
   // Lint and skills come from the engine (the workspace worktree has no ops/) and read the worktree through BRAIN_WORKSPACE.
-  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
+  const temporaria = criarTemporaria();
+  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), ...temporaria.env, BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
   // Each command in its own scope (scopes.mjs). The signal always goes: on timeout the group dies, not just the scope shell.
   const noEscopo = async (bin, args, { tempo, onde = cwd }) => {
     const c = comandoNoEscopo({ bin, args, ambiente: ambiente(onde), ...escopo });
@@ -205,6 +207,7 @@ ${fim(r.stdout || r.stderr)}` };
     }
     return { ok: true, ...(l.velhos.length && { velhos: l.velhos }) };
   } finally {
+    await temporaria.apagar();
     // The link belongs to the gate only: without this, the conversation's next "git add -A" would commit a "node_modules" symlink to main.
     if (criouLink) { try { unlinkSync(link); } catch { try { rmdirSync(link); } catch { /* already gone */ } } }
   }
@@ -361,7 +364,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // `slug`: the expected repo when `repo` is null (brain card); the card push checks the remote against it.
   // `restrito`: the cut for someone who does not see all projects (project-subset.mjs), or null. Only applies to the brain worktree; another repo's is ordinary.
   // `terminal`: this turn is of the tasks chat with the free shell. `terminalMudou` tells the caller that the session already started in the other way.
-  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null, terminal = false }) {
+  // `soPR` (the agent with the tasks chat): what changes in a repo goes to a draft PR, never straight to main. It stays in the conversation, so work
+  // still pending does not go to main when the chat is turned off.
+  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null, terminal = false, soPR = false }) {
     const id = idCurto(conversa);
     let e = ler(conversa) ?? { conversa: String(conversa).toLowerCase(), sessao: String(conversa).toLowerCase(), iniciada: false, criada: agora(), titulo: String(titulo).replace(/\s+/g, " ").trim().slice(0, 70) };
     if (e.nome !== undefined && repo && e.nome !== repo.nome) repo = { nome: e.nome, repoTravado: e.repoTravado }; // the repo stays fixed in the conversation
@@ -386,6 +391,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     e.modoVisto = modo;
     const terminalMudou = e.iniciada === true && (e.terminal === true) !== terminal;
     if (terminal) e.terminal = true; else delete e.terminal;
+    if (soPR) e.soPR = true;
     const principal = repo ? join(reposDir, repo.nome) : raiz;
     const wt = (repo ? join(reposDir, ".worktrees", repo.nome, id) : join(raiz, ".claude", "worktrees", id)).replace(/\\/g, "/");
     const branch = e.branch ?? nomeDaBranch(e.titulo, conversa, lerCliente(raiz).prefixoBranch);
@@ -415,7 +421,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       await ignorarInstalacao(git, gitWt, e);
     }
     gravar(e);
-    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, terminalMudou, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
+    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, terminalMudou, soPR: e.soPR === true, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
   }
 
   // The worktree moves to the PR branch (origin/<head>), keeping the conversation's local name. Only without local work: what
@@ -726,8 +732,8 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       return u.status === 0 ? { pr: url } : { erro: `A branch foi empurrada, mas não consegui atualizar a PR ${url}: ${fim(u.stderr || u.stdout, 300)}` };
     };
     if (e.pr?.url) return atualizar(e.pr.url); // the owner's existing PR, fixed in the conversation
-    if (e.prAberta && entrega) {
-      // Card: the saved PR may have been merged or closed since the last delivery; in that case another is opened.
+    if (e.prAberta && (entrega || e.soPR)) {
+      // Card or tasks chat: the saved PR may have been merged or closed since the last delivery; in that case another is opened.
       const estado = await estadoDaPR(e.prAberta);
       if (estado === "mergeada" || estado === "fechada") { delete e.prAberta; gravar(e); }
     }
@@ -1002,6 +1008,15 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     } catch { return false; }
   }
 
+  // The push that did not go out had already joined main into the card branch: it goes back to the commit of the PR, or no other send would match it.
+  // Outside the card branch (a rebase that could not be undone), nothing is touched.
+  async function voltarAoCommit(e, commit) {
+    if ((await gitWt(e, ["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim() !== e.branch) return;
+    if ((await gitWt(e, ["rev-parse", "HEAD"])).stdout.trim() === commit) return;
+    const r = await gitWt(e, ["reset", "-q", "--hard", commit]);
+    if (r.status !== 0) console.error(`Claude Code: a branch ${e.branch} não voltou ao commit ${commit} depois do envio recusado: ${fim(r.stderr, 200)}`);
+  }
+
   // The card's "Send to main": only a released owner's repo (cliente.esteira) and never a read-only repo. No fallback to draft PR:
   // any obstacle comes back as { erro }. Once pushed, the card PR is closed with a comment.
   async function mandarNaPadrao({ conversa, cliente, resumo = "" }) {
@@ -1016,8 +1031,11 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       const slug = dest.slug ?? e.slug;
       if (!slug || !podeMandarNaMain(slug, cliente?.esteira)) return RECUSA;
       await commitar(e, resumo);
-      const enviado = await enviarNaPadrao(e, resumo, { semPR: true });
-      if (enviado.erro) return enviado;
+      const antes = (await exigirWt(e, ["rev-parse", "HEAD"])).trim();
+      let enviado;
+      try { enviado = await enviarNaPadrao(e, resumo, { semPR: true }); }
+      catch (x) { enviado = { erro: String(x?.message ?? x) }; }
+      if (enviado.erro) { await voltarAoCommit(e, antes); return enviado; }
       // The whole commit (40 characters) is what the deploy watchdog compares with what the VPS has already pulled.
       const r = { ...enviado, commitInteiro: (await exigirWt(e, ["rev-parse", "HEAD"])).trim() };
       let pr = e.pr?.url ?? e.prAberta;
@@ -1126,7 +1144,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
         if (r.parado) return { mudou: true, ...aviso, parado: true, branch: e.branch };
         if (r.juntou) entrou(e); else r = naoEntrou(e, r);
       } else {
-        r = e.repoTravado || e.pr ? await abrirOuAtualizarPR(e.worktree, e, resumo) : await enviarNaPadrao(e, resumo);
+        // Its PR already has everything: nothing to send, and the reply does not repeat the link.
+        if (e.soPR && e.prAberta && !sujo && (await gitWt(e, ["rev-list", "--count", "HEAD", "--not", "--remotes=origin"])).stdout.trim() === "0") return { mudou: false, ...aviso };
+        r = e.repoTravado || e.pr || e.soPR ? await abrirOuAtualizarPR(e.worktree, e, resumo) : await enviarNaPadrao(e, resumo);
         if (r.pr && !e.pr) { e.prAberta = r.pr; gravar(e); }
       }
       return { mudou: true, ...aviso, ...r };

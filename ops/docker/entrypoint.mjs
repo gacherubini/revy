@@ -421,7 +421,15 @@ export async function restaurar({ ws, casa, arquivo, pedirChave, substituir = fa
 
 const USO = "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar | on | off> | restaurar <arquivo.gbb> [--substituir]]";
 
-async function principal([comando, ...resto]) {
+const NOMES_EM_INGLES = { password: "senha", key: "chave", logs: "registro", restore: "restaurar" };
+
+// English names for the revy commands, translated to the Portuguese ones before dispatch.
+export function nomeEmPortugues([comando, ...resto] = []) {
+  return [NOMES_EM_INGLES[comando] ?? comando, ...resto.map((arg) => (arg === "--replace" ? "--substituir" : arg))];
+}
+
+async function principal(argv) {
+  const [comando, ...resto] = nomeEmPortugues(argv);
   const casa = homedir(), ws = raizDoWorkspace(), motor = raizDoMotor(), log = (linha) => console.log(noIdioma(idiomaDaInstalacao(ws), linha));
   const exigirInstalada = () => { if (!temWorkspace(ws)) throw new Error("o Revy Agents ainda não foi instalado aqui: docker compose up -d"); };
   if (comando === "subir") return subir({ ws, casa, motor, log });

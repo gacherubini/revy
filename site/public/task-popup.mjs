@@ -12,7 +12,8 @@
 // The module puts its own CSS on the page (the one citing it does not download again). Card, file or model text enters by textContent; the Designer's
 // screen stays in an isolated iframe, as in conversation.
 import { comMarcas, locale, tx, txDado, txPergunta } from './language.mjs';
-import { esperaDoCard, fraseDasSobras, fraseDosAchados, linhasDeAndamento, ondeDoCard, opcoesDaPergunta, respostasEmOrdem, urlDoCommit } from './pipeline-conversation.mjs';
+import { esperaDaVez, esperaDoCard, fraseDasSobras, fraseDosAchados, linhasDeAndamento, ondeDoCard, opcoesDaPergunta, respostasEmOrdem, urlDoCommit } from './pipeline-conversation.mjs';
+import { avisarEspera, motivoNaTela } from './turn-wait.mjs';
 import { anelHtml } from './waiting.mjs';
 import { tamanho } from './numbers.mjs';
 import { tempoEmPalavras } from './steps-rail.mjs';
@@ -103,7 +104,7 @@ async function reler() {
     const r = await ler(`/api/esteira/card?numero=${encodeURIComponent(esta.numero)}`);
     if (t !== esta || vez !== esta.vez) return;
     // Card fields and whole-task fields in one object; whole ones count.
-    esta.c = { ...r, ...r.card, nivel: r.nivel, podeTrocarNivel: r.podeTrocarNivel }; esta.completa = true; esta.falha = null; segurarPlano(esta);
+    esta.c = { ...r, ...r.card, nivel: r.nivel, podeTrocarNivel: r.podeTrocarNivel }; esta.completa = true; esta.falha = null; segurarPlano(esta); avisarEspera([esta.c]);
   } catch (e) {
     if (t !== esta || vez !== esta.vez) return;
     esta.falha = { sumiu: e.status === 404, texto: e.message };
@@ -189,10 +190,10 @@ const ossos = () => el('div', { class: 'ta-osso', 'aria-hidden': 'true' }, el('i
 const fechar = () => el('button', { class: 'ta-ico', 'data-k': 'fecha', 'aria-label': tx('Fechar'), title: tx('Fechar'), on: { click: fecharTarefa } }, icone('fecha'));
 
 function pintarTopo(c) {
-  const papeis = temSobras(c) || c.travando ? ['reviewer'] : papeisDaTarefa(c), curta = perguntaCurta(c.acao), onde = ondeDoCard(c), frase = c.travando ? (c.travando.discorda ? tx('Falta a sua decisão') : tx('Travou num problema da revisão')) : fraseDaTarefa(c);
+  const papeis = temSobras(c) || c.travando ? ['reviewer'] : papeisDaTarefa(c), curta = perguntaCurta(c.acao), onde = ondeDoCard(c), frase = c.travando ? (c.travando.discorda ? tx('Falta a sua decisão') : tx('Travou num problema da revisão')) : fraseDaTarefa(c), vez = esperaDaVez(c);
   const travou = c.estado === 'travou' && !c.parado && c.motivo; // with `travando`, the Review tab says it whole
   const esperaDaConta = c.estado === 'na-fila' && c.contaParada && c.podeTrocarConta;
-  const quem = el('span', { class: 'ta-quem' }, papeis[0] && rosto(papeis[0], 28), papeis.length > 0 && el('b', {}, nomesDosPapeis(papeis)), el('span', {}, (travou && !c.travando) || esperaDaConta ? c.progresso?.frase ?? '' : frase));
+  const quem = el('span', { class: `ta-quem${vez ? ' na-vez' : ''}` }, papeis[0] && rosto(papeis[0], 28), papeis.length > 0 && el('b', {}, nomesDosPapeis(papeis)), vez ? motivoNaTela(vez.frase) : el('span', {}, (travou && !c.travando) || esperaDaConta ? c.progresso?.frase ?? '' : frase));
   const mais = t.completa && el('button', { class: 'ta-ico', 'data-k': 'mais', 'aria-label': tx('Opções'), title: tx('Opções'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', on: { click: (e) => abrirMenu(e.currentTarget, itensDaTarefa(t.c, { agir, falar: falar(t.c) })) } }, icone('pontos'));
   const pede = travou ? !c.travando && c.motivo : curta?.pergunta;
   trocar(partes.topo, [el('div', { class: 'ta-l1' }, quem, mais, fechar()), el('h2', { id: 'tarefa-titulo' }, c.titulo ?? ''),

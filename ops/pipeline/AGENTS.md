@@ -26,8 +26,12 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   rodar antes da PR deste commit; `alcanca` diz se um diff atinge o que uma conferência olhou. Na dúvida, repete.
 - `resources.mjs`: a memória livre agora (`medirRecursos`: MemAvailable e cgroup no Linux, vm_stat no macOS) e se cabem mais processos (`cabeMais`); com `{ cpu: true }`,
   também os processadores e o uso da CPU.
-- `place.mjs`: quantos cards andam juntos em segundo plano (`tetoDeCards`, `cabeOutroCard`) e quais mexem nos mesmos arquivos (`arquivosDoPlano`,
-  `arquivoEmComum`). Funções puras.
+- `machine-limits.mjs`: quanto este computador aguenta (`limitesDaMaquina`): tarefas escrevendo código, vezes pesadas (testes e navegador) e processos
+  `claude`. É a única conta, e a fila, a vez pesada e as vagas (`ops/claude-code/slots.mjs`) leem dela. Os números vêm da medição anotada ao lado das constantes. Função pura.
+- `heavy-turn.mjs`: a vez pesada, uma fila só por instalação para testes e navegador (`criarVezPesada`: `pedir`, `situacao`, `largar`), as frases da
+  espera (`FRASE_DA_ESPERA`) e o diário dela (`criarDiarioDaVez`). Não conhece banco, processo nem tela.
+- `capacity.mjs`: liga as duas ao painel (`criarCapacidade`): uma vez pesada e um conjunto de vagas para o processo inteiro, com a mesma medida.
+- `place.mjs`: se há memória agora para mais um card (`cabeOutroCard`) e quais mexem nos mesmos arquivos (`arquivosDoPlano`, `arquivoEmComum`). Funções puras.
 - `level.mjs`: o nível do card (`rapida`, `normal`, `cuidadosa`; sem nível vale `normal`), `enxuto` (sem Produto nem Design),
   `sensiveis` (os caminhos que obrigam `cuidadosa`, mais os prefixos de `esteira.sensivel` em `config/cliente.json`) e `podeTrocarNivel`. Funções puras.
   `old-names.mjs` traduz o prefixo que ainda cita uma pasta ou um arquivo com o nome antigo, em português.
@@ -145,12 +149,19 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   é false sem leitura deste commit, e `aceitaMain` diz se o repo tem envio direto; com os dois a tela explica por que o botão não está ali.
 - Sem testes é o repo sem workflow ativo, ou nenhum run 10 min depois do envio do commit (`ESPERA_DOS_TESTES`). Contam os runs do GitHub Actions e
   os checks e status que outros serviços põem no commit (sem Actions, o repo tem testes se a branch padrão tiver algum). Check de fora que falha
-  volta direto ao Dev: não há rerun nem log por aqui. PR cujo commit mudou fora do painel aparece como mudada e não é mandada por aqui.
-  O envio também é recusado se a pasta do card tem algo além do commit conferido (`ciclo.soOCommit`).
+  volta direto ao Dev: não há rerun nem log por aqui. Só check de fora verde, num repo com workflow ativo, espera os mesmos 10 min pelo Actions (`temWorkflows`).
+  Run que acabou mal sai da conta quando um mais novo do mesmo workflow e evento passou no mesmo commit (`semSuperados`). PR cujo commit mudou fora do painel aparece como mudada e não é mandada por aqui.
+  O envio também é recusado se a pasta do card tem algo além do commit conferido (`ciclo.soOCommit`). Envio que falha devolve a branch do card a esse commit.
 - Conflito com a main (`ciclo.conflitoComPadrao`, que só pergunta) é conferido antes de abrir ou atualizar a PR, a cada leitura do vigia e no toque, sempre antes dos testes.
   Havendo, o card volta sozinho ao Dev (`devolverConflito`), sem os achados abertos. Versão nova da main não conta nos freios nem os zera; o mesmo conflito que
   continua conta (`conflitoDeNovo`). O começo do Dev que juntou leva `juntou`: depois dele, as conferências ligadas rodam de novo e a revisão lê o diff inteiro contra a main nova.
 - O card que a fila segura diz por quê no `motivo` (`ESPERA` e `motivoDaEspera`, `place.mjs`); motivo novo de espera entra lá, com a frase em inglês.
+  Frase que muda continua reconhecida por `ehEspera`: há card esperando com a antiga no banco.
+- **Vez pesada**: ocupam a vez a checagem (com o portão do brain), o QA inteiro, a foto do Design e os testes e o navegador da sessão do Dev
+  (`heavy-hook.mjs`, em `ops/claude-code/`). Escrever código, Review, Segurança, commit e PR não. Vale a ordem de chegada; só a foto do Design passa na frente. A primeira
+  vez sempre sai, mesmo com pouca memória; as outras pedem folga na hora. Coisa nova que rode teste ou navegador pede a vez antes de abrir processo e a devolve em todo fim.
+- Quem espera a vez continua na etapa em que está. O diário abre a espera com `ESPEROU` (de novo se o motivo muda) e fecha com `SAIU`; o que uma queda ou um
+  Parar deixou aberto fecha no evento seguinte (`esperasDaVez`, `time.mjs`). A tela lê `espera: { frase, tipo, desde }` de `vez.situacao`, na hora, e `progresso.frase` diz o mesmo.
 - Commit, checagem, PR e ida para a main (`naFase`) seguram o deploy com `cede`: o que já espera há 2 h passa (`TETO_ESPERA_CARD_MS`, `deploy.mjs`).
 - Card em `fazendo` ou `grill` sem ninguém neste processo (nem rodada, fase, ida para a main, resposta, nem espera da vaga) por dois tiques
   e 30 s volta pelo caminho do `recuperar` (`recuperarPerdidos`). Coisa nova que segure um card em memória entra no `semDono`, senão o
@@ -161,10 +172,16 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   (`passouNaChecagem`). Regra nova de teste no pedido de uma etapa não pode mandar repetir isso.
 - A checagem e o portão do brain (`portaoPadrao`) rodam num scope `brain-claude-checagem-*`, com o teto do `claude` (`comandoNoEscopo`,
   `ops/claude-code/scopes.mjs`). Falta de memória volta como `semMemoria`: o card trava com a frase, não volta ao Dev nem se compara com a main.
+- **Temporária**: cada checagem, cada rodada na main, a foto do Design, o portão do brain e cada processo de etapa roda com uma pasta só dele no `TMPDIR` (`TEMP`/`TMP` no
+  Windows), apagada em todo fim (`criarTemporaria`, `ops/common/temporary.mjs`). Quando o `/tmp` é memória, ela nasce em `/var/tmp`. O que uma queda deixa sai 20 s depois
+  da subida do painel (`varrerTemporarias`), que só mexe no nome `revy-<pid>-<6 letras>`. Coisa nova que rode código de fora pede a sua e a apaga num `finally`, com os processos
+  já parados. O que uma etapa deixa para a seguinte ou para o dono fica na pasta do card, nunca na temporária.
 - Login do Claude vencido (`semLogin` no resultado ou no erro do `rodarEtapa`): só o primeiro card trava; os outros da conta esperam em
   `na-fila` com o motivo (`esperaOLogin`), até uma etapa passar nela, o Retomar do dono ou o login voltar.
 - Segundo plano (`despacharFila`): o primeiro card da fila parte como sempre; outro só com folga agora (memória, CPU, uma vaga de `claude` para o chat)
-  e dentro do teto: 1 com 8 GB, 2 com 16 GB, até `freios.processos` com 32 GB. Sem medida, 1. A revisão com os dois lados juntos conta dois processos.
+  e dentro do que o computador aguenta (`limitesDaMaquina`): cresce com a memória, e sem medida é 1. A CPU só conta para a vez pesada: escrever código não
+  precisa dela. `freios.processos` é o teto de cards escrito à mão, sem padrão; um 3 gravado é o padrão antigo e vale como sem escolha. A revisão com os
+  dois lados juntos é um card só, mas usa duas vagas de `claude`.
   A etapa com o dono não disputa essas vagas.
 - A ordem é a do número do card, ou a que o dono escolheu (`reordenar`). Quem espera folga não é ultrapassado (`cheio`); quem espera um card que mexe no mesmo arquivo do mesmo repo fica em
   `na-fila` com o motivo de `motivoDaEspera`, e quem mexe no arquivo dele espera atrás (`parados`). Entre a última conferência e a reserva não há await.
@@ -212,13 +229,14 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   abaixo do qual ninguém baixa; sem a lista (git falhou), `rapida` vira `normal`. Escrita de nível passa por `sobreONivel`.
 - Cada processo `claude` com tokens informados grava o evento `gasto` (`etapa`, `ms`, `entrada`, `cacheLido`, `cacheEscrito`,
   `saida`, de `modelUsage`), inclusive o que falha. A resposta do card soma em `gasto` e dá o `ms` de cada etapa.
+  O `ms` gravado é o do processo inteiro: quem lê desconta a espera da vez que caiu dentro dele (`gastosSemEspera`).
 - A barra conta trabalho feito, nunca o relógio, e não diminui: é o maior valor que os eventos já deram, cada um com o nível e o total
   de partes da hora (evento `entregas` com `total`), e os pesos saem só dos cards terminados antes de o card nascer. 100 é só da PR pronta
   em diante. O evento `etapa` leva `ligadas` (as etapas do agente naquele começo): o que muda no Configurar no meio do card só
   entra na barra na etapa seguinte. Por isso `progressoDoCard` não recebe o Configurar de agora.
 - Com pouca memória, a primeira da revisão leva `depois` no evento `etapa` (quem espera ela acabar): a frase diz só a que roda e o tempo
   soma as duas. Juntas, conta a mais longa. `emAndamento` usa o resultado e o `despacho`, não a etapa gravada no card.
-- O tempo soma `gasto` e a checagem do Dev, menos as perguntas abertas; fila e aprovação não contam. Faixa só com 8 cards terminados do mesmo
+- O tempo soma `gasto` e a checagem do Dev, menos as perguntas abertas e a espera da vez pesada; fila e aprovação não contam. Faixa só com 8 cards terminados do mesmo
   nível (percentis 10 e 90); com menos, `curta`, `media` ou `longa`. Evento novo que marque trabalho ou espera entra nos `pedacos` ou `esperas`.
 - `/api/esteira/cards` faz no máximo duas consultas: os cards com a `marca` do diário e os eventos (`eventosDosCards`) só dos que mudaram.
   Tipo de evento que a lista passe a usar entra em `DA_LISTA` (`site/server/pipeline.mjs`); campo pesado, em `PESADOS` (`cards.mjs`).

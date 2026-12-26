@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nivelDoCard, nivelHtml, opcoesDeNivelHtml, linhaDeGasto, ondeDoCard, passosDoCard, situacaoDoCard, opcoesDaPergunta, respostasEmOrdem, semMarca, qaHtml, linhaDeBarreira, achadosHtml, discordanciaHtml, designHtml, comentarioHtml, esperaDoCard, bolinhaDoCard, linkDoAndamento, linhasDeAndamento, faseViva, faixaDeCriterios, urlDoCommit, linhaDoTopo, entregasHtml } from './pipeline-conversation.mjs';
+import { esperaDaVez, partesDaEspera, nivelDoCard, nivelHtml, opcoesDeNivelHtml, linhaDeGasto, ondeDoCard, passosDoCard, situacaoDoCard, opcoesDaPergunta, respostasEmOrdem, semMarca, qaHtml, linhaDeBarreira, achadosHtml, discordanciaHtml, designHtml, comentarioHtml, esperaDoCard, bolinhaDoCard, linkDoAndamento, linhasDeAndamento, faseViva, faixaDeCriterios, urlDoCommit, linhaDoTopo, entregasHtml } from './pipeline-conversation.mjs';
 
 const texto = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const PERGUNTAS = [
@@ -348,4 +348,13 @@ test('entregasHtml: count, bar, chips, commit with link and escaped title; no li
   assert.doesNotMatch(entregasHtml(ENTREGAS(1)), /<a class="en-commit"/, 'sem repo, o commit vai sem link');
   assert.equal(entregasHtml(null), '');
   assert.equal(entregasHtml({ itens: [{ titulo: 'x', estado: 'inventado' }] }), '');
+});
+
+test('heavy turn: the wait comes before the work, says since when, and the point of the rail does not breathe', () => {
+  const frase = 'Esperando a vez de testar: outra tarefa está testando agora.', espera = { frase, tipo: 'vez', desde: 5 };
+  assert.deepEqual(esperaDoCard({ estado: 'fazendo', espera }), { tipo: 'vez', texto: frase, desde: 5 });
+  assert.equal(esperaDoCard({ estado: 'fazendo', espera: null }).tipo, 'trabalhando');
+  assert.equal(esperaDaVez({ espera: { frase: 'Esperando folga: x' } }), null, 'the wait in the queue is not this one');
+  assert.deepEqual(situacaoDoCard({ card: { estado: 'fazendo', espera } }), { situacao: null, rotulo: 'Esperando a vez' });
+  assert.deepEqual(partesDaEspera(frase), ['Esperando a vez de testar:', ' outra tarefa está testando agora.']);
 });

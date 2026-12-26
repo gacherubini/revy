@@ -1,7 +1,8 @@
 // Where the time of a task went, from its creation to the first PR (or the end, or now while it runs): pieces in time order
 // that cover the whole span, one role each. Pure function over the card and its event log; the popup draws it (time-strip.mjs in
 // site/public). Roles: pm, designer, dev, reviewer (review and security run together), qa, you (the plan or a question waiting
-// for the owner) and idle (queue, pause, limit, stop, crash).
+// for the owner) and idle (queue, pause, limit, stop, crash, and `turn`: the wait for the heavy turn to test).
+import { esperasDaVez } from "./time.mjs";
 const ROLE = { grill: "pm", produto: "pm", design: "designer", dev: "dev", review: "reviewer", seguranca: "reviewer", qa: "qa" };
 const RANK = { grill: 0, produto: 1, design: 2 };
 const RUNNING = ["grill", "fazendo", "na-fila", "spec-para-aprovar"];
@@ -107,13 +108,40 @@ export function timeStrip(card, events = [], now = Date.now()) {
   // Stopped with no end: the strip ends where the work stopped.
   else if (cur.role !== "idle") go(seen, idle());
 
-  const out = tidy(pieces);
+  const out = tidy(carve(pieces, esperasDaVez(list, running ? now : seen)));
   if (!out.some(isWork)) return null;
   const to = out.at(-1).to;
   return {
     total: to - out[0].from, running,
     pieces: out.map((p) => ({ role: p.role, from: p.from, to: p.to, what: p.what, ...(p.writing != null && { writing: Math.min(p.writing, p.to - p.from) }), ...(p.parts && { parts: p.parts }) })),
   };
+}
+
+// The waits for the heavy turn come out of the piece they fell in, which goes on after them. A wait shorter than a gap stays inside it, and so does,
+// in the wait, the instant a stage lasted before it had to stop.
+function carve(pieces, waits) {
+  const long = waits.filter(([from, to]) => to - from >= NOISE);
+  if (!long.length) return pieces;
+  return pieces.flatMap((p) => {
+    if (p.role === "you") return [p];
+    const out = [], part = (from, to) => {
+      if (to <= from) return;
+      const { writing, ...rest } = p, wrote = writing == null ? null : Math.max(0, Math.min(to, p.from + writing) - from);
+      out.push({ ...rest, from, to, ...(wrote !== null && wrote < to - from && { writing: wrote }) });
+    };
+    let at = p.from;
+    for (const [from, to] of long) {
+      const a = Math.max(from, at), b = Math.min(to, p.to);
+      if (b <= a) continue;
+      const start = isWork(p) && a - at < NOISE ? at : a;
+      part(at, start);
+      out.push({ ...idle("turn"), from: start, to: b });
+      at = b;
+    }
+    if (!out.length) return [p];
+    part(at, p.to);
+    return out;
+  });
 }
 
 // Short gaps join the piece before them (the first one, the piece after); equal waits in a row become one.

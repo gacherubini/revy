@@ -28,7 +28,7 @@ const historico = el("div", "historico");
 $("agentes").append(...Object.values(doLado));
 $("vistas").append(...Object.entries(T.telas).map(([v, nome]) => { const b = el("button", "", `${ICONES[v]}<span>${nome}</span>`); b.type = "button"; b.dataset.vista = v; b.addEventListener("click", () => abrirVista(v)); return b; }));
 for (const lugar of ["elenco", "agentes"]) $(lugar).addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (!b) return; if (lugar === "elenco") pular(b.dataset.id); abrir(b.dataset.id); });
-$("denovo").innerHTML = `${ICONES.nova}<span>${T.novaConversa}</span>`; $("escrever").querySelector(".mandar").innerHTML = ICONES.enviar;
+$("denovo").innerHTML = `${ICONES.nova}<span>${T.novaConversa}</span>`; $("denovo").setAttribute("aria-label", T.novaConversa); $("escrever").querySelector(".mandar").innerHTML = ICONES.enviar;
 
 function pular(id) { const b = $("elenco").querySelector(`[data-id=${id}]`); b.classList.remove("pula"); void b.offsetWidth; b.classList.add("pula"); }
 function pintarLados() {

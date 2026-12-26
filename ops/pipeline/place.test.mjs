@@ -1,27 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GB } from "./resources.mjs";
-import { arquivoEmComum, arquivosDoPlano, cabeOutroCard, cardDaEspera, motivoDaEspera, tetoDeCards } from "./place.mjs";
+import { arquivoEmComum, arquivosDoPlano, cabeOutroCard, cardDaEspera, motivoDaEspera } from "./place.mjs";
 
-test("tetoDeCards: 1 on 8 GB VPS, up to cap on 32 GB PC; few cores or no measure, 1", () => {
-  const maquina = (gb, nucleos) => ({ total: gb * GB, nucleos });
-  assert.equal(tetoDeCards(maquina(7.6, 4), 3), 1);
-  assert.equal(tetoDeCards(maquina(15.6, 8), 3), 2);
-  assert.equal(tetoDeCards(maquina(31.7, 16), 3), 3);
-  assert.equal(tetoDeCards(maquina(31.7, 16), 2), 2);
-  assert.equal(tetoDeCards(maquina(31.7, 16), 1), 1);
-  assert.equal(tetoDeCards(maquina(31.7, 2), 3), 1);
-  assert.equal(tetoDeCards(maquina(2, 1), 3), 1);
-  assert.equal(tetoDeCards(null, 3), 1);
-  assert.equal(tetoDeCards({ total: 32 * GB }, 3), 1);
-});
-
-test("cabeOutroCard: asks free memory now, with reserve, and CPU slack; without measure, does not fit", () => {
-  assert.equal(cabeOutroCard({ livre: 5 * GB, cpu: 0.3 }), true);
-  assert.equal(cabeOutroCard({ livre: 4.9 * GB, cpu: 0.3 }), false);
-  assert.equal(cabeOutroCard({ livre: 20 * GB, cpu: 0.95 }), false);
-  assert.equal(cabeOutroCard({ livre: 20 * GB, cpu: null }), false);
-  assert.equal(cabeOutroCard(null), false);
+test("cabeOutroCard: asks free memory for one more card besides the reserve; busy CPU does not hold it; without measure, does not fit", () => {
+  assert.equal(cabeOutroCard({ livre: 3 * GB, cpu: 0.3 }), true);
+  assert.equal(cabeOutroCard({ livre: 2.9 * GB, cpu: 0.3 }), false);
+  assert.equal(cabeOutroCard({ livre: 3 * GB, cpu: 0.95 }), true);
+  assert.equal(cabeOutroCard({ livre: 3 * GB, cpu: null }), true);
+  for (const nada of [null, {}, { total: 32 * GB, nucleos: 8 }]) assert.equal(cabeOutroCard(nada), false);
 });
 
 test("arquivosDoPlano: paths in text and loose names in backticks; web address, version and fraction do not enter", () => {

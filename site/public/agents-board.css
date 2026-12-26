@@ -59,7 +59,7 @@
 .qa-repo span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qa-fr{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .qa-fr .ag-av{margin:-2px 0 0 -2px}.qa-fr>span:last-child{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden;text-wrap:pretty}
-.qa-fr b{font-weight:650}.qa-fr.fraca{color:var(--muted);font-size:13px}
+.qa-fr>.tf-motivo:last-child{display:block}.qa-fr b{font-weight:650}.qa-fr.fraca{color:var(--muted);font-size:13px}
 .qa-meta{color:var(--muted);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .qa-barra{display:flex;gap:3px;height:4px}.qa-barra i{flex:1;min-width:0;border-radius:2px;background:var(--qa-falta)}
 .qa-barra .feita{background:var(--muted)}.qa-barra .agora{background:linear-gradient(90deg,var(--muted) 50%,var(--qa-falta) 50%)}

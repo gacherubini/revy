@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { criarClaudeCode } from './claude-code.mjs';
 import { argumentos, COMPACTAR_EM, SEM_CHAVE } from '../../ops/claude-code/execution.mjs';
+import { CAMINHO_TEMPORARIO } from '../../ops/common/temporary.mjs';
 import { COMPACTACAO, ambienteDoFilho, ambienteLivre } from '../../ops/claude-code/environment.mjs';
 import { ambienteDoAjudante } from '../../ops/agent/helpers.mjs';
 import { definirBrain, esforcoDaEtapa, modeloDaEtapa } from '../../ops/pipeline/config.mjs';
@@ -161,7 +162,7 @@ function normalizador(raiz) {
   const segredos = Object.entries(SEGREDOS).sort((a, b) => b[1].length - a[1].length);
   const usuario = `como o usuário ${userInfo().username}`;
   const texto = (s) => {
-    let r = s;
+    let r = s.replace(CAMINHO_TEMPORARIO, '<temporaria>');
     for (const [nome, valor] of segredos) r = r.split(valor).join(`<segredo:${nome}>`);
     for (const [de, para] of trocas) r = r.split(de).join(para);
     // Rest of path after a marker goes with forward slash (on Windows join uses \).
@@ -171,6 +172,8 @@ function normalizador(raiz) {
   const ir = (v) => {
     if (typeof v === 'string') return texto(v);
     if (Array.isArray(v)) return v.map(ir);
+    // Windows: the stage's temporary folder goes in TEMP and TMP, not in TMPDIR.
+    if (v?.CLAUDE_CODE_TMPDIR && v.TEMP === v.CLAUDE_CODE_TMPDIR) { const { TMP, ...resto } = v; return Object.fromEntries(Object.entries(resto).map(([k, x]) => [k === 'TEMP' ? 'TMPDIR' : k, ir(x)])); }
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [texto(k), ir(x)]));
     return v;
   };

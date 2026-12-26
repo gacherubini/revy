@@ -116,10 +116,16 @@ test("ocultar accepts only known screens; without it nothing disappears", () => 
   assert.equal(erros.length, 1);
 });
 
-test("terminal: on by default; accepts only boolean", () => {
+test("terminal: on without the key; a value that is not true or false turns it off, and the log and the notice say so", () => {
   assert.equal(lerCliente(pastaVazia()).terminal, true);
+  assert.equal(lerCliente(pastaCom({ nome: "x" })).terminal, true);
   assert.equal(lerCliente(pastaCom({ terminal: false })).terminal, false);
-  assert.equal(lerCliente(pastaCom({ terminal: "não" }), { registrar: () => {} }).terminal, true);
+  for (const v of ["false", "true", "não", 0, 1, null, {}]) {
+    const erros = [];
+    assert.equal(lerCliente(pastaCom({ terminal: v }), { registrar: (_, e) => erros.push(e.frase) }).terminal, false, JSON.stringify(v));
+    assert.equal(erros.length, 1); assert.match(erros[0], /terminal inválido .*; vale false$/);
+  }
+  assert.match(avisoDoCliente("terminal"), /ficou desligado/);
 });
 
 test("claudeSemTerminal: off by default; Chat Claude counts with terminal or with it", () => {

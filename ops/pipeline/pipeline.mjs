@@ -49,7 +49,9 @@ import { ABRA_O_PLANO, PLANO_MUDOU, instrucoesDaEtapa, planoDoDono, textoDaEtapa
 import { numeroDaPR } from "./watchdog.mjs";
 import { avaliarCI, estadoDosTestes, separarComentarios } from "./watchdog-rules.mjs";
 import { cabeMais, medirRecursos } from "./resources.mjs";
-import { ENTRE_PARTIDAS, arquivoEmComum, arquivosDoPlano, cabeOutroCard, cardDaEspera, ehEspera, ESPERA, motivoDaEspera, tetoDeCards } from "./place.mjs";
+import { ENTRE_PARTIDAS, arquivoEmComum, arquivosDoPlano, cabeOutroCard, cardDaEspera, ehEspera, ESPERA, motivoDaEspera } from "./place.mjs";
+import { limitesDaMaquina } from "./machine-limits.mjs";
+import { FRASE_DA_ESPERA, SAIU, esperaAberta } from "./heavy-turn.mjs";
 import { situacaoAgora } from "./situation.mjs";
 import { repoUnico } from "./single-repo.mjs";
 import { FASES, LI, LINHAS, comecoDaRapida } from "./voice.mjs";
@@ -525,7 +527,7 @@ export function criarEsteira({
   raiz, banco, claudeCode, ciclo, sincronizar, conversas, agora = () => Date.now(), registrarPasso = () => {},
   durante = (fn) => fn(), limites = { ler: lerLimites }, checagem = { rodarChecagem, checagemDoBrain }, base = { rodarNaBase }, env = process.env, home = homedir(),
   segredos = segredosPadrao, prazoDaPergunta = PRAZO_DA_PERGUNTA, avisos = null, github = null, rodarCiDeNovo = RODAR_CI_DE_NOVO, deploy = null,
-  detectar = detectarComandos, fotografar = verTela, vagas = null, recursos = medirRecursos, skillsDoMotor = PASTA_SKILLS_DO_MOTOR, matarOrfao = null,
+  detectar = detectarComandos, fotografar = verTela, vagas = null, vez = null, recursos = medirRecursos, skillsDoMotor = PASTA_SKILLS_DO_MOTOR, matarOrfao = null,
   temporizador = { definir: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, limpar: (t) => clearTimeout(t) },
 }) {
   // number -> live run { numero, etapa, comDono, parar, controle, despacho, encerrada }. A creation reservation
@@ -676,12 +678,26 @@ export function criarEsteira({
   // number -> { nome, texto, desde, parar }: what the server is doing now on the card, between one process and another. Goes away when `fn` finishes or
   // throws. `fn` receives the phase signal: Stop aborts it, also when no run owns the phase (the Resume PR).
   const fases = new Map();
-  async function naFase(numero, nome, fn) {
+  // `semSegurar`: the phase waits for the heavy turn inside it, and holds the publication on its own only from there (naVez).
+  async function naFase(numero, nome, fn, { semSegurar = false } = {}) {
     const f = { nome, texto: FASES[nome], desde: agora(), parar: new AbortController() };
     fases.set(numero, f);
     // Holds the publication, which would cut the phase midway; one that has waited long goes first (`cede`, busy.mjs).
-    try { return await durante(() => fn(f.parar.signal), { cede: true }); } finally { if (fases.get(numero) === f) fases.delete(numero); }
+    try { return await (semSegurar ? fn(f.parar.signal) : durante(() => fn(f.parar.signal), { cede: true })); } finally { if (fases.get(numero) === f) fases.delete(numero); }
   }
+  // The part of the phase that needs the heavy turn: the phase clock, and any time cap inside `fn`, start when it comes.
+  async function naVez(numero, sinal, fn) {
+    const soltar = await pedirVez(numero, { sinal });
+    const f = fases.get(numero);
+    if (f) f.desde = agora();
+    try { return await durante(fn, { cede: true }); } finally { soltar(); }
+  }
+  // The heavy turn (heavy-turn.mjs), one line for every card: tests and browser only run with it. Whoever waits has no process, no `claude` slot and
+  // nothing holding the server update. Returns `soltar`; the signal cut while waiting rejects with `cancelado`. Without `vez`, nobody waits.
+  const pedirVez = async (numero, opcoes) => (vez ? vez.pedir(numero, opcoes) : () => {});
+  // Why the card waits for the turn now ("vez", "folga"), or null. Not for the Dev session waiting inside its own test: that one has a process, and
+  // reads messages.
+  const esperaDaVez = (numero) => (fechando(Number(numero)) ? null : vez?.situacao(Number(numero))?.espera ?? null);
   // The run signal and the phase one together: either of them cuts.
   const juntos = (...sinais) => { const s = sinais.filter(Boolean); return s.length > 1 ? AbortSignal.any(s) : s[0]; };
   // The card conversation only gets the new name if it still has the old one (the owner may have renamed). Never throws.
@@ -797,15 +813,17 @@ export function criarEsteira({
 
   // The computer's last measurement (despacharFila), for the card cap; and the last card that started in the background.
   let maquina = null, partida = null;
-  // How many `claude` a run uses: a review with both sides together counts two until one of them ends.
-  const processosDe = (v) => (v.juntos && !v.fechado && !v.par?.fechado ? 2 : 1);
-  const somaDos = (lista) => lista.reduce((s, v) => s + processosDe(v), 0);
+  // A review with both sides together: two `claude` until one of them ends.
+  const ehDupla = (v) => Boolean(v.juntos && !v.fechado && !v.par?.fechado);
+  const emSegundoPlano = (menos) => [...vivas.values()].filter((v) => !v.comDono && v.numero !== menos);
+  // The free `claude` slots, less one for each other background card between two processes (testing, or waiting for the turn): it will ask for it.
+  const vagasDeSobra = (menos) => vagas.livres() - emSegundoPlano(menos).filter((v) => !fechando(v.numero)).length;
   // Processes of other cards that left `vivas` and have not closed yet.
   const fechandoFora = (menos) => [...rodando.keys()].filter((n) => n !== menos && !vivas.has(n)).length;
 
-  // Slots: in the background, up to `freios.processos` processes and this computer's card cap (tetoDeCards); with the owner, 1, which the
-  // background does not take. The other stage with the owner stopped on a question gives up the slot (returned for the caller to close);
-  // working, refuses. Synchronous: the caller takes the slot without await.
+  // Slots: in the background, the cards this computer takes (limitesDaMaquina), or fewer with `freios.processos` written by hand; with the owner, 1,
+  // which the background does not take (written by hand as 1, it is one card and nothing beside it). The other stage with the owner stopped on a
+  // question gives up the slot (returned for the caller to close); working, refuses. Synchronous: the caller takes the slot without await.
   function conferirVaga(numero, comDono, freios) {
     const outras = [...vivas.values()].filter((v) => v.numero !== numero);
     let ceder = [];
@@ -816,7 +834,8 @@ export function criarEsteira({
     const resto = outras.filter((v) => !ceder.includes(v));
     // Without a global slot the refusal exits before returning `ceder`: the caller only preempts with the return value, so it never kills another run.
     if (vagas && vagas.livres() < 1) throw erro(409, SEM_VAGA);
-    if (comDono ? freios.processos < 2 && resto.length > 0 : somaDos(resto) >= freios.processos || resto.filter((v) => !v.comDono).length >= tetoDeCards(maquina, freios.processos)) throw erro(409, SEM_VAGA);
+    const soUm = freios.processos < 2 && resto.length > 0;
+    if (soUm || (!comDono && resto.filter((v) => !v.comDono).length >= limitesDaMaquina(maquina, { teto: freios.processos }).tarefas)) throw erro(409, SEM_VAGA);
     return ceder;
   }
 
@@ -835,12 +854,15 @@ export function criarEsteira({
     return ids;
   }
 
+  // The cut and the heavy turn, in this order and with no await between: a session hook still alive would put the card back in the line.
+  function cortar(numero, controle) { controle.abort(); vez?.largar(numero); }
+
   // Preemption, expired question or cancellation: the slot goes at once and the process is aborted. The card does not change here.
   function encerrar(entrada, motivo) {
     if (entrada.encerrada) return [];
     entrada.encerrada = motivo;
     // Abort before releasing the questions: the null reply they receive does not become a deny on the stdin of a dying one.
-    entrada.parar.abort();
+    cortar(entrada.numero, entrada.parar);
     soltar(entrada);
     return fecharPerguntas(entrada);
   }
@@ -973,8 +995,19 @@ export function criarEsteira({
   // card folder (decision 2 of 10 Dec).
   // Each process with reported tokens (the result, or the error of one that failed) saves the `gasto` event, with the duration.
   async function umProcesso(card, etapa, entrada, { texto, sessao, primeira, pasta }) {
+    // QA tests and opens the browser from start to end: the heavy turn comes before the slot, so who waits holds neither.
+    const soltarVez = etapa === "qa" ? await pedirVez(card.numero, { sinal: entrada.parar.signal }) : null;
     // The global slot belongs to the process: taken before counting the run and released when rodarEtapa returns (process closed).
-    const soltarVaga = vagas ? await esperarVaga(vagas, entrada.parar.signal) : null;
+    let soltarVaga = null;
+    try {
+      // The owner may have written while it waited, and an agent answered (responderEntreEtapas): what was answered does not go to QA again.
+      if (soltarVez && entrada.espera.length) {
+        await esperarResposta(card.numero);
+        const respondidas = respondidasEm(await eventos(banco, card.numero));
+        entrada.espera = entrada.espera.filter((m) => !respondidas.has(m.id));
+      }
+      if (vagas) soltarVaga = await esperarVaga(vagas, entrada.parar.signal);
+    } catch (e) { soltarVez?.(); throw e; }
     rodando.set(card.numero, (rodando.get(card.numero) ?? 0) + 1);
     const navegador = entrada.comNavegador ? pastasDoNavegador(raiz, card.numero) : null;
     entrada.sessao = sessao;
@@ -1007,6 +1040,7 @@ export function criarEsteira({
       const n = (rodando.get(card.numero) ?? 1) - 1;
       if (n > 0) rodando.set(card.numero, n); else rodando.delete(card.numero);
       soltarVaga?.();
+      soltarVez?.();
       // With or without a global slot: the card waiting for the slot may be this very one, skipped while its process was closing (reabrirPresos).
       vagaLiberou();
     }
@@ -1380,8 +1414,11 @@ export function criarEsteira({
     if (vistas.some((e) => e.dados?.final) || vistas.at(-1)?.dados?.marca === marca) return undefined;
     const antes = new Set(pendentes(lidos).map((m) => m.id));
     let r;
-    try { r = await fotografar({ pasta, sinal: entrada?.parar.signal }); }
-    catch (e) { r = { ok: false, motivo: String(e?.message ?? e) }; }
+    // The owner is waiting and it takes less than a minute: the photo goes to the front of the line.
+    try {
+      const soltarVez = await pedirVez(numero, { frente: true, sinal: entrada?.parar.signal });
+      try { r = await fotografar({ pasta, sinal: entrada?.parar.signal }); } finally { soltarVez(); }
+    } catch (e) { r = { ok: false, motivo: String(e?.message ?? e) }; }
     // Stopped, cancelled or from another run in the middle of the photo: nothing more from here.
     if (entrada?.encerrada || !(await mudar(banco, numero, {}, { despacho }))) return null;
     const final = vistas.length > 0;
@@ -1409,7 +1446,8 @@ export function criarEsteira({
 
   // Card check in its worktree: the brain gate in the workspace; in the others, the commands from comandosDoCard (the project's
   // Check line, otherwise what the repo has). `{ travar }`: the tool is missing on the VPS. Repo without tests: green without running anything.
-  // `sinal`: that of the run (or reservation); cancelling the card kills the command tree. `aoRodar`: only when something is really going to run.
+  // Returns `{ pronto }`, the result when nothing runs, or `{ rodar(sinal) }`: only what runs needs the heavy turn. `sinal`: that of the run (or
+  // reservation); cancelling the card kills the command tree.
   // The card's spec.md text ("" without it: a single ticket).
   function specDo(numero) {
     try { return readFileSync(join(pastaDeTrabalho(raiz, numero), "spec.md"), "utf8"); } catch { return ""; }
@@ -1437,23 +1475,24 @@ export function criarEsteira({
     return cmds.checagem.split(/\s+/).filter((p) => /\.test\.[cm]?js$/.test(p));
   }
   // `desde`: the commit of the last green check (a ticket that is not the last): only the tests of what changed after it.
-  async function checar(card, sinal, aoRodar = async () => {}, { desde = null, despacho = null } = {}) {
+  async function prepararChecagem(card, { desde = null, despacho = null } = {}) {
     const cwd = ciclo.estadoDe?.(card.conversa)?.worktree;
     if (!cwd) throw new Error("Não achei a worktree deste card.");
-    if (ehOBrain(card.repo)) { await aoRodar(); return { comando: "brain gate", ...(await checagem.checagemDoBrain({ cwd, raiz, sinal })) }; }
+    if (ehOBrain(card.repo)) return { rodar: async (sinal) => ({ comando: "brain gate", ...(await checagem.checagemDoBrain({ cwd, raiz, sinal })) }) };
     const cmds = comandosDoCard({ raiz, card, worktree: cwd, detectar, desde, spec: specDo(card.numero), instrucoes: instrucoesDaEtapa({ raiz, card, lidos: await eventos(banco, card.numero), etapa: "dev" }) });
-    if (cmds.erro) return { travar: cmds.erro };
+    if (cmds.erro) return { pronto: { travar: cmds.erro } };
     // What does not run on this computer (the missing language, submodule or LFS that did not come): goes to the owner and the PR, never to Dev.
     const faltas = ciclo.estadoDe?.(card.conversa)?.faltas ?? [], avisos = [...faltas, ...(cmds.avisos ?? [])], comAvisos = avisos.length ? { avisos } : {};
-    if (cmds.semFerramenta) return { ok: true, semFerramenta: true, comando: null, saida: cmds.avisos.map(fraseDoAviso).join("\n"), assinatura: "", avisos };
-    if (cmds.semTestes) return { ok: true, semTestes: true, comando: null, saida: SEM_TESTES, assinatura: "" };
-    if (cmds.nadaLigado) return { ok: true, nadaLigado: true, comando: null, saida: NADA_LIGADO, assinatura: "" };
-    await aoRodar();
+    if (cmds.semFerramenta) return { pronto: { ok: true, semFerramenta: true, comando: null, saida: cmds.avisos.map(fraseDoAviso).join("\n"), assinatura: "", avisos } };
+    if (cmds.semTestes) return { pronto: { ok: true, semTestes: true, comando: null, saida: SEM_TESTES, assinatura: "" } };
+    if (cmds.nadaLigado) return { pronto: { ok: true, nadaLigado: true, comando: null, saida: NADA_LIGADO, assinatura: "" } };
     const doTeste = bancoDaChecagem(cwd, { env });
-    const r = await checagem.rodarChecagem({ cwd, preparo: cmds.preparo, checagem: cmds.checagem, banco: doTeste, sinal, marca: despacho, aoProcesso: guardarPid(card.numero, despacho) });
-    const feito = { comando: cmds.checagem, preparo: cmds.preparo, cwd, banco: doTeste, ...r, ...comAvisos };
-    const falta = naoServeAqui(feito);
-    return falta ? { ok: true, semFerramenta: true, comando: null, saida: fraseDoAviso(falta), assinatura: "", avisos: [...avisos, falta] } : feito;
+    return { rodar: async (sinal) => {
+      const r = await checagem.rodarChecagem({ cwd, preparo: cmds.preparo, checagem: cmds.checagem, banco: doTeste, sinal, marca: despacho, aoProcesso: guardarPid(card.numero, despacho) });
+      const feito = { comando: cmds.checagem, preparo: cmds.preparo, cwd, banco: doTeste, ...r, ...comAvisos };
+      const falta = naoServeAqui(feito);
+      return falta ? { ok: true, semFerramenta: true, comando: null, saida: fraseDoAviso(falta), assinatura: "", avisos: [...avisos, falta] } : feito;
+    } };
   }
   // Few tests fell: run only them once more, on the card code. Returns `{ falhas }` if they passed, otherwise null.
   async function repetirNoCard(r, sinal, { numero, despacho }) {
@@ -1572,30 +1611,36 @@ export function criarEsteira({
     // A batch that is not the last: the check runs only the tests of what changed since the last green one; the last looks at the whole card.
     const lote = loteDoCard(card);
     const desde = desdeDoCard(card, await eventos(banco, numero));
-    const r = await naFase(numero, "testes", async (sinal) => {
-      const rodar = () => checar(card, juntos(entrada?.parar.signal, sinal), () => dizer(numero, "testes", LINHAS.testes), { desde, despacho });
-      const primeira = await rodar();
-      return faltouNoComputador(primeira) ? rodar() : primeira;
-    });
+    // A test that fails now and then (22 Dec 2026: three Dev loops, 25 min each, for three different flaky tests): those that fell
+    // run again, alone. If they passed: goes on as green, with the notice of which they were.
+    let r, instaveis = null;
+    // A failure main also has is not the card's: check against origin/main and, if that is all, go on as green.
+    let daBase = null;
+    const podeSerDeFora = () => !r.ok && !r.travar && !r.semMemoria && !faltouNoComputador(r) && !ehOBrain(card.repo) && r.comando && r.cwd && !entrada?.parar.signal.aborted && !r.interrompida;
+    const passou = () => { r.ok = true; r.saida = ""; r.assinatura = ""; };
+    try {
+      await naFase(numero, "testes", async (daFase) => {
+        const sinal = juntos(entrada?.parar.signal, daFase), { pronto, rodar } = await prepararChecagem(card, { desde, despacho });
+        if (pronto) { r = pronto; return; }
+        // One turn for everything that runs here: the check, its repetition and the run on main (on 21 Dec it took 20 min). Stop cuts any of them.
+        await naVez(numero, sinal, async () => {
+          const checar = async () => { await dizer(numero, "testes", LINHAS.testes); return rodar(sinal); };
+          r = await checar();
+          if (faltouNoComputador(r)) r = await checar();
+          if (podeSerDeFora()) { instaveis = await repetirNoCard(r, sinal, { numero, despacho }); if (instaveis) passou(); }
+          if (podeSerDeFora()) { daBase = await rodarNaBaseDoCard(card, r, sinal); if (daBase) passou(); }
+        });
+      }, { semSegurar: true });
+    } catch (e) {
+      // Stopped or cancelled while waiting for the turn: nothing ran, and whoever cut it already wrote the card.
+      if (e?.cancelado) return null;
+      throw e;
+    }
     if (r.travar) return travar(numero, r.travar, despacho);
     if (r.semMemoria) return travarSemChecagem(numero, `${FALTOU_MEMORIA} Feche o que não usa no computador e retome o card.`, despacho);
     // Dev does not fix the network or the disk: returning to it spent three loops and locked with a reason that was not it.
     const faltou = faltouNoComputador(r);
     if (faltou) return travarSemChecagem(numero, `Não consegui instalar as dependências do projeto: ${faltou}. Retome o card quando isso voltar.`, despacho);
-    // A test that fails now and then (22 Dec 2026: three Dev loops, 25 min each, for three different flaky tests): those that fell
-    // run again, alone. If they passed: goes on as green, with the notice of which they were.
-    let instaveis = null;
-    if (!r.ok && !ehOBrain(card.repo) && r.comando && r.cwd && !entrada?.parar.signal.aborted && !r.interrompida) {
-      instaveis = await naFase(numero, "testes", (sinal) => repetirNoCard(r, juntos(entrada?.parar.signal, sinal), { numero, despacho }));
-      if (instaveis) { r.ok = true; r.saida = ""; r.assinatura = ""; }
-    }
-    // A failure main also has is not the card's: check against origin/main and, if that is all, go on as green.
-    let daBase = null;
-    // The base is also a test running (on 21 Dec it took 20 min): stays in the phase, and Stop cuts it.
-    if (!r.ok && !ehOBrain(card.repo) && r.comando && r.cwd && !entrada?.parar.signal.aborted && !r.interrompida) {
-      daBase = await naFase(numero, "testes", (sinal) => rodarNaBaseDoCard(card, r, juntos(entrada?.parar.signal, sinal)));
-      if (daBase) { r.ok = true; r.saida = ""; r.assinatura = ""; }
-    }
     // The check may take up to 20 min: whoever lost the card in between does not even save the event.
     if (!(await aindaDono(numero, despacho))) return null;
     const mudou = houveMudanca;
@@ -1904,16 +1949,16 @@ export function criarEsteira({
     return depois.findLast((e) => e.tipo === "sessao" && e.dados?.etapa === etapa)?.dados.sessao ?? sessao ?? (card.etapa === etapa ? card.sessao : null) ?? null;
   }
 
-  // Do both fit at the same time? By the dashboard's `claude` slots, by the agent's process brake (other cards count) and by the
-  // free memory now. If they do not fit, one runs after the other, with the same result.
+  // Do both fit at the same time? By the dashboard's `claude` slots and by the free memory now. With other cards in the background, the second side
+  // leaves one slot for the chat and one for the stage with the owner. If they do not fit, one runs after the other, with the same result.
   async function cabemDois(card, entrada) {
     const r = await Promise.resolve(recursos()).catch(() => null);
     if (!cabeMais(r, 2)) return false;
-    if (vagas && vagas.livres() < 2) return false;
-    const outros = somaDos([...vivas.values()].filter((v) => v.numero !== card.numero)) + fechandoFora(card.numero);
     // No await from here on: whoever asks next already counts both.
-    entrada.juntos = outros + 2 <= freiosDe(card.agente).processos;
-    return entrada.juntos;
+    const outros = emSegundoPlano(card.numero).length;
+    if (vagas && (outros ? vagasDeSobra(card.numero) - 2 : vagas.livres()) < 2) return false;
+    entrada.juntos = true;
+    return true;
   }
 
   async function rodarRevisao(rodada, os, entrada, despacho) {
@@ -2312,7 +2357,7 @@ export function criarEsteira({
       let soltarVaga = null, faltou = true;
       try {
         const atual = await lerCard(banco, numero);
-        const f = fase(numero);
+        const f = fase(numero), espera = esperaDaVez(numero);
         if (!atual || !(["fazendo", "grill", "na-fila"].includes(atual.estado) || f)) { faltou = false; return; }
         if (!pendentes(await eventos(banco, numero)).some((x) => x.id === m.id)) { faltou = false; return; }
         soltarVaga = vagas ? vagas.tentar() : () => {};
@@ -2324,7 +2369,7 @@ export function criarEsteira({
           `[Painel: o card "${atual.titulo}" está em andamento e nenhum agente o lê agora. O dono escreveu no chat dele e precisa de uma resposta já.]`,
           `Estado: ${atual.estado}. Etapa: ${atual.etapa ?? "?"}.`,
           ...(naFila ? [`O card espera na fila: a etapa ${atual.etapa ?? "dev"} ainda não começou${frente ? ` e começa assim que o card "${frente}" terminar` : " e começa assim que houver vaga"}. Diga isso a ele se couber.`] : []),
-          ...(f ? [`Agora o servidor está ${f.texto[0].toLowerCase()}${f.texto.slice(1)} (${minutos ? `há ${minutos} min` : "começou agora"}); a etapa seguinte só abre depois. Diga isso a ele e que ele pode parar quando quiser: o botão Parar (ou Esc com a mensagem na tela) corta o que roda, e a mensagem dele reabre o card.`,
+          ...(f || espera ? [`${espera ? `Agora o card espera a vez de testar (${FRASE_DA_ESPERA[espera]})` : `Agora o servidor está ${f.texto[0].toLowerCase()}${f.texto.slice(1)} (${minutos ? `há ${minutos} min` : "começou agora"})`}; a etapa seguinte só abre depois. Diga isso a ele e que ele pode parar quando quiser: o botão Parar (ou Esc com a mensagem na tela) corta o que roda, e a mensagem dele reabre o card.`,
             `Se ele pede uma mudança ou um trabalho (não só uma pergunta), diga que ela entra no card logo depois disto e termine a resposta com uma última linha contendo exatamente ${PEDIDO_NA_RESPOSTA}. Pergunta não leva a marca.`] : []),
           `A pasta do card (${pasta}) tem spec.md, decisoes.md e os relatórios; leia só o que precisar para responder.`,
           `O que o dono escreveu:\n> ${m.texto}`,
@@ -2335,7 +2380,7 @@ export function criarEsteira({
         if (dita === null) { faltou = false; return; }
         // Work request with the server in a phase: the message stays unanswered for the next stage to do it (or, with the card
         // ready, the Dev that reopens for it). The current reply enters the conversation and counts for the screen (`respondida` without ids).
-        const pedeTrabalho = Boolean(f) && dita.endsWith(PEDIDO_NA_RESPOSTA);
+        const pedeTrabalho = Boolean(f || espera) && dita.endsWith(PEDIDO_NA_RESPOSTA);
         if (dita.endsWith(PEDIDO_NA_RESPOSTA)) dita = dita.slice(0, -PEDIDO_NA_RESPOSTA.length).trim();
         const fala = mascarar(dita, segredos());
         if (fala && (await naConversa(atual, "assistant", fala))) {
@@ -2454,10 +2499,12 @@ export function criarEsteira({
         const outro = await quemEstaNoCaminho(card, [...andando, ...parados], arquivos);
         if (outro) { await esperar(card, motivoDaEspera(outro)); parados.push(card.numero); continue; }
         if (andando.length) {
-          if (medida === undefined) { medida = await Promise.resolve(recursos({ cpu: true })).catch(() => null); maquina = medida ?? maquina; }
-          // One `claude` slot stays for the chat. Whoever just started does not yet use the memory it will use.
+          if (medida === undefined) { medida = await Promise.resolve(recursos({ cpu: true })).catch(() => null); if (medida?.total > 0 && medida.nucleos > 0) maquina = medida; }
+          // One `claude` slot stays for the chat, and the one a review with both sides took is not the owner's. Whoever just started does not yet use
+          // the memory it will use.
           const acabouDePartir = partida && partida.numero !== card.numero && ms - partida.em < ENTRE_PARTIDAS;
-          if (andando.length + fechandoFora(card.numero) >= tetoDeCards(medida, freios.processos) || (vagas && vagas.livres() < 2)) cheio = ESPERA.lugar;
+          if (andando.length + fechandoFora(card.numero) >= limitesDaMaquina(medida, { teto: freios.processos }).tarefas
+            || (vagas && vagasDeSobra(card.numero) < 2 + emSegundoPlano(card.numero).filter(ehDupla).length)) cheio = ESPERA.lugar;
           else if (acabouDePartir) { cheio = ESPERA.partida; despertarEm(ENTRE_PARTIDAS - (ms - partida.em)); }
           else if (!cabeOutroCard(medida)) cheio = ESPERA.folga;
           if (cheio) { await segurar(card); continue; }
@@ -2467,7 +2514,8 @@ export function criarEsteira({
       const vivos = [...vivas.values()].filter((v) => v.numero !== card.numero);
       // Another card started while this one was being checked (the tick pass and the wake-up one together): stays for the next pass.
       if (!comDono && emFundo().some((n) => !andando.includes(n))) { cheio = ESPERA.partida; await segurar(card); continue; }
-      if (comDono ? freios.processos < 2 && vivos.length > 0 : somaDos(vivos) + fechandoFora(card.numero) >= freios.processos) { if (!comDono) { cheio = ESPERA.lugar; await segurar(card); } continue; }
+      const soUm = freios.processos < 2 && vivos.length > 0;
+      if (soUm || (!comDono && emFundo().length + fechandoFora(card.numero) >= (freios.processos ?? Infinity))) { if (!comDono) { cheio = ESPERA.lugar; await segurar(card); } continue; }
       if (vivas.has(card.numero) || fechando(card.numero) || respondendoAgora.has(card.numero)) continue;
       // A stage with the owner only gets in with their slot free: the tick never takes the owner off another card.
       if (comDono && vivos.some((v) => v.comDono)) continue;
@@ -2602,7 +2650,8 @@ export function criarEsteira({
   // The PR tests at commit `sha`, read from GitHub now: { runs, testes }.
   async function lerTestes(lidos, { slug, branch, sha }, ms) {
     const runs = await github.runsDoCommit({ slug, branch, sha });
-    const configurado = Array.isArray(runs) && !runs.length ? (await github.temTestes?.({ slug })) ?? null : null;
+    const semActions = Array.isArray(runs) && runs.every((r) => r.fora !== undefined);
+    const configurado = semActions ? (await (runs.length ? github.temWorkflows : github.temTestes)?.({ slug })) ?? null : null;
     const enviado = lidos.find((e) => e.tipo === "pr" && e.dados?.commit === sha) ?? lidos.findLast((e) => e.tipo === "pr");
     return { runs, testes: estadoDosTestes({ runs, configurado, enviadoEm: enviado?.quando ?? null, agora: ms }) };
   }
@@ -2767,6 +2816,8 @@ export function criarEsteira({
       feito.parados.push(card.numero);
       return;
     }
+    // The line lives in memory: a wait the diary still shows open died with the dashboard.
+    if (esperaAberta(await eventos(banco, card.numero))) await anotar(card.numero, SAIU, { chegou: false });
     const { comecou, pergunta } = await situacao(card.numero, card.despacho);
     // The saved session is only the stage's if it started with this dispatch; otherwise the `retomar` the card already had applies.
     const retomar = comecou || card.retomar === true;
@@ -2797,9 +2848,9 @@ export function criarEsteira({
     }
   }
 
-  // Nothing in this process touches the card: no run, closing process, server phase, going to main, reply, or waiting for a slot.
+  // Nothing in this process touches the card: no run, closing process, server phase, going to main, reply, or waiting for a slot or for the heavy turn.
   const semDono = (numero) => !vivas.has(numero) && !fechando(numero) && !fases.has(numero) && !mandando.has(numero) && !presos.has(numero)
-    && !respondendoAgora.has(numero) && !respostasVivas.get(numero)?.size;
+    && !respondendoAgora.has(numero) && !respostasVivas.get(numero)?.size && !vez?.situacao(numero);
   // The card left in `fazendo` or `grill` without an owner (the database went down at the end of the stage, the startup recovery failed): without this only a
   // dashboard restart got it out of there. Returns by the recovery path. An open question waits for the answer, which reopens the stage.
   const perdidos = new Map(); // number -> { despacho, desde }: the first time the tick saw it like this
@@ -3233,7 +3284,7 @@ export function criarEsteira({
   // the server closing the stage.
   function vaiLer(numero, m) {
     const e = quemOuve(vivas.get(numero));
-    if (!e || e.encerrada || fase(numero)) return false;
+    if (!e || e.encerrada || fase(numero) || esperaDaVez(numero)) return false;
     if (e.reserva) return typeof e.numero === "number";
     return !e.rodou && !e.controle && Boolean(e.dadas?.has(m.id) || e.espera?.some((x) => x.id === m.id));
   }
@@ -3273,6 +3324,7 @@ export function criarEsteira({
   }
 
   async function oQueEspera(card) {
+    if (esperaDaVez(card.numero)) return LI.jaRespondo;
     const f = fase(card.numero);
     if (f) return LI.naFase(f.texto);
     if (card.estado === "na-fila") {
@@ -3534,7 +3586,7 @@ export function criarEsteira({
     // loop count as a change (temWipSemChecagem), even if the resumed Dev touches nothing else.
     if (card.etapa === "dev" && (f ? f.nome === "commit" || f.nome === "testes" : viva?.rodou && !viva.controle)) await anotar(card.numero, "wip", { etapa: "dev", parado: true });
     if (viva && vivas.get(card.numero) === viva) encerrar(viva, "parada");
-    f?.parar.abort();
+    if (f) cortar(card.numero, f.parar);
     pararRespostas(card.numero);
     await anotar(card.numero, "parado", { etapa: card.etapa, ...(f && { fase: f.nome }) });
     return c;
@@ -3580,7 +3632,8 @@ export function criarEsteira({
     const viva = vivas.get(card.numero);
     if (viva) encerrar(viva, "cancelada");
     // The server phase (tests, base) and the reply turn also stop: nothing of the card keeps running after Cancel.
-    if (fase(card.numero)?.nome !== "main") fase(card.numero)?.parar.abort();
+    const f = fase(card.numero);
+    if (f && f.nome !== "main") cortar(card.numero, f.parar);
     pararRespostas(card.numero);
     // Without a dispatch: the end of any old run writes nothing more.
     const c = await mudar(banco, card.numero, { estado: "cancelado", despacho: null, motivo: "cancelado pelo dono" });
@@ -3746,10 +3799,10 @@ export function criarEsteira({
   // runner (ops/routines/claude-executor.mjs) waits, so as not to have two long `claude` at once (7 Dec OOM).
   const segundoPlanoVivo = () => [...vivas.values()].some((v) => !v.comDono) || [...rodando.keys()].some((n) => !vivas.has(n));
   const fase = (numero) => fases.get(Number(numero)) ?? null;
-  // The server works on the card without a process reading messages: its phase (commit, tests, PR, main) or the end of a run whose
-  // `claude` already closed (concluir still runs).
+  // The server works on the card without a process reading messages: its phase (commit, tests, PR, main), the wait for the heavy
+  // turn, or the end of a run whose `claude` already closed (concluir still runs).
   function noServidor(numero) {
-    if (fase(numero)) return true;
+    if (fase(numero) || esperaDaVez(numero)) return true;
     const e = quemOuve(vivas.get(Number(numero)));
     return Boolean(e && !e.reserva && !e.encerrada && e.rodou && !e.controle);
   }

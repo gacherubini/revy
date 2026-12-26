@@ -56,17 +56,30 @@ test("lerPR returns null with non-JSON output", async () => {
 
 test("runsDoCommit filters by sha and returns avaliarCI format", async () => {
   const lista = [
-    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc", startedAt: "2026-12-25T12:00:00Z" },
+    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc", startedAt: "2026-12-25T12:00:00Z", workflowDatabaseId: 7, event: "pull_request" },
     { databaseId: 2, name: "teste", status: "completed", conclusion: "success", attempt: 1, headSha: "velho" },
-    { databaseId: 3, name: "outro", status: "in_progress", conclusion: "", attempt: 1, headSha: "abc" },
+    { databaseId: 3, name: "outro", status: "in_progress", conclusion: "", attempt: 1, headSha: "abc", workflowDatabaseId: 8, event: "push" },
   ];
   const { executar, chamadas } = falso({ "run list": ok(JSON.stringify(lista)), ...semForaDe("abc") });
   const runs = await criarLeitorGitHub({ executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" });
   assert.deepEqual(runs, [
-    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2, inicio: "2026-12-25T12:00:00Z" },
-    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1, inicio: null },
+    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2, inicio: "2026-12-25T12:00:00Z", fluxo: "7 pull_request" },
+    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1, inicio: null, fluxo: "8 push" },
   ]);
-  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
+  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt,workflowDatabaseId,event"]);
+});
+
+test("runsDoCommit: a run cancelled by a newer one of the same workflow, already green, is left out", async () => {
+  const x = (databaseId, conclusion) => ({ databaseId, name: "labeler", status: "completed", conclusion, attempt: 1, headSha: "abc", workflowDatabaseId: 7, event: "pull_request_target" });
+  const { executar } = falso({ "run list": ok(JSON.stringify([x(2, "success"), x(1, "cancelled")])), ...semForaDe("abc") });
+  assert.deepEqual((await criarLeitorGitHub({ executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" })).map((r) => r.id), [2]);
+});
+test("temWorkflows: only what Actions has active counts; null when it could not be read", async () => {
+  const com = (r) => criarLeitorGitHub({ executar: falso(r ? { [`api repos/${SLUG}/actions/workflows?per_page=100`]: ok(JSON.stringify(r)) } : {}).executar }).temWorkflows({ slug: SLUG });
+  assert.equal(await com({ total_count: 1, workflows: [{ state: "active" }] }), true);
+  assert.equal(await com({ total_count: 1, workflows: [{ state: "disabled_manually" }] }), false);
+  assert.equal(await com({ total_count: 0, workflows: [] }), false);
+  assert.equal(await com(null), null); assert.equal(await com({ message: "x" }), null);
 });
 
 const rotaDe = (ref, rota) => `api --paginate repos/${SLUG}/commits/${ref}/${rota}?per_page=100`;

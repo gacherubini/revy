@@ -48,6 +48,23 @@ Timer (routines)        ─► ops/operations/timer.mjs ──► gateway      �
 | **Claude Code** | Owner only. Every chat can write from the first message and has a shell. At the end of each message the server commits and sends the work to the repository's default branch, or opens a draft PR when it can't; it never merges a PR. `claude` has no reason to push, and in the agents' chats the prompt tells it not to, but no permission blocks it. | `ops/claude-code/` |
 | **Terminal** | `terminal: false` in `config/cliente.json` takes the shell away from the owner too: Revy loses `exec`, Claude leaves the chat and the Developer stops. It is the default outside Docker; on Docker it starts `true` (`revy terminal desligar` turns it off). | `ops/common/client.mjs` |
 
+## On from the start
+
+A new module stays off. These three stopped being new: a new workspace has them on, from
+`templates/workspace/config/cliente.json`. Voice waits for a key, an event routine waits for the owner's approval, and the
+skill offer is only a question at the end of a reply. An installation from before keeps what its file says: to turn one on,
+add `"voz": true`, `"rotinasEvento": true` or `"guardarSkill": true` to `modulos` in `config/cliente.json` and restart the
+gateway and the dashboard. `false` turns it off.
+
+| Module | What it does | What it needs | Without it |
+|---|---|---|---|
+| `voz` | The owner talks to Revy in the chat, with the Speak button. The audio goes to Google during the call. | `GEMINI_API_KEY` in the workspace's `.env`, and the gateway with a model to look things up | No button. Settings, General says what voice needs. |
+| `rotinasEvento` | A routine that runs when a new item shows up in a GitHub search or in a Composio account, instead of at a time. Revy reads the source every 15 minutes, in business hours; nothing outside calls Revy, so no port opens. | A routine the owner approved. GitHub through the server's `gh`, or a Composio account; the gateway with a model, or a Claude account | Reads nothing and calls no model. |
+| `guardarSkill` | After a task that took 5 or more tools, or that repeats, the agent offers once per chat to keep it as a skill. The owner's "yes" saves it; a team member's goes to the owner. | The gateway with a model, in the dashboard or on Telegram. The chat with the Claude subscription doesn't offer. | Nothing shows. |
+
+What the item says (a pull request's title, an email's subject) is written by other people: the agent gets it as data, not as a
+request, and an action with an effect outside follows the approval rules above.
+
 ## Language
 
 The dashboard, the server's messages and the agents follow the person's choice in Settings, then `idioma` in

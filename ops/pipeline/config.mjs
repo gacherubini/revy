@@ -8,8 +8,11 @@ import { nivelDo } from "./level.mjs";
 export const ETAPAS = Object.freeze(["grill", "produto", "design", "dev", "qa", "review", "seguranca"]);
 export const ESTEIRA_PADRAO = Object.freeze({
   etapas: Object.freeze({ grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: true }),
-  freios: Object.freeze({ voltas: 5, semProgresso: 2, mesmaFalha: 3, processos: 3 }),
+  freios: Object.freeze({ voltas: 5, semProgresso: 2, mesmaFalha: 3 }),
 });
+// `freios.processos` is the cap of background cards written by hand; without it, the computer decides (machine-limits.mjs). Saving an agent
+// used to write the old default into the block, so this value means nobody chose.
+const PROCESSOS_SEM_ESCOLHA = 3;
 // How many tickets of the same batch Dev does in a single loop (`freios.ticketsJuntos`, not on screen and not in the saved default: only
 // whoever writes by hand in agentes.json changes it). Each one is one more subagent in the VPS memory.
 export const TICKETS_JUNTOS = 2;
@@ -20,7 +23,7 @@ export const TICKETS_JUNTOS_MAX = 6;
 // "." and "..", which would become a path.
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._][A-Za-z0-9._-]*$/;
 const MAX_DONO = 39, MAX_NOME = 100;
-const FREIOS_MAX = { voltas: 20, semProgresso: 20, mesmaFalha: 20, processos: 4, ticketsJuntos: TICKETS_JUNTOS_MAX };
+const FREIOS_MAX = { voltas: 20, semProgresso: 20, mesmaFalha: 20, processos: 10, ticketsJuntos: TICKETS_JUNTOS_MAX };
 
 // `chat` (switch, off): the agent conversation is a chat that creates and follows cards (tasks.mjs), instead of each conversation being
 // a card. Only goes into the block when on: off, the saved block and everything that comes out of it are the usual.
@@ -45,6 +48,7 @@ export function validarEsteira(v) {
     for (const [k, n] of Object.entries(v.freios)) {
       if (!(k in FREIOS_MAX)) throw erro(400, `Freio desconhecido: ${k}.`);
       if (!Number.isInteger(n) || n < 1 || n > FREIOS_MAX[k]) throw erro(400, `O freio ${k} deve ser um inteiro de 1 a ${FREIOS_MAX[k]}.`);
+      if (k === "processos" && n === PROCESSOS_SEM_ESCOLHA) continue;
       freios[k] = n;
     }
   }
