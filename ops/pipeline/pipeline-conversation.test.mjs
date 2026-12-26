@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { criarClaudeCode } from "../../site/server/claude-code.mjs";
 import { rodar as rodarReal } from "../claude-code/execution.mjs";
 import { lerPassos } from "../agent/steps.mjs";
-import { PEDIDO, nunca, pasta, ate, QA, REVIEW, PADRAO, PR, montar, cardEm, rodada, tipos, projetoNoBrain, grillCom, noMeio, TUDO, SPEC2, emOrdem, escrever, DUAS_RODADAS, ATE_O_FIM, prontaCom, linhas, gravadas, respondidas, falasDe, fim, fimDePasso, aberto, comDevAberto, espera, travado } from "../tests/whole-pipeline.mjs";
+import { PEDIDO, nunca, pasta, ate, QA, REVIEW, PADRAO, PR, montar, cardEm, rodada, tipos, projetoNoBrain, grillCom, noMeio, TUDO, SPEC2, emOrdem, escrever, DUAS_RODADAS, ATE_O_FIM, prontaCom, linhas, gravadas, respondidas, falasDe, fim, fimDePasso, aberto, comDevAberto, espera, travado, naPR, verde, mandar } from "../tests/whole-pipeline.mjs";
 
 const semFalar = () => ({ texto: "", textos: [], erro: null });
 
@@ -231,8 +231,8 @@ test("cancelled card with pending message does not reopen; old message without i
 
 test("message while going to main: enters, and an agent answers now; finished card does not reopen", { skip: semBanco }, async (t) => {
   let soltar, vez = 0; const espera = new Promise((r) => { soltar = r; });
-  const { banco, m, card } = await prontaCom(t, {}, { mandarNaPadrao: async () => { await espera; return { main: "main", commit: "abc1234" }; }, commitarCard: async () => ({ mudou: vez++ === 0 }) });
-  const indo = m.esteira.mandarNaMain(card.numero);
+  const { banco, m, card } = await prontaCom(t, {}, { mandarNaPadrao: async () => { await espera; return { main: "main", commit: "abc1234" }; }, commitarCard: async () => ({ mudou: vez++ === 0 }) }, { github: verde("c0ffee") });
+  const indo = mandar(m, banco, card.numero);
   await ate(() => m.esteira.fase(card.numero)?.nome === "main");
   assert.deepEqual(await m.esteira.mensagem({ numero: card.numero, texto: "já foi?" }), { entregue: false, respondendo: true });
   await ate(async () => (await respondidas(banco, card.numero)).length === 1);
@@ -551,7 +551,7 @@ test("spend: each process with data writes a gasto event, failing one too; witho
 const QA_PENDENTE = { criterios: [{ numero: 1, passou: true, pendente: false, titulo: "a", evidencia: "e", prints: [] }, { numero: 2, passou: true, pendente: true, titulo: "Bot responde", evidencia: "conferir no Telegram", prints: [] }] };
 test("merge with pending QA criterion: card stays in conferir until owner marks Conferido", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
-  const m = montar(t, banco, { ciclo: { estadoDaPR: async () => "mergeada", mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }) } });
+  const m = montar(t, banco, { github: verde(), ciclo: { estadoDaPR: async () => "mergeada", mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }) } });
   const a = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
   await evento(banco, a.numero, "qa", QA_PENDENTE);
   await m.esteira.vigiarFechadas(Date.now());
@@ -563,12 +563,12 @@ test("merge with pending QA criterion: card stays in conferir until owner marks 
   assert.equal(f.estado, "feito");
   assert.ok((await eventos(banco, a.numero)).some((e) => e.tipo === "conferido"));
   await assert.rejects(m.esteira.conferido(a.numero), (e) => e.status === 409);
-  const b = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
+  const b = await naPR(m, banco);
   await evento(banco, b.numero, "qa", QA_PENDENTE);
-  assert.equal((await m.esteira.mandarNaMain(b.numero)).estado, "conferir");
-  const sem = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
+  assert.equal((await mandar(m, banco, b.numero)).estado, "conferir");
+  const sem = await naPR(m, banco);
   await evento(banco, sem.numero, "qa", { criterios: [QA_PENDENTE.criterios[0]] });
-  assert.equal((await m.esteira.mandarNaMain(sem.numero)).estado, "feito");
+  assert.equal((await mandar(m, banco, sem.numero)).estado, "feito");
   await m.esteira.ocioso();
 });
 
@@ -592,7 +592,7 @@ test("limit outside Dev (QA): no WIP", { skip: semBanco }, async (t) => {
 test("QA after conflict: only looks at what changed since last approved QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let commits = 0;
-  const m = montar(t, banco, { etapas: TUDO, rodar: { qa: (o) => escrever(o, "qa.md", QA({ 1: "pass", 2: "pass" })), dev: (o, n) => { if (n > 1) m.git.cabeca = `depois${n}`; } }, ciclo: {
+  const m = montar(t, banco, { github: verde("c0ffee"), etapas: TUDO, rodar: { qa: (o) => escrever(o, "qa.md", QA({ 1: "pass", 2: "pass" })), dev: (o, n) => { if (n > 1) m.git.cabeca = `depois${n}`; } }, ciclo: {
     naBranch: async () => true,
     mandarNaPadrao: async () => ({ erro: "conflito", conflito: true }),
     trazerPadrao: async () => ({ conflitos: ["site/tela.css"] }),
@@ -601,7 +601,7 @@ test("QA after conflict: only looks at what changed since last approved QA", { s
   const card = await cardEm(m, banco, {}, { spec: SPEC2 });
   await rodada(m);
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
-  await m.esteira.mandarNaMain(card.numero);
+  assert.equal((await mandar(m, banco, card.numero)).estado, "na-fila");
   for (let i = 0; i < 6; i++) await rodada(m);
   const qas = m.chamadas.filter((x) => x.etapa === "qa").map((x) => x.texto);
   assert.ok(qas.length >= 2, `rodadas do QA: ${qas.length} (${m.chamadas.map((x) => x.etapa)})`);

@@ -10,11 +10,33 @@ export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true
   const falhos = runs.filter((r) => FALHAS_DE_CI.includes(r.conclusao));
   if (falhos.length === 0) return { acao: "nada", ids: [] };
   if (!podeRodarDeNovo) return { acao: "voltar", ids: falhos.map((r) => r.id) };
-  const novos = falhos.filter((r) => !rerun.has(r.id));
+  // `fora`: an outside service's check, which gh cannot rerun.
+  const novos = falhos.filter((r) => r.fora === undefined && !rerun.has(r.id));
   if (novos.length > 0) return { acao: "rodar-de-novo", ids: novos.map((r) => r.id) };
-  const decididos = falhos.filter((r) => r.tentativa >= 2 || rerun.get(r.id) === "falhou");
+  const decididos = falhos.filter((r) => r.fora !== undefined || r.tentativa >= 2 || rerun.get(r.id) === "falhou");
   if (decididos.length === falhos.length) return { acao: "voltar", ids: decididos.map((r) => r.id) };
   return { acao: "esperar", ids: [] };
+}
+
+// How the PR tests stand on its last commit: { estado, pode, desde }. `pode`: may it go to main; `desde`: when the oldest one still running began.
+// runs: those of that commit (runsDoCommit), or null if the read failed. configurado: does the repo have tests on GitHub (temTestes); null: could not know.
+// enviadoEm: when the commit was pushed. "parados": cancelled or waiting for an approval on GitHub, which nobody here solves.
+const VERDES = ["success", "skipped", "neutral"], ESPERANDO_APROVACAO = ["waiting", "action_required"];
+export const ESPERA_DOS_TESTES = 10 * 60_000;
+export function estadoDosTestes({ runs, configurado = null, enviadoEm = null, agora = Date.now() }) {
+  const e = (estado, desde = null) => ({ estado, pode: estado === "verdes" || estado === "sem-testes", desde });
+  if (!Array.isArray(runs)) return e("nao-sei");
+  if (!runs.length) {
+    const ha = enviadoEm == null ? NaN : agora - new Date(enviadoEm).getTime();
+    if (configurado === false) return e("sem-testes");
+    if (configurado !== true || Number.isNaN(ha)) return e("nao-sei");
+    return e(ha >= ESPERA_DOS_TESTES ? "sem-testes" : "rodando");
+  }
+  const abertos = runs.filter((r) => r.status !== "completed"), rodando = abertos.filter((r) => !ESPERANDO_APROVACAO.includes(r.status));
+  if (rodando.length) return e("rodando", rodando.map((r) => r.inicio).filter(Boolean).sort()[0] ?? null);
+  if (abertos.length) return e("parados");
+  if (runs.some((r) => FALHAS_DE_CI.includes(r.conclusao))) return e("vermelhos");
+  return e(runs.every((r) => VERDES.includes(r.conclusao)) ? "verdes" : "parados");
 }
 
 // comentarios: { id, autor, bot, texto, url, local }. vistos: Set of ids. eu: server gh login (the owner).

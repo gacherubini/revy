@@ -155,8 +155,8 @@ Telegram / dashboard ──► gateway (OpenClaw) ──► agent ──► tool
 It is Node 24 with no build step, Postgres, OpenClaw and MCP, with plain HTML, CSS and JS in the dashboard. More in
 [docs/en/architecture.md](docs/en/architecture.md).
 
-The code and its comments use Portuguese names, like `esteira` for pipeline. The
-[glossary](docs/en/glossary.md) translates them.
+English is the language of this project. The code started in Portuguese, so some names still are, like `esteira` for pipeline: the
+[glossary](docs/en/glossary.md) translates them, and [issue #81](https://github.com/gacherubini/revy-agents/issues/81) shows the move to English and how to help.
 
 ## Security
 
@@ -183,7 +183,7 @@ The installers aren't signed yet, so the first time you open one, Windows and ma
 
 ## Contributing
 
-Issues and pull requests are welcome, in English or Portuguese. You don't need to know Portuguese.
+Issues and pull requests are welcome, in English. You don't need to know Portuguese.
 
 - **Something small to start:** the [good first issues](https://github.com/gacherubini/revy-agents/labels/good%20first%20issue) say which file to
   change and how to check it.

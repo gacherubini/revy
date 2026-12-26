@@ -64,6 +64,7 @@ export function avisosDoCard(card, eventos, { pergunta = null, limpar = (t) => t
       else avisos.push({ ...base, id: `duvida-${e.dados.id}`, tipo: "duvida", quando: e.quando, papel: papel(etapa ?? "grill"), chave: textoDasPerguntas(e), ...dela });
     }
     if (e.tipo === "aprovado") { const plano = avisos.findLast((a) => a.tipo === "plano"); if (plano) Object.assign(plano, { aprovado: true, fechado: e.quando }); }
+    if (e.tipo === "volta" && e.dados?.soLeves) avisos.push({ ...base, id: `resolver-${e.id}`, tipo: "resolver", quando: e.quando, aberto: false });
     // One per merge, whether from the button, the conversation or GitHub. Send to main saves both events; the old task only has `main`.
     if ((e.tipo === "main" || e.tipo === "entrou") && !naMain) {
       naMain = { ...base, id: `main-${e.id}`, tipo: "na-main", quando: e.quando, aberto: false, pr: avisos.findLast((a) => a.pr)?.pr ?? card.pr ?? null };

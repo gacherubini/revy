@@ -374,12 +374,16 @@ test('commands: route gone, 404 like any unknown route', async (t) => {
 test('conversation: each task says whether it can go to main and whether going; gone one becomes notice', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, repo, estado = 'pr-pronta') => ({ numero, agente: 'dev', pessoa: 'gustavo', repo, titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 1, conversa: UUID, origem: UUID, criado: '2026-12-10T00:00:00Z', atualizado: '2026-12-10T00:00:00Z' });
-  const cards = [linha(1, 'gustavocardoso/app'), linha(2, 'AcmeLabs/app'), linha(3, 'gustavocardoso/app'), linha(4, 'gustavocardoso/app', 'feito')];
-  // Only returns events of asked types, like database: `main` must be in list conversation reads.
-  const banco = { consultar: async (sql, valores) => ({ rows: SO_EVENTOS(sql) ? [{ id: 9, card: 4, quando: '2026-12-10T01:00:00Z', tipo: 'main', dados: { main: 'main' } }].filter((e) => valores[1]?.includes?.(e.tipo)) : /from esteira_cards/.test(sql) && /origem/.test(sql) ? cards : [] }) };
+  const cards = [linha(1, 'gustavocardoso/app'), linha(2, 'AcmeLabs/app'), linha(3, 'gustavocardoso/app'), linha(4, 'gustavocardoso/app', 'feito'), linha(5, 'gustavocardoso/app'), linha(6, 'gustavocardoso/app'), linha(7, 'gustavocardoso/app'), linha(8, 'gustavocardoso/app')];
+  // Only returns events of asked types, like database: `main` and the watcher's reading must be in list conversation reads.
+  const lida = (card, conflito, estado, commit = 'c1') => [{ id: card * 10, card, quando: 'q', tipo: 'pr', dados: { commit: 'c1' } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'leitura-pr', dados: { commit, conflito, testes: { estado, pode: estado === 'verdes', desde: null } } }];
+  const doBanco = [{ id: 9, card: 4, quando: '2026-12-10T01:00:00Z', tipo: 'main', dados: { main: 'main' } }, ...lida(1, 'limpo', 'verdes'), ...lida(2, 'limpo', 'verdes'), ...lida(3, 'limpo', 'verdes'), ...lida(5, 'limpo', 'rodando'), ...lida(6, 'nao-sei', 'verdes'), ...lida(7, 'limpo', 'verdes', 'velho')];
+  const banco = { consultar: async (sql, valores) => ({ rows: SO_EVENTOS(sql) ? doBanco.filter((e) => valores[1]?.includes?.(e.tipo)) : /from esteira_cards/.test(sql) && /origem/.test(sql) ? cards : [] }) };
   const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: { fase: (n) => (n === 3 ? { nome: 'main' } : null) } });
   const r = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
-  assert.deepEqual(r.tarefas.map((x) => [x.numero, x.podeMandarNaMain, x.indoParaMain]), [[1, true, false], [2, false, false], [3, true, true], [4, false, false]]);
+  assert.deepEqual(r.tarefas.map((x) => [x.numero, x.podeMandarNaMain, x.indoParaMain]), [[1, true, false], [2, false, false], [3, true, true], [4, false, false], [5, false, false], [6, false, false], [7, false, false], [8, false, false]]);
+  assert.deepEqual(r.tarefas.map((x) => [x.prCommit, x.conflito, x.testes?.estado]), [...[1, 2, 3].map(() => ['c1', 'limpo', 'verdes']), [null, null, undefined], ['c1', 'limpo', 'rodando'], ['c1', 'nao-sei', 'verdes'], ['c1', 'nao-sei', 'nao-sei'], [null, 'nao-sei', 'nao-sei']]);
+  assert.deepEqual(r.tarefas.map((x) => [x.aceitaMain, x.lida]), [[true, true], [false, true], [true, true], [true, false], [true, true], [true, true], [true, false], [true, false]]);
   assert.deepEqual(r.avisos.filter((a) => a.tipo === 'na-main').map((a) => [a.numero, a.quando]), [[4, '2026-12-10T01:00:00Z']]);
 });
 
@@ -411,7 +415,8 @@ test('card: returns stages, files, open question and podeMandarNaMain; without f
   // 12 notices: the "already fail on main" twice (newest stays), one marked internal and one old, without mark, recognized by text.
   const textos = ['a1', 'a2', 'Os testes que falharam já falham na main; segui.', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'Falta a skill x na VPS; a etapa dev roda sem ela.', 'Os testes que falharam já falham na main; segui.', 'nova'];
   const avisos = textos.map((texto, i) => ({ id: i + 1, card: 7, quando: `q${i + 1}`, tipo: 'aviso', dados: { texto, ...(texto === 'nova' && { interno: true }) } }));
-  const eventosDoCard = [...avisos, { id: 8, card: 7, quando: 'q8', tipo: 'checagem', dados: { ok: true, semTestes: true, comando: null } }];
+  const eventosDoCard = [...avisos, { id: 8, card: 7, quando: 'q8', tipo: 'checagem', dados: { ok: true, semTestes: true, comando: null } },
+    { id: 13, card: 7, quando: 'q13', tipo: 'pr', dados: { commit: 'c1' } }, { id: 14, card: 7, quando: 'q14', tipo: 'leitura-pr', dados: { commit: 'c1', conflito: 'limpo', testes: { estado: 'sem-testes', pode: true, desde: null } } }];
   const banco = { consultar: async (sql) => ({ rows: /from esteira_eventos/.test(sql) ? eventosDoCard : [{ ...linha, projeto: 'app', modelo: 'claude-code-deepseek', esforco: 'max' }] }) };
   const { url, entrar } = await subir(t, { raiz, banco, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -433,6 +438,7 @@ test('card: returns stages, files, open question and podeMandarNaMain; without f
   ]);
   assert.equal(r.perguntaAberta, null);
   assert.equal(r.podeMandarNaMain, true);
+  assert.deepEqual([r.prCommit, r.conflito, r.testes], ['c1', 'limpo', { estado: 'sem-testes', pode: true, desde: null }]);
   const est = Object.fromEntries(r.etapas.map((e) => [e.etapa, e.estado]));
   assert.deepEqual([est.grill, est.design, est.qa, est.pr], ['feita', 'pulada', 'pulada', 'feita']);
 });
@@ -658,6 +664,15 @@ test('card: andamento brings last 60 lines with link, and server live phase', as
   // Cancelled mid phase: server still closes what it did, but screen shows no work.
   fase = { nome: 'pr', texto: 'Abrindo a PR', desde: 5 }; linha.estado = 'cancelado';
   assert.equal((await ler()).fase, null);
+});
+
+test('main: the commit the screen saw reaches the pipeline', async (t) => {
+  const raiz = await fixture(t), chamadas = [];
+  const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
+  const dono = await entrar('gustavo', 'senha-do-gustavo-1');
+  const csrf = (await (await fetch(url + '/api/agentes', { headers: dono })).json()).csrf;
+  assert.equal((await post(url, '/api/esteira/main', dono, csrf, { numero: 1, commit: 'c1' })).status, 200);
+  assert.deepEqual(chamadas.filter(([n]) => n === 'mandarNaMain').map(([, a]) => a), [{ numero: 1, commit: 'c1' }]);
 });
 
 test('main: common error text passes secret mask', async (t) => {
@@ -1425,14 +1440,47 @@ test('fix before: owner only, CSRF and own origin; sends number and commit, call
   assert.deepEqual([r.status, (await r.json()).erro], [409, velha.message]);
 });
 
-test('conversation: ready PR carries only account and commit of leftover, without finding text', async (t) => {
+test('conversation: ready PR carries the leftover findings, worth fixing first, without secret or invisible character', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, estado) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 0, conversa: `00000000-0000-4000-8000-00000000000${numero}`, origem: UUID, atualizado: '2026-12-10T00:00:00Z' });
-  const eventos = [4, 5].flatMap((card) => [{ id: card * 10, card, quando: 'q', tipo: 'review', dados: { commit: 'abc', achados: [{ id: 'R1', bloqueante: false, local: 'a.js:1', texto: 'segredo' }] } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'pr', dados: { pr: 'x', commit: 'abc' } }]);
+  const leve = (id, texto, dono) => ({ id, bloqueante: false, local: 'a.js:1', texto, ...(dono && { dono }) });
+  const chave = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  const achados = [leve('R1', 'x', { texto: 'O nome confunde.', vale: false, motivo: 'Não muda o uso.' }), leve('R2', 'sem\u200b linha'), leve('R3', 'y', { texto: `A chave ${chave.slice(0, 9)}\u200b${chave.slice(9)} aparece.`, vale: true, motivo: 'É\u202e rápido.' })];
+  const eventos = [4, 5].flatMap((card) => [{ id: card * 10, card, quando: 'q', tipo: 'review', dados: { commit: 'abc', achados } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'pr', dados: { pr: 'x', commit: 'abc' } }]);
   const banco = { consultar: async (sql, v) => ({ rows: SO_EVENTOS(sql) ? eventos.filter((e) => v[1]?.includes?.(e.tipo)) : /from esteira_cards/.test(sql) && /origem/.test(sql) ? [linha(4, 'pr-pronta'), linha(5, 'fazendo')] : [] }) };
   const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: {} });
   const r = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
-  assert.deepEqual(r.tarefas.map((c) => [c.numero, c.sobras]), [[4, { commit: 'abc', total: 1 }], [5, null]]);
+  assert.deepEqual(r.tarefas.map((c) => [c.numero, c.sobras]), [[4, { commit: 'abc', total: 3, itens: [
+    { texto: r.tarefas[0].sobras.itens[0].texto, vale: true, motivo: 'É rápido.' }, { texto: 'sem linha', vale: null, motivo: null }, { texto: 'O nome confunde.', vale: false, motivo: 'Não muda o uso.' }] }], [5, null]]);
+  assert.match(r.tarefas[0].sobras.itens[0].texto, /•••/);
+  assert.ok(!JSON.stringify(r).includes(chave.slice(9)) && !JSON.stringify(r).includes(chave.slice(0, 9)));
+});
+
+test('conversation and card: stuck task says the finding and what is missing; the popup says what Dev solves alone; no secret', async (t) => {
+  const raiz = await fixture(t), chave = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  const linha = (numero, estado, extra = {}) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'dev', volta: 3, conversa: `00000000-0000-4000-8000-00000000000${numero}`, origem: UUID, atualizado: '2026-12-10T00:00:00Z', ...extra });
+  const item = (id, bloqueante = true) => ({ id, bloqueante, local: 'a.js:1', texto: `cru ${id}`, dono: { texto: `Frase ${id} aqui`, vale: true, motivo: 'Atrapalha.' } });
+  const cards = [linha(1, 'travou'), linha(2, 'travou'), linha(3, 'travou', { motivo: 'Parado por você.' }), linha(4, 'fazendo'), linha(5, 'fazendo')];
+  const doBanco = [
+    [1, 'volta', { origem: 'review', itens: [item('R1'), item('R2', false)] }], [1, 'freio', {}],
+    [2, 'volta', { origem: 'review', itens: [item('R1')] }], [2, 'etapa', { etapa: 'dev' }], [2, 'discordancia', { achados: [{ achado: 'R1', motivo: `o pedido inclui ${chave}`, texto: 'cru R1' }] }],
+    [4, 'review', { commit: 'c1', achados: [item('R7', false)] }], [4, 'pr', { commit: 'c1' }], [4, 'volta', { origem: 'conflito', itens: ['vendas/tela.js'] }],
+    [5, 'volta', { origem: 'review', itens: [item('R1'), item('R2', false)] }],
+  ].map(([card, tipo, dados], i) => ({ id: i + 1, card, quando: '2026-12-10T00:00:00Z', tipo, dados }));
+  const banco = { consultar: async (sql, v) => ({ rows: SO_EVENTOS(sql) ? doBanco.filter((e) => (Array.isArray(v[0]) ? v[0].map(Number).includes(e.card) && v[1].includes(e.tipo) : e.card === Number(v[0])))
+    : !/from esteira_cards/.test(sql) ? [] : /numero = \$1/.test(sql) ? cards.filter((c) => c.numero === Number(v[0])) : /origem/.test(sql) ? cards : [] }) };
+  const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: { fase: () => null, comentariosPendentes: async () => [] } });
+  const { tarefas } = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
+  const card = (n) => rotas.ler('/api/esteira/card', new URLSearchParams({ numero: String(n) }), { dono: 'gustavo' });
+  const [um, dois] = tarefas.map((x) => x.travando);
+  assert.deepEqual([um.discorda, um.falta], [false, null]); assert.match(um.texto, /^Frase R1 /); assert.doesNotMatch(um.texto, /R2/);
+  assert.equal(dois.discorda, true); assert.match(dois.texto, /^Frase R1 /); assert.equal(dois.falta, '•••', 'a linha com segredo sai inteira');
+  assert.deepEqual(tarefas.slice(2).map((x) => x.travando), [null, null, null]);
+  const lidos = await Promise.all([1, 2, 3, 4, 5].map(card));
+  assert.deepEqual(lidos.map((x) => x.travando), tarefas.map((x) => x.travando), 'a janela diz o mesmo que a conversa');
+  assert.deepEqual(lidos.slice(0, 4).map((x) => x.sozinho), [null, null, null, { origem: 'conflito', arquivos: ['vendas/tela.js'], sobras: 1 }]);
+  assert.deepEqual([lidos[4].sozinho.origem, lidos[4].sozinho.pedido, lidos[4].sozinho.itens.length], ['review', false, 1]);
+  assert.ok(!JSON.stringify([tarefas, lidos.map((x) => [x.travando, x.sozinho])]).includes(chave));
 });
 
 test('heavy turn: list and open card say why and since when, in both languages, and the sentence ends with the wait', { skip: semBanco }, async (t) => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avaliarCI, separarComentarios } from "./watchdog-rules.mjs";
+import { avaliarCI, estadoDosTestes, separarComentarios } from "./watchdog-rules.mjs";
 
 const run = (id, status, conclusao, tentativa = 1) => ({ id, nome: `r${id}`, status, conclusao, tentativa });
 
@@ -61,4 +61,34 @@ test("avaliarCI: run in rerun still queued or in_progress waits without new reru
     const r = avaliarCI({ runs: [{ id: 1, nome: "r", status, conclusao: null, tentativa: 2 }], rerun: new Map([[1, "ok"]]) });
     assert.deepEqual(r, { acao: "esperar", ids: [] });
   }
+});
+
+const T0 = Date.parse("2026-12-25T12:00:00Z");
+const testes = (runs, x = {}) => { const { estado, pode } = estadoDosTestes({ runs, configurado: true, enviadoEm: T0, agora: T0 + 60_000, ...x }); return [estado, pode]; };
+test("PR tests: green only when all ended well; running, red and unfinished do not let it go", () => {
+  assert.deepEqual(testes([run(1, "completed", "success"), run(2, "completed", "skipped"), run(3, "completed", "neutral")]), ["verdes", true]);
+  assert.deepEqual(testes([run(1, "completed", "success"), run(2, "in_progress", null)]), ["rodando", false]);
+  assert.deepEqual(testes([run(1, "completed", "success"), run(2, "completed", "failure")]), ["vermelhos", false]);
+  for (const c of ["cancelled", "action_required", "stale", null]) assert.deepEqual(testes([run(1, "completed", "success"), run(2, "completed", c)]), ["parados", false], String(c));
+  assert.deepEqual(testes([run(1, "waiting", null)]), ["parados", false], "à espera de aprovação");
+});
+test("PR tests: without tests only when the repo has none, or none began 10 minutes after the push; a failed read never counts", () => {
+  const MIN = 60_000;
+  assert.deepEqual(testes([], { configurado: false }), ["sem-testes", true]);
+  assert.deepEqual(testes([], { agora: T0 + 9 * MIN }), ["rodando", false]);
+  assert.deepEqual(testes([], { agora: T0 + 11 * MIN }), ["sem-testes", true]);
+  assert.deepEqual(testes([], { configurado: null, agora: T0 + 60 * MIN }), ["nao-sei", false]);
+  assert.deepEqual(testes(null, { configurado: false, agora: T0 + 60 * MIN }), ["nao-sei", false]);
+  assert.deepEqual(testes([], { enviadoEm: null, agora: T0 + 60 * MIN }), ["nao-sei", false], "sem saber quando foi enviado");
+});
+test("PR tests: while running, since when is the oldest one still running", () => {
+  const r = (id, status, inicio) => ({ ...run(id, status, null), inicio });
+  assert.equal(estadoDosTestes({ runs: [r(1, "in_progress", "2026-12-25T12:02:00Z"), r(2, "queued", "2026-12-25T12:01:00Z"), { ...run(3, "completed", "success"), inicio: "2026-12-25T11:00:00Z" }] }).desde, "2026-12-25T12:01:00Z");
+  assert.equal(estadoDosTestes({ runs: [run(1, "completed", "success")] }).desde, null);
+});
+
+test("avaliarCI: a failed check of an outside service goes back to Dev, with no rerun; an Actions run beside it is rerun first", () => {
+  const circle = { id: "status-1", status: "completed", conclusao: "failure", tentativa: 1, fora: "" };
+  assert.deepEqual(avaliarCI({ runs: [circle] }), { acao: "voltar", ids: ["status-1"] });
+  assert.deepEqual(avaliarCI({ runs: [circle, { id: 2, status: "completed", conclusao: "failure", tentativa: 1 }] }), { acao: "rodar-de-novo", ids: [2] });
 });

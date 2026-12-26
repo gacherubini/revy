@@ -41,10 +41,41 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
   }
 
   async function runsDoCommit({ slug, branch, sha }) {
-    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha"]);
+    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
     const lista = r && json(r);
     if (!Array.isArray(lista)) return null;
-    return lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1 }));
+    const outros = await deFora(slug, sha);
+    return outros && [...lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null })), ...outros];
+  }
+
+  // Checks and statuses other services (CircleCI, Vercel) put on a commit; Actions jobs are already in `run list`. `fora`: their page
+  // (no rerun and no log from here). All pages, trimmed by jq so a large matrix fits. null: could not read them all.
+  async function deFora(slug, ref) {
+    const ler = async (rota, jq) => {
+      const lista = await itens(`repos/${slug}/commits/${ref}/${rota}?per_page=100`, jq);
+      return lista === CORTADA ? null : lista;
+    };
+    const checks = await ler("check-runs", ".check_runs[] | {id,name,status,conclusion,started_at,html_url,app:{slug:.app.slug}} | tojson");
+    const statuses = checks && await ler("status", ".statuses[] | {id,context,state,target_url,created_at} | tojson");
+    return statuses && [
+      ...checks.filter((c) => c.app?.slug !== "github-actions").map((c) => ({ id: `check-${c.id}`, nome: c.name, status: c.status, conclusao: c.conclusion || null, tentativa: 1, inicio: c.started_at || null, fora: c.html_url ?? "" })),
+      ...statuses.map((s) => ({ id: `status-${s.id}`, nome: s.context, status: s.state === "pending" ? "in_progress" : "completed", conclusao: s.state === "pending" ? null : s.state === "success" ? "success" : "failure", tentativa: 1, inicio: s.created_at || null, fora: s.target_url ?? "" })),
+    ];
+  }
+
+  // Does the repo have tests on GitHub (an active Actions workflow, or an outside check on the default branch or on a recent PR, for
+  // the services that only run there)? null: could not know.
+  async function temTestes({ slug }) {
+    const r = await gh(["api", `repos/${slug}/actions/workflows?per_page=100`]);
+    const lido = r && json(r), lista = lido?.workflows;
+    if (!Array.isArray(lista)) return null;
+    if (lista.some((w) => w?.state === "active") || lido.total_count > lista.length) return true;
+    const outros = await deFora(slug, "HEAD");
+    if (!outros || outros.length) return outros && true;
+    const p = await gh(["pr", "list", "--repo", slug, "--state", "all", "--limit", "10", "--json", "statusCheckRollup"]);
+    const prs = p && json(p);
+    if (!Array.isArray(prs)) return null;
+    return prs.some((pr) => (pr.statusCheckRollup ?? []).some((c) => c.__typename === "StatusContext" || !c.workflowName));
   }
 
   async function rodarDeNovo({ slug, id }) {
@@ -59,8 +90,8 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
   }
 
   // null: gh failed. CORTADA: the output passed executar's cap and the list would come half.
-  async function itens(caminho) {
-    const r = await gh(["api", "--paginate", caminho, "--jq", ".[] | tojson"]);
+  async function itens(caminho, jq = ".[] | tojson") {
+    const r = await gh(["api", "--paginate", caminho, "--jq", jq]);
     if (!r) return null;
     if (r.cortado) return CORTADA;
     const out = [];
@@ -91,5 +122,5 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
     ];
   }
 
-  return { quemSouEu, lerPR, runsDoCommit, rodarDeNovo, logDaFalha, comentarios };
+  return { quemSouEu, lerPR, runsDoCommit, temTestes, rodarDeNovo, logDaFalha, comentarios };
 }

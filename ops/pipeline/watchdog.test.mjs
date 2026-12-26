@@ -56,17 +56,71 @@ test("lerPR returns null with non-JSON output", async () => {
 
 test("runsDoCommit filters by sha and returns avaliarCI format", async () => {
   const lista = [
-    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc" },
+    { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc", startedAt: "2026-12-25T12:00:00Z" },
     { databaseId: 2, name: "teste", status: "completed", conclusion: "success", attempt: 1, headSha: "velho" },
     { databaseId: 3, name: "outro", status: "in_progress", conclusion: "", attempt: 1, headSha: "abc" },
   ];
-  const { executar, chamadas } = falso({ "run list": ok(JSON.stringify(lista)) });
+  const { executar, chamadas } = falso({ "run list": ok(JSON.stringify(lista)), ...semForaDe("abc") });
   const runs = await criarLeitorGitHub({ executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" });
   assert.deepEqual(runs, [
-    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2 },
-    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1 },
+    { id: 1, nome: "teste", status: "completed", conclusao: "failure", tentativa: 2, inicio: "2026-12-25T12:00:00Z" },
+    { id: 3, nome: "outro", status: "in_progress", conclusao: null, tentativa: 1, inicio: null },
   ]);
-  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha"]);
+  assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
+});
+
+const rotaDe = (ref, rota) => `api --paginate repos/${SLUG}/commits/${ref}/${rota}?per_page=100`;
+const porLinha = (lista) => ok(lista.map((x) => JSON.stringify(x)).join("\n"));
+const fora = (ref, checks = [], statuses = []) => ({ [rotaDe(ref, "check-runs")]: porLinha(checks), [rotaDe(ref, "status")]: porLinha(statuses) });
+function semForaDe(ref) { return fora(ref); }
+
+test("runsDoCommit: checks and statuses of outside services count too; Actions jobs are not counted twice; a failed or cut read gives null", async () => {
+  const checks = [{ id: 7, name: "build", app: { slug: "github-actions" }, status: "completed", conclusion: "success" }, { id: 8, name: "circle", app: { slug: "circleci" }, status: "in_progress", conclusion: null, html_url: "u8", started_at: "t8" }];
+  const statuses = [{ id: 9, context: "vercel", state: "failure", target_url: "u9", created_at: "t9" }, { id: 10, context: "outro", state: "pending" }];
+  const ler = (respostas) => criarLeitorGitHub({ executar: falso({ "run list": ok("[]"), ...respostas }).executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" });
+  assert.deepEqual(await ler(fora("abc", checks, statuses)), [
+    { id: "check-8", nome: "circle", status: "in_progress", conclusao: null, tentativa: 1, inicio: "t8", fora: "u8" },
+    { id: "status-9", nome: "vercel", status: "completed", conclusao: "failure", tentativa: 1, inicio: "t9", fora: "u9" },
+    { id: "status-10", nome: "outro", status: "in_progress", conclusao: null, tentativa: 1, inicio: null, fora: "" },
+  ]);
+  assert.equal(await ler({}), null);
+  assert.equal(await ler({ ...fora("abc"), [rotaDe("abc", "status")]: { status: 0, stdout: "", cortado: true } }), null);
+});
+
+test("runsDoCommit: a commit with more than 100 Actions jobs is still read, all pages", async () => {
+  const jobs = Array.from({ length: 150 }, (_, i) => ({ id: i, app: { slug: "github-actions" }, status: "completed", conclusion: "success" }));
+  const { executar, chamadas } = falso({ "run list": ok("[]"), ...fora("abc", [...jobs, { id: 500, name: "circle", app: { slug: "circleci" }, status: "completed", conclusion: "success" }]) });
+  const runs = await criarLeitorGitHub({ executar }).runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" });
+  assert.deepEqual(runs.map((r) => r.nome), ["circle"]);
+  for (const c of chamadas.slice(1)) assert.ok(c.args.includes("--paginate"));
+});
+
+const semWorkflow = { [`api repos/${SLUG}/actions/workflows?per_page=100`]: ok(JSON.stringify({ total_count: 0, workflows: [] })) };
+const semPRs = { "pr list": ok("[]") };
+
+test("temTestes: without an active workflow, an outside check on the default branch is a test", async () => {
+  const com = (r) => criarLeitorGitHub({ executar: falso({ ...semWorkflow, ...semPRs, ...r }).executar }).temTestes({ slug: SLUG });
+  assert.equal(await com(fora("HEAD", [], [{ id: 1, context: "vercel", state: "success" }])), true);
+  assert.equal(await com(fora("HEAD")), false);
+  assert.equal(await com({}), null);
+});
+
+test("temTestes: an outside service that only runs on PRs is found on recent PRs; old Actions jobs are not", async () => {
+  const com = (prs) => criarLeitorGitHub({ executar: falso({ ...semWorkflow, ...fora("HEAD"), ...(prs && { "pr list": prs }) }).executar }).temTestes({ slug: SLUG });
+  const com1 = (x) => com(ok(JSON.stringify([{ statusCheckRollup: [] }, { statusCheckRollup: [x] }])));
+  assert.equal(await com1({ __typename: "StatusContext", context: "vercel" }), true);
+  assert.equal(await com1({ __typename: "CheckRun", name: "circle", workflowName: "" }), true);
+  assert.equal(await com1({ __typename: "CheckRun", name: "build", workflowName: "tests" }), false);
+  assert.equal(await com(null), null);
+});
+
+test("temTestes: true with an active workflow, false with none, null when gh fails or answers something else", async () => {
+  const com = async (r) => { const { executar, chamadas } = falso(r === null ? {} : { [`api repos/${SLUG}/actions/workflows?per_page=100`]: r, ...fora("HEAD"), ...semPRs }); return [await criarLeitorGitHub({ executar }).temTestes({ slug: SLUG }), chamadas.length]; };
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 2, workflows: [{ state: "disabled_manually" }, { state: "active" }] }))), [true, 1]);
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 1, workflows: [{ state: "disabled_manually" }] }))), [false, 4]);
+  assert.deepEqual(await com(ok(JSON.stringify({ total_count: 0, workflows: [] }))), [false, 4]);
+  assert.deepEqual(await com(ok("{}")), [null, 1]);
+  assert.deepEqual(await com(null), [null, 1]);
 });
 
 test("runsDoCommit returns null on failure", async () => {

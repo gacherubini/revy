@@ -8,6 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { lerAgentes } from "../agent/agents.mjs";
 import { ehClaudeCodeOpencode } from "../agent/model.mjs";
 import { contaEfetiva, lerContas, pastaDaConta, prepararPastaDoOpencode } from "../claude-code/accounts.mjs";
@@ -28,13 +29,14 @@ import { arquivosQueFalharam, comandoParaRepetir, passouNaRepeticao, rodarNaBase
 import { FALTOU_MEMORIA } from "../claude-code/scopes.mjs";
 import { bancoDaChecagem, checagemDoBrain, rodarChecagem } from "./check.mjs";
 import { comandosDoCard, detectarComandos } from "./commands.mjs";
-import { marcaDoSpec, oQueFalta, faltaAlgo, jaFoiPorLeves, levesDoCommit, commitDaPR, ultimoFecho } from "./verification.mjs";
+import { marcaDoSpec, oQueFalta, faltaAlgo, achadosDaSeguranca, relidosDaSeguranca, levesDoCommit, relevantesDoCommit, commitDaPR, ultimoFecho } from "./verification.mjs";
+import { soVisivel } from "../common/invisible.mjs";
 import { modelForDev, onlyCorrections } from "./small-fix.mjs";
 import { fraseDoAviso, linhasDosTestes, naoServeAqui } from "./toolchains.mjs";
 import { opcaoDoPedido, pedeRepoNovo, tratarRepoNovo } from "./new-repo.mjs";
 import { ESTEIRA_PADRAO, ETAPAS, MSG_REPO_RECUSADO, TICKETS_JUNTOS, ehOBrain, escolhaDoCard, esforcoDaEtapa, esforcosDoCard, nomeDoEsforco, modeloDaEtapa, podeMandarNaMain, qaBarrado, repoRecebePush, repoValido, reposDoPedido } from "./config.mjs";
 import {
-  COM_O_DONO, CONFERENCIAS, DA_REVISAO, EM_SEGUNDO_PLANO, EMBUTIDAS, NOME_DA_CONFERENCIA, SKILLS_DA_ETAPA, ehFecho, ligada, precisa, relatorioDaFala, semRelatorio, areaDoLote, blocoDeMensagens, desdeDaChecagem, lerCriterios, linguaDe, linhaDoEstado, loteAtual, pedidoDeContinuacao, lerDiscordancias, lerMarcador, lerQa, lerReview, lerTickets, mecanicoDoTicket, notaDeQuemNaoMuda, pedidoDaEtapa, pedidoDeRevisarTela,
+  COM_O_DONO, CONFERENCIAS, DA_REVISAO, EM_SEGUNDO_PLANO, EMBUTIDAS, NOME_DA_CONFERENCIA, SKILLS_DA_ETAPA, ehFecho, juntouComAMain, ligada, precisa, relatorioDaFala, semRelatorio, areaDoLote, blocoDeMensagens, desdeDaChecagem, lerCriterios, linguaDe, linhaDoEstado, loteAtual, pedidoDeContinuacao, lerDiscordancias, lerMarcador, lerQa, lerReview, lerSegurancaDoReview, comSecaoDaSeguranca, lerTickets, mecanicoDoTicket, notaDeQuemNaoMuda, pedidoDaEtapa, pedidoDeRevisarTela,
   falasDoDono, pedeDesfazer, pendentes, pronta, respondidasEm, rodadaAnterior, seguinte, semDescartados, skillsDaEtapa, soResponde, reservaDoTitulo, tituloDaPr, tituloDoPedido, ultimoRetorno, voltaDoReview,
 } from "./stages.mjs";
 import { assinaturaDaEtapa, avaliarVolta } from "./brakes.mjs";
@@ -45,7 +47,7 @@ import { caminhosDoPlano, limparPlano, versaoDoPlano } from "./plan.mjs";
 import { copiarFontes, verTela } from "./view-screen.mjs";
 import { ABRA_O_PLANO, PLANO_MUDOU, instrucoesDaEtapa, planoDoDono, textoDaEtapa, versaoVista } from "./owner-plan.mjs";
 import { numeroDaPR } from "./watchdog.mjs";
-import { avaliarCI, separarComentarios } from "./watchdog-rules.mjs";
+import { avaliarCI, estadoDosTestes, separarComentarios } from "./watchdog-rules.mjs";
 import { cabeMais, medirRecursos } from "./resources.mjs";
 import { ENTRE_PARTIDAS, arquivoEmComum, arquivosDoPlano, cabeOutroCard, cardDaEspera, ehEspera, ESPERA, motivoDaEspera } from "./place.mjs";
 import { limitesDaMaquina } from "./machine-limits.mjs";
@@ -156,6 +158,19 @@ const FECHANDO = "A etapa anterior deste card ainda está fechando. Tente de nov
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESPERA_A_VAGA = [OUTRO_CARD, SEM_VAGA, FECHANDO];
 const CONFLITO_NA_MAIN = "A main mudou no mesmo lugar que este card e deu conflito. Vou arrumar e testar de novo. Quando ficar pronto, toque em Mandar na main outra vez.";
+const MOTIVO_DO_CONFLITO = "a main mudou no mesmo lugar";
+const PR_MUDOU = "A PR mudou desde que você viu. Confira de novo.";
+const PR_FECHADA = "Esta PR não está mais aberta no GitHub.";
+const RELEVANTE_ABERTO = "Ainda há um achado da revisão que precisa ser corrigido antes de ir para a main.";
+const CONFLITO_SEM_LEITURA = "Não consegui conferir se há conflito com a main. Tente de novo em instantes.";
+// Why the PR tests do not let it go to main, by state (estadoDosTestes).
+const TESTES_NAO_DEIXAM = {
+  rodando: "Os testes da PR ainda estão rodando. Mande quando eles terminarem.",
+  vermelhos: "Os testes da PR falharam. Vou resolver isso antes de ir para a main.",
+  parados: "Os testes da PR não terminaram: foram cancelados ou esperam aprovação no GitHub. Abra a PR para ver.",
+  "nao-sei": "Não consegui ler os testes da PR no GitHub. Tente de novo em instantes.",
+};
+const FORA_DA_PR = "A pasta desta tarefa tem mudanças que não estão na PR. Peça aqui na conversa para incluir na PR ou desfazer.";
 const SEM_MAIN = "Este repo não aceita envio direto na main.";
 const NIVEL_FECHADO = "A mudança já está pronta. O nível não muda mais.";
 // Closed card (done, live waiting for the check, cancelled): the effort no longer changes. In other states it changes.
@@ -189,7 +204,7 @@ const SEM_RERUN = "O gh da VPS não tem permissão para rodar o CI de novo; a fa
 const JA_DECIDIDO = "Esse comentário já foi decidido.";
 const SEM_PR_PRONTA = "O card não está com a PR pronta. O comentário continua aqui; mande atender quando ele voltar.";
 const COMENTARIOS_DEMAIS = "Os comentários desta PR passam do que o gh do servidor lê de uma vez: o vigia não lê esta PR.";
-const DO_VIGIA = ["ci", "comentario", "conflito", "dono"]; // loops of a card that already has a PR
+const DO_VIGIA = ["ci", "comentario", "conflito", "dono"]; // loops of a card that already has a PR (the conflict, also before it)
 // Text of a comment that goes to Dev or the message: cut to fit LIMITE_MENSAGEM with the rest of the sentence.
 const LIMITE_COMENTARIO = 3000;
 const ALCANCE_MS = 60 * 60_000;
@@ -298,9 +313,9 @@ function primeiroParagrafo(texto) {
 
 // Card PR body, in English and without attribution. `qa` and `review`: the text of qa.md and review.md, or null when the stage
 // did not run. `seguranca`: that of seguranca.md, or null; the PR only says how many findings remain, without their text: a public PR cannot
-// teach where the code is weak. `decisoes`: the findings the owner discarded ({ achado, texto }). `link`: the card's (without it, built from the domain).
+// teach where the code is weak. `relidos`: its findings as the review reread them later (relidosDaSeguranca), which replace that report's. `decisoes`: the findings the owner discarded ({ achado, texto }). `link`: the card's (without it, built from the domain).
 const daSeguranca = (x) => /^S\d/i.test(String(x?.achado ?? ""));
-export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca = null, decisoes = [], checagem = null, link = "", dominio = "", privado = false } = {}) {
+export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca = null, relidos = null, decisoes = [], checagem = null, link = "", dominio = "", privado = false } = {}) {
   const d = String(dominio ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   const lidoQa = typeof qa === "string" ? lerQa(qa) : null;
   const resumo = lidoQa?.resumo.trim() || primeiroParagrafo(spec) || String(card?.pedido ?? card?.titulo ?? "").trim();
@@ -326,7 +341,7 @@ export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca
   }
   if (typeof seguranca === "string") {
     // The failure text only goes to the owner's private repo: on a public repo it would teach anyone the way.
-    const achados = lerReview(seguranca, "seguranca").achados, n = achados.length;
+    const achados = relidos ?? lerReview(seguranca, "seguranca").achados, n = achados.length;
     if (n && privado) partes.push("", "## Security review", "", "No open blocking findings.", "", ...achados.filter((a) => !a.bloqueante).map((a) => `- ${a.id} ${a.local} — ${a.texto}`));
     else partes.push("", "## Security review", "", n ? `No open blocking findings. ${n === 1 ? "1 finding is" : `${n} findings are`} recorded on the card.` : "No findings.");
   }
@@ -397,6 +412,30 @@ export function sobrasDaPR(card, lidos, ligadas = ESTEIRA_PADRAO.etapas) {
   return total ? { commit, total, leves } : null;
 }
 
+// The relevant findings holding a stuck card: { discorda, itens }, or null if what stopped it was something else. `discorda`: Dev contests them
+// (each with its reason in `porque`) and the owner decides; otherwise the brake ended the rounds with them still open.
+export function achadosQueTravam(card, lidos) {
+  if (card.estado !== "travou" || card.motivo === PARADO_PELO_DONO) return null;
+  const abertas = discordanciasAbertas(lidos);
+  if (abertas.length) {
+    const daVolta = lidos.findLast((e) => e.tipo === "volta" && e.dados?.origem === "review")?.dados.itens ?? [];
+    return { discorda: true, itens: abertas.map((a) => ({ id: a.achado, texto: a.texto, dono: daVolta.find((i) => i.id === a.achado)?.dono, porque: a.motivo })) };
+  }
+  const volta = lidos.findLast((e) => e.tipo === "volta")?.dados;
+  if (volta?.origem !== "review" || lidos.findLast((e) => ["freio", "etapa", "retomado"].includes(e.tipo))?.tipo !== "freio") return null;
+  const itens = (volta.itens ?? []).filter((i) => i?.bloqueante !== false);
+  return itens.length ? { discorda: false, itens } : null;
+}
+
+// What the screen shows of the ready PR: { prCommit, lida, testes: { estado, pode, desde }, conflito }, from the watcher's last read (`leitura-pr` event).
+// A read of another commit does not count for this one: until the next (`lida` false), nothing is known.
+export function situacaoDaPR(card, lidos) {
+  if (card.estado !== "pr-pronta") return { prCommit: null, lida: false, testes: null, conflito: null };
+  const prCommit = commitDaPR(lidos), ultima = lidos.findLast((e) => e.tipo === "leitura-pr")?.dados;
+  const vale = prCommit && ultima?.commit === prCommit ? ultima : null;
+  return { prCommit, lida: Boolean(vale), testes: vale?.testes ?? { estado: "nao-sei", pode: false, desde: null }, conflito: vale?.conflito ?? "nao-sei", ...(vale?.mudou && { mudou: true }) };
+}
+
 // The snapshot of the last new start of the `etapa`, if since it there were only starts of this same stage (no Dev or other stage). Review and
 // Security are the same: they run together, in the same worktree.
 function fotoAnterior(lidos, etapa) {
@@ -421,9 +460,10 @@ function continuacaoDe(lidos, retorno) {
   return null;
 }
 
+const ehConflito = (e) => e.tipo === "volta" && e.dados?.origem === "conflito";
 function faseDeConferencia(lidos) {
   const desde = lidos.findLastIndex((e) => e.tipo === "subcard");
-  return lidos.slice(desde + 1).some((e) => e.tipo === "pr" || (e.tipo === "etapa" && CONFERENCIAS.includes(e.dados?.etapa)));
+  return lidos.slice(desde + 1).some((e) => e.tipo === "pr" || ehConflito(e) || (e.tipo === "etapa" && CONFERENCIAS.includes(e.dados?.etapa)));
 }
 
 // The qa.md, review.md or design.html from before a new stage start becomes <stage>-volta-<loop>.<ext> (with -2, -3 if
@@ -1186,8 +1226,8 @@ export function criarEsteira({
           return null;
         }
       }
-      // Card that already has a PR: the default may have moved and conflict with it. The merge stays open in the worktree for Dev to resolve.
-      const junta = etapa === "dev" && card.pr ? await ciclo.trazerPadrao?.({ conversa: card.conversa }) : null;
+      // Card that already has a PR, or that came back because of a conflict: the default may have moved and conflict with it. The merge stays open in the worktree for Dev to resolve.
+      const junta = etapa === "dev" && (card.pr || lidos.some(ehConflito)) ? await ciclo.trazerPadrao?.({ conversa: card.conversa }) : null;
       if (junta?.erro) console.error(`esteira: não conferi o conflito do card ${numero} com a padrão: ${junta.erro}`);
       const conflitos = junta?.conflitos ?? [];
       const bloco = await situacaoAgora({ card, lidos, deploy, agora: agora() });
@@ -1203,7 +1243,7 @@ export function criarEsteira({
       if (!gravado && dono !== undefined) { soltar(entrada); return null; }
       if (!gravado) throw erro(404, "Card não encontrado.");
       pego = despacho;
-      await anotar(numero, "etapa", { etapa, despacho, nova: !retomar, ligadas: listaDasLigadas(card.agente), ...(entrada.light && { light: true }), ...visto, ...(foto && { foto }), ...(arquivado && { arquivado: basename(arquivado) }) });
+      await anotar(numero, "etapa", { etapa, despacho, nova: !retomar, ligadas: listaDasLigadas(card.agente), ...(entrada.light && { light: true }), ...(conflitos.length && { juntou: true }), ...visto, ...(foto && { foto }), ...(arquivado && { arquivado: basename(arquivado) }) });
       if (conferencia && !retomar && !entrada.encerrada) await dizer(numero, etapa, LINHAS[etapa]);
       // The same conflict may take more than one loop: the line goes out once since the last PR.
       const desdeAPR = lidos.slice(lidos.findLastIndex((e) => e.tipo === "pr") + 1);
@@ -1523,7 +1563,7 @@ export function criarEsteira({
     const commit = await naFase(numero, "commit", () => ciclo.commitarCard({ conversa: card.conversa, resumo: turno(resultado).resumo, titulo: card.titulo }));
     // Without the commit, the check and QA would look at a worktree QA's stash could still take away: the card stops.
     if (commit?.erro) return travar(numero, `O commit da volta falhou: ${commit.erro}`, despacho);
-    if (commit?.conflitos?.length) return devolver(card, "conflito", commit.conflitos, "ainda há conflito com a main", { despacho });
+    if (commit?.conflitos?.length) return conflitoDeNovo(card, commit.conflitos, "ainda há conflito com a main", { despacho });
     // New delivery without a change: Dev is told once, in the same session. It closed again without changing anything, so it did not need to.
     if (!commit?.mudou && !entrada?.encerrada && semTrabalho(await eventos(banco, numero))) {
       await anotar(numero, "incompleta", { etapa: "dev", motivo: "nada mudou no código", semMudanca: true });
@@ -1687,9 +1727,7 @@ export function criarEsteira({
     const f = await oQueConferir(card, lidos);
     if (f.semCommit) return travar(card.numero, "Não consegui ler o commit do worktree do card para conferir o código.", despacho);
     if (f.revisao.length) return abrirOuEsperar(card, f.revisao[0], despacho, entrada, { daFila, retomar, abrir: (o) => iniciarRevisao(card, { ...o, lados: f.revisao, retomar }) });
-    const leves = levesPendentes(card, lidos, f.cabeca);
-    if (f.reprovados.length) return devolverRevisao(card, f.reprovados, leves, despacho);
-    if (leves.length && !jaFoiPorLeves(lidos)) return devolverLeves(card, leves, despacho);
+    if (f.reprovados.length) return devolverRevisao(card, f.reprovados, levesEmAberto(card, lidos, ligadasDe(card.agente), f.cabeca), despacho);
     if (f.qa) return abrirOuEsperar(card, "qa", despacho, entrada, { daFila });
     return abrirPR(card, despacho, entrada);
   }
@@ -1720,7 +1758,10 @@ export function criarEsteira({
       const lidos = await eventos(banco, numero);
       // The owner may have changed the level with the review running: what they started asking for is still due.
       const f = await oQueConferir(atual, lidos);
-      return f.semCommit || faltaAlgo(f) ? { falta: atual } : { fim: await entregarPR(atual, despacho, lidos, f.cabeca) };
+      if (f.semCommit || faltaAlgo(f)) return { falta: atual };
+      // Before the PR: GitHub does not even start the tests of one that conflicts. Unable to know, it opens anyway and the watcher checks later.
+      const j = await conferirConflito(atual, f.cabeca ?? (await cabecaDe(atual)));
+      return { fim: j.estado === "conflito" ? await devolverConflito(atual, j, { despacho }) : await entregarPR(atual, despacho, lidos, f.cabeca) };
     });
     return r.falta ? seguir(r.falta, despacho, entrada) : r.fim ?? null;
   }
@@ -1743,6 +1784,7 @@ export function criarEsteira({
       qa: comQa ? ler("qa.md") : null,
       review: ligada(ligadas, "review") ? ler("review.md") : null,
       seguranca: precisa(card, "seguranca", ligadas) || ultimoFecho(desdeODev(lidos), "seguranca") ? ler("seguranca.md") : null,
+      relidos: relidosDaSeguranca(lidos),
       decisoes: decisoesDe(lidos).filter((x) => x.decisao === "descartar"),
       checagem: checagemVerde,
       dominio: painel ? env?.PAINEL_DOMINIO : "",
@@ -1763,7 +1805,9 @@ export function criarEsteira({
     if (!e?.pr) return travar(numero, e?.erro ?? "A PR não foi aberta.", despacho);
     const c = await mudar(banco, numero, { ...(card.pr ? {} : ZERADOS), estado: "pr-pronta", pr: e.pr, motivo: null }, { despacho });
     if (c) {
-      await anotar(numero, "pr", { pr: e.pr, ...(cabeca && { commit: cabeca }) });
+      const commit = cabeca ?? (await cabecaDe(card));
+      await anotar(numero, "pr", { pr: e.pr, ...(commit && { commit }) });
+      lidasPR.delete(numero); // new commit: the watcher reads it on the next tick
       await dizer(numero, "pr", LINHAS.prPronta, { link: e.pr });
     }
     return c;
@@ -1952,7 +1996,9 @@ export function criarEsteira({
     }
     const anterior = await conferidoAntes(card, etapa, lidos, arquivado);
     let novo = null;
-    if (anterior) {
+    // After a merge with main, the diff since the last report has other tasks' work in it: the reviewer reads the card's whole diff, against the new main.
+    const joined = ultimoFecho(lidos, etapa)?.depois.some(juntouComAMain) ?? false;
+    if (anterior && !joined) {
       novo = join(pasta, `diff-novo-${etapa}.patch`);
       const d = await ciclo.diffDoCard({ conversa: card.conversa, desde: anterior.commit, arquivo: novo });
       if (d?.erro) return { erro: `Não consegui preparar o diff do card para a revisão: ${mascarar(d.erro, segredos())}` };
@@ -1964,10 +2010,13 @@ export function criarEsteira({
     lado.sessao = sessao;
     const ligadas = ligadasDe(card.agente);
     // After a correction, one reader for what changed, without helpers.
-    lado.alone = Boolean(anterior) && onlyCorrections(ultimoFecho(lidos, etapa)?.depois);
+    lado.alone = Boolean(anterior) && !joined && onlyCorrections(ultimoFecho(lidos, etapa)?.depois);
+    // Security does not come back this round: the review answers for its open findings too.
+    const securityHere = etapa === "review" && !comSeguranca && precisa(card, "seguranca", ligadas);
+    const openSecurity = securityHere ? semDescartados(achadosDaSeguranca(lidos), descartadosDe(lidos)) : [];
     const pedido = [pedidoDaEtapa({
       card, etapa, pasta, alone: lado.alone, mensagens: daCabeca ? doDono.mensagens : [], descartados: descartadosDe(lidos), padrao: ciclo.estadoDe?.(card.conversa)?.padrao,
-      anterior, diff: { completo, novo }, segurancaAParte: comSeguranca, securityHere: !comSeguranca && precisa(card, "seguranca", ligadas), codigoAParte: precisa(card, "review", ligadas),
+      anterior, diff: { completo, novo }, segurancaAParte: comSeguranca, securityHere, openSecurity, codigoAParte: precisa(card, "review", ligadas),
       instrucoes: instrucoesDaEtapa({ raiz, card, lidos, etapa }), anexos: anexosDoCard(raiz, numero), situacao: bloco, estado: estadoDa(lado), idioma: idiomaDe(card), falasDoDono: falasDoDono(lidos), naoRodou: oQueNaoRodouNaChecagem(lidos),
     }), daCabeca && doDono.respondidas].filter(Boolean).join("\n\n");
     const trocarSessao = async (nova) => {
@@ -1983,7 +2032,7 @@ export function criarEsteira({
       if (r.limite) return { limite: r.limite };
       if (r.erro) return { semLogin: r.semLogin === true, erro: r.fraseDoPainel ? r.erro : `O Claude terminou com erro: ${r.erro}` };
       const relatorio = relatorioDaFala(r.textos?.length ? r.textos : [r.texto]);
-      if (relatorio) gravarAtomico(join(pasta, `${etapa}.md`), mascarar(relatorio, segredos()));
+      if (relatorio) gravarAtomico(join(pasta, `${etapa}.md`), mascarar(soVisivel(securityHere ? comSecaoDaSeguranca(relatorio) : relatorio), segredos()));
       await lado.gravando;
       const fala = semRelatorio(textoDoResultado(r)).trim();
       if (fala && !lado.ditas.has(fala)) {
@@ -1997,11 +2046,14 @@ export function criarEsteira({
       vez = { texto: `[Painel: a etapa ainda não fechou: ${p.motivo}. Sua última mensagem precisa ser o relatório inteiro, com a seção ## Findings.]`, sessao: lado.sessao, primeira: false };
     }
     // Green: zero blocking ones outside those the owner discarded. The result goes in now, without waiting for the other side.
-    const { achados } = lerReview(readFileSync(join(pasta, `${etapa}.md`), "utf8"), etapa);
-    const itens = semDescartados(achados.filter((a) => a.bloqueante), descartadosDe(await eventos(banco, numero)));
+    const lido = readFileSync(join(pasta, `${etapa}.md`), "utf8"), { achados } = lerReview(lido, etapa);
+    // Without the section, nobody said Security's findings were solved: they stay.
+    const daSeguranca = securityHere ? lerSegurancaDoReview(lido) ?? openSecurity : null;
+    const todos = [...achados, ...(daSeguranca ?? [])];
+    const itens = semDescartados(todos.filter((a) => a.bloqueante), descartadosDe(await eventos(banco, numero)));
     if (!(await aindaDono(numero, despacho))) return { perdeu: true };
-    await anotar(numero, "barrou", { etapa, barrou: itens.length > 0, achados: achados.length });
-    await evento(banco, numero, itens.length ? "reprovou" : etapa, { ...(itens.length && { etapa, itens }), achados, commit: cabeca, spec });
+    await anotar(numero, "barrou", { etapa, barrou: itens.length > 0, achados: todos.length });
+    await evento(banco, numero, itens.length ? "reprovou" : etapa, { ...(itens.length && { etapa, itens }), achados, ...(daSeguranca && { daSeguranca }), commit: cabeca, spec });
     return {};
   }
 
@@ -2024,32 +2076,22 @@ export function criarEsteira({
     return seguir(dono, despacho, entrada);
   }
 
-  const levesPendentes = (card, lidos, cabeca) => levesEmAberto(card, lidos, ligadasDe(card.agente), cabeca);
-
-  // The review passed, but left light ones: Dev fixes them before QA and the PR, only once per delivery. Does not count in the brakes (a light one
-  // never locks the card), and if Dev changes nothing the card goes on. `daPR`: the owner asked with the PR ready (arrumarSobras): only leaves
-  // pr-pronta, once, and the brakes reset, because they asked.
-  async function devolverLeves(card, leves, despacho, { daPR = false } = {}) {
-    const itens = leves.flatMap((l) => l.itens), conferentes = leves.map((l) => l.etapa);
-    const c = await mudar(banco, card.numero, { ...(daPR && ZERADOS), etapa: "dev", retomar: false, estado: "na-fila", motivo: null }, { despacho, ...(daPR && { de: ["pr-pronta"] }) });
-    if (!c) return null;
-    await anotar(card.numero, "volta", { origem: "review", itens, conferentes, soLeves: true, contarProgresso: false });
-    const quem = conferentes.join() === "seguranca" ? "seguranca" : "review";
-    await dizer(card.numero, `${quem}-devolveu`, (quem === "seguranca" ? LINHAS.segurancaDevolveu : LINHAS.reviewDevolveu)(itens.length, true));
-    return c;
-  }
-
-  // "Fix first": the small findings left on the PR go back to Dev as in the loop above, and the same PR is updated. `commit`:
-  // what the owner saw. With the card outside pr-pronta or on another commit, nothing changes. What is left afterwards asks again (jaFoiPorLeves).
+  // "Fix first": the small findings left on the PR go back to Dev, and the same PR is updated. `commit`: what the owner saw. With the card
+  // outside pr-pronta or on another commit, nothing changes. It leaves pr-pronta once and the brakes reset, because they asked; a light one never
+  // counts in them, and if Dev changes nothing the card goes on. Only this sends light ones back alone: what is left afterwards asks again.
   async function arrumarSobras({ numero, commit }) {
     const card = await exigirEstado(numero, ["pr-pronta"], "Este card não está com a PR pronta.");
     const lidos = await eventos(banco, card.numero);
     const sobras = sobrasDaPR(card, lidos, ligadasDe(card.agente));
     if (!sobras) throw erro(409, "Não há mais achados em aberto.");
-    if (commit !== sobras.commit) throw erro(409, "A PR mudou desde que você viu. Confira de novo.");
+    if (commit !== sobras.commit) throw erro(409, PR_MUDOU);
     if (mandando.has(card.numero)) throw erro(409, "Este card já está indo para a main.");
-    const c = await devolverLeves(card, sobras.leves, card.despacho ?? undefined, { daPR: true });
+    const itens = sobras.leves.flatMap((l) => l.itens), conferentes = sobras.leves.map((l) => l.etapa);
+    const c = await mudar(banco, card.numero, { ...ZERADOS, etapa: "dev", retomar: false, estado: "na-fila", motivo: null }, { despacho: card.despacho ?? undefined, de: ["pr-pronta"] });
     if (!c) throw erro(409, MUDOU);
+    await anotar(card.numero, "volta", { origem: "review", itens, conferentes, soLeves: true, contarProgresso: false });
+    const quem = conferentes.join() === "seguranca" ? "seguranca" : "review";
+    await dizer(card.numero, `${quem}-devolveu`, (quem === "seguranca" ? LINHAS.segurancaDevolveu : LINHAS.reviewDevolveu)(itens.length, true));
     return c;
   }
 
@@ -2111,16 +2153,41 @@ export function criarEsteira({
   // A loop returned by QA, Review, CI or a PR comment: counts in the brakes and the card goes back to Dev with the
   // items (volta event). Locked by the brake, stays at the dev stage: Resume takes the same items to Dev. `guarda`: the options
   // of mudar (the run's dispatch, or the pr-pronta state for the watcher). `conferentes`: who failed in the review (origin "review").
-  async function devolver(card, origem, itens, motivo, guarda, assinatura = assinaturaDaEtapa(origem, itens), { conferentes = null } = {}) {
+  async function devolver(card, origem, itens, motivo, guarda, assinatura = assinaturaDaEtapa(origem, itens), { conferentes = null, main = null } = {}) {
     const v = avaliarVolta(card, { ok: false, origem, assinatura }, freiosDe(card.agente));
     const travou = v.estado === "travou";
+    if (travou && origem === "conflito") v.motivo = `não consegui resolver o conflito com a main em ${itens.slice(0, 5).join(", ")}`;
     const c = await mudar(banco, card.numero, { ...v.campos, etapa: "dev", retomar: false, estado: travou ? "travou" : "na-fila", motivo: travou ? v.motivo : motivo }, guarda);
     if (!c) return null;
-    await anotar(card.numero, "volta", { origem, itens, ...(conferentes && { conferentes }) });
+    await anotar(card.numero, "volta", { origem, itens, ...(conferentes && { conferentes }), ...(main && { main }) });
     const quem = conferentes?.join() === "seguranca" ? "seguranca" : origem;
     const linha = { qa: LINHAS.qaDevolveu, review: LINHAS.reviewDevolveu, seguranca: LINHAS.segurancaDevolveu }[quem];
     if (linha) await dizer(card.numero, `${quem}-devolveu`, linha(itens.length, !travou));
     if (travou) await anotar(card.numero, "freio", { motivo: v.motivo });
+    return c;
+  }
+
+  // Does `commit` conflict with main now? Without knowing, "nao-sei" (cycle.mjs, conflitoComPadrao).
+  const conferirConflito = async (card, commit) => (commit && (await ciclo.conflitoComPadrao?.({ conversa: card.conversa, commit }))) || { estado: "nao-sei", main: null, arquivos: [] };
+  // The main version of the conflict that already went to Dev and is still not in the card's branch, or null: solved, or never happened.
+  async function conflitoAberto(card) {
+    const lidos = await eventos(banco, card.numero), i = lidos.findLastIndex((e) => ehConflito(e) && e.dados.main);
+    if (i < 0 || lidos.slice(i).some((e) => e.tipo === "pr")) return null;
+    const { main } = lidos[i].dados;
+    return (await ciclo.naBranch?.({ conversa: card.conversa, commit: main })) ? null : main;
+  }
+  // The same conflict still there after a correction: counts in the brakes, one failure per main version.
+  async function conflitoDeNovo(card, arquivos, motivo, guarda, main) {
+    main ??= await conflitoAberto(card);
+    return devolver(card, "conflito", arquivos, motivo, guarda, main ? `conflito:${main}` : undefined, { main });
+  }
+  // The card conflicts with main: goes back to Dev alone, only with the conflict (the open findings stay with the owner). A new version of main is not
+  // Dev's failure: it neither counts in the brakes nor resets them.
+  async function devolverConflito(card, { arquivos, main }, guarda) {
+    const aberto = await conflitoAberto(card);
+    if (aberto || !main) return conflitoDeNovo(card, arquivos, MOTIVO_DO_CONFLITO, guarda, aberto);
+    const c = await mudar(banco, card.numero, { etapa: "dev", retomar: false, estado: "na-fila", motivo: MOTIVO_DO_CONFLITO }, guarda);
+    if (c) await anotar(card.numero, "volta", { origem: "conflito", itens: arquivos, main, novo: true });
     return c;
   }
 
@@ -2580,44 +2647,80 @@ export function criarEsteira({
     if (!(await eventos(banco, numero)).some((e) => e.tipo === "aviso" && e.dados?.texto === texto)) await anotar(numero, "aviso", { texto, ...extra });
   }
 
+  // The PR tests at commit `sha`, read from GitHub now: { runs, testes }.
+  async function lerTestes(lidos, { slug, branch, sha }, ms) {
+    const runs = await github.runsDoCommit({ slug, branch, sha });
+    const configurado = Array.isArray(runs) && !runs.length ? (await github.temTestes?.({ slug })) ?? null : null;
+    const enviado = lidos.find((e) => e.tipo === "pr" && e.dados?.commit === sha) ?? lidos.findLast((e) => e.tipo === "pr");
+    return { runs, testes: estadoDosTestes({ runs, configurado, enviadoEm: enviado?.quando ?? null, agora: ms }) };
+  }
+  // What was read of the PR stays for the screen (situacaoDaPR). Only what changed becomes an event: the watcher reads every 5 min.
+  async function guardarLeitura(numero, lidos, { commit, conflito, testes = null, mudou = false }) {
+    const dados = { commit, conflito, testes, ...(mudou && { mudou }) };
+    if (!isDeepStrictEqual(lidos.findLast((e) => e.tipo === "leitura-pr")?.dados, dados)) await anotar(numero, "leitura-pr", dados);
+  }
+
+  // GitHub would not say anything about the PR: without a reading of this commit, the screen would wait for one forever.
+  async function semLeitura(card) {
+    const lidos = await eventos(banco, card.numero), s = situacaoDaPR(card, lidos);
+    if (s.prCommit && !s.lida) await guardarLeitura(card.numero, lidos, { commit: s.prCommit, conflito: "nao-sei", testes: estadoDosTestes({ runs: null }) });
+  }
+
   async function vigiarPR(card, ms) {
     const numero = card.numero;
     if (!ehOBrain(card.repo)) {
       const alcance = await alcanceDoRepo(card.repo, ms);
-      if (!alcance?.ok) return avisarUmaVez(numero, `O gh da VPS não alcança ${card.repo}: o vigia não lê esta PR.`);
+      if (!alcance?.ok) {
+        await avisarUmaVez(numero, `O gh da VPS não alcança ${card.repo}: o vigia não lê esta PR.`);
+        return semLeitura(card);
+      }
     }
     // The slug of every gh call comes from the PR URL, not from card.repo.
     const alvo = numeroDaPR(card.pr);
     if (!alvo) return;
     const pr = await github.lerPR(alvo);
+    if (!pr) return semLeitura(card);
     // Closed or merged: vigiarFechadas takes the card out of pr-pronta.
-    if (!pr || pr.estado !== "OPEN") return;
+    if (pr.estado !== "OPEN") return;
     // Without the list or without knowing who the owner is, nothing is marked as seen: the next read tries again. A list cut at the
-    // gh cap ({ erro }) becomes a notice on the card.
+    // gh cap ({ erro }) becomes a notice on the card. Conflict and tests are read all the same.
     const lista = await github.comentarios(alvo);
-    if (!Array.isArray(lista)) return lista?.erro ? avisarUmaVez(numero, COMENTARIOS_DEMAIS) : undefined;
-    const eu = await github.quemSouEu();
-    if (!eu) return;
+    if (lista?.erro) await avisarUmaVez(numero, COMENTARIOS_DEMAIS);
+    const eu = Array.isArray(lista) ? await github.quemSouEu() : null;
     const lidos = await eventos(banco, numero);
     if (mandando.has(numero)) return; // the owner sent it to main during the read
-    const vistos = new Set(lidos.filter((e) => COMENTARIOS_VISTOS.includes(e.tipo)).map((e) => e.dados?.id));
-    const { doDono, deTerceiros } = separarComentarios(lista, { vistos, eu });
-    for (const c of deTerceiros) {
-      const dados = dadosDoComentario(c);
-      await evento(banco, numero, "comentario-terceiro", dados);
-      try { registrarPasso(card.conversa, { tipo: "comentario", ...dados }); } catch { /* without a step, the comment stays in the event */ }
+    if (eu) {
+      const vistos = new Set(lidos.filter((e) => COMENTARIOS_VISTOS.includes(e.tipo)).map((e) => e.dados?.id));
+      const { doDono, deTerceiros } = separarComentarios(lista, { vistos, eu });
+      for (const c of deTerceiros) {
+        const dados = dadosDoComentario(c);
+        await evento(banco, numero, "comentario-terceiro", dados);
+        try { registrarPasso(card.conversa, { tipo: "comentario", ...dados }); } catch { /* without a step, the comment stays in the event */ }
+      }
+      if (doDono.length) {
+        // All the owner comments of this read in a single loop; CI is left for the next read. They are only seen after the
+        // loop is saved: if another write took the card out of pr-pronta during the read, nothing is marked and the next read with
+        // the PR ready returns them.
+        const itens = doDono.map((c) => `${c.local ? `${c.local} ` : ""}${textoDoComentario(c)} (${c.url})`);
+        const c = await devolver(card, "comentario", itens, "comentário seu na PR", naPR(card), assinaturaDaEtapa("comentario", doDono.map((x) => x.id)));
+        if (c) for (const x of doDono) await evento(banco, numero, "comentario-dono", dadosDoComentario(x));
+        return;
+      }
     }
-    if (doDono.length) {
-      // All the owner comments of this read in a single loop; CI is left for the next read. They are only seen after the
-      // loop is saved: if another write took the card out of pr-pronta during the read, nothing is marked and the next read with
-      // the PR ready returns them.
-      const itens = doDono.map((c) => `${c.local ? `${c.local} ` : ""}${textoDoComentario(c)} (${c.url})`);
-      const c = await devolver(card, "comentario", itens, "comentário seu na PR", naPR(card), assinaturaDaEtapa("comentario", doDono.map((x) => x.id)));
-      if (c) for (const x of doDono) await evento(banco, numero, "comentario-dono", dadosDoComentario(x));
+    // Moved outside the dashboard ("Update branch", a pushed suggestion): a reading of the new commit would never match the card's.
+    const nosso = commitDaPR(lidos), mudou = Boolean(nosso) && pr.sha !== nosso;
+    const guardar = (leitura) => guardarLeitura(numero, lidos, mudou ? { commit: nosso, conflito: "nao-sei", mudou } : { commit: pr.sha, ...leitura });
+    // The conflict comes before the tests: with one, GitHub does not start them, and the wait would look like a repo without tests.
+    const j = await conferirConflito(card, pr.sha);
+    if (j.estado === "conflito") {
+      await guardar({ conflito: j.estado });
+      // Merged or closed during the read: main has the card's own change.
+      if ((await ciclo.estadoDaPR(card.pr)) === "aberta" && !mandando.has(numero)) await devolverConflito(card, j, naPR(card));
       return;
     }
-    const runs = await github.runsDoCommit({ slug: alvo.slug, branch: pr.branch, sha: pr.sha });
-    if (!Array.isArray(runs)) return;
+    const { runs, testes } = await lerTestes(lidos, { slug: alvo.slug, branch: pr.branch, sha: pr.sha }, ms);
+    await guardar({ conflito: j.estado, testes });
+    if (!Array.isArray(runs) || mandando.has(numero)) return;
     const rerun = new Map(lidos.filter((e) => e.tipo === "ci-rerun" && e.dados?.sha === pr.sha).map((e) => [e.dados.id, e.dados.resultado]));
     const ci = avaliarCI({ runs, rerun, podeRodarDeNovo: rodarCiDeNovo });
     if (ci.acao === "rodar-de-novo") {
@@ -2629,7 +2732,10 @@ export function criarEsteira({
     }
     if (ci.acao !== "voltar") return;
     const logs = [];
-    for (const id of ci.ids) logs.push(await github.logDaFalha({ slug: alvo.slug, id }));
+    for (const id of ci.ids) {
+      const r = runs.find((x) => x.id === id);
+      logs.push(r.fora === undefined ? await github.logDaFalha({ slug: alvo.slug, id }) : `O teste "${r.nome}" falhou num serviço fora do GitHub Actions, e o log dele fica lá: ${r.fora}`);
+    }
     // Reading the log takes time: the PR merged or closed in between does not return the card.
     if ((await ciclo.estadoDaPR(card.pr)) !== "aberta" || mandando.has(numero)) return;
     if (!rodarCiDeNovo && !lidos.some((e) => e.tipo === "aviso" && e.dados?.texto === SEM_RERUN)) await anotar(numero, "aviso", { texto: SEM_RERUN });
@@ -2789,17 +2895,24 @@ export function criarEsteira({
     return c;
   }
 
-  async function mandarNaMain(numero) {
+  // `commit`: that of the PR the owner saw. Whoever calls gets the same rule, read from GitHub now: the screen may be old. A refusal is 409 with the
+  // sentence to show; a conflict is not: the card comes back already in the queue.
+  async function mandarNaMain({ numero, commit } = {}) {
     const card = await exigirEstado(numero, ["pr-pronta"], "Este card não está com a PR pronta.");
     const cliente = lerCliente(raiz);
     if (!podeMandarNaMain(card.repo, cliente.esteira)) throw erro(403, SEM_MAIN);
     if (mandando.has(card.numero)) throw erro(409, "Este card já está indo para a main.");
     mandando.add(card.numero);
     try {
-      const r = await naFase(card.numero, "main", () => ciclo.mandarNaPadrao({ conversa: card.conversa, cliente }));
+      const r = await naFase(card.numero, "main", async () => {
+        const j = await conferirEnvio(card, commit);
+        if (j.estado === "conflito") return { conflito: true, j };
+        const enviado = await ciclo.mandarNaPadrao({ conversa: card.conversa, cliente });
+        // Main moved between the check and the push.
+        return enviado?.conflito ? { conflito: true, j: await conferirConflito(card, commit) } : enviado;
+      });
       if (r?.conflito) {
-        // Main changed in the same place: the agent fixes it on its own and the owner sends again when the card is ready.
-        const c = await pedirAoDev(card, "dono", ["Ele tocou em Mandar na main, mas a main mudou no mesmo lugar e deu conflito. Resolva o conflito."]);
+        const c = await devolverConflito(card, r.j, naPR(card));
         if (!c) throw erro(409, MUDOU);
         await painelDiz(card, CONFLITO_NA_MAIN);
         return c;
@@ -2812,6 +2925,27 @@ export function criarEsteira({
       }
       return c ?? (await lerCard(banco, card.numero));
     } finally { mandando.delete(card.numero); }
+  }
+  // May this PR go to main now? Throws the refusal; returns the conflict read ("limpo", or "conflito" for the caller to return the card).
+  async function conferirEnvio(card, commit) {
+    const { numero } = card, lidos = await eventos(banco, numero), alvo = numeroDaPR(card.pr);
+    if (typeof commit !== "string" || !commit || commit !== commitDaPR(lidos)) throw erro(409, PR_MUDOU);
+    const pr = alvo && (await github?.lerPR(alvo));
+    if (pr && pr.estado !== "OPEN") throw erro(409, PR_FECHADA);
+    if (pr && pr.sha !== commit) throw erro(409, PR_MUDOU);
+    if (semDescartados(relevantesDoCommit({ card, lidos, ligadas: ligadasDe(card.agente), cabeca: commit }), descartadosDe(lidos)).length) throw erro(409, RELEVANTE_ABERTO);
+    const j = await conferirConflito(card, commit);
+    if (j.estado === "conflito") { await guardarLeitura(numero, lidos, { commit, conflito: j.estado }); return j; }
+    const { testes } = pr ? await lerTestes(lidos, { slug: alvo.slug, branch: pr.branch, sha: commit }, agora()) : { testes: estadoDosTestes({ runs: null }) };
+    await guardarLeitura(numero, lidos, { commit, conflito: j.estado, testes });
+    if (j.estado !== "limpo") throw erro(409, CONFLITO_SEM_LEITURA);
+    if (testes.estado === "vermelhos") lidasPR.delete(numero); // the watcher takes it to Dev on the next tick
+    if (!testes.pode) throw erro(409, TESTES_NAO_DEIXAM[testes.estado]);
+    // The push commits whatever is in the card folder: only what was tested and reviewed may be there.
+    if (!(await ciclo.soOCommit({ conversa: card.conversa, commit }))) throw erro(409, FORA_DA_PR);
+    // The reads take seconds: the card may have gone back to Dev meanwhile.
+    if ((await lerCard(banco, numero))?.estado !== "pr-pronta") throw erro(409, MUDOU);
+    return j;
   }
 
   // The repo the owner named (already through repoValido) against the server gh: it reaches and can push. The brain does not

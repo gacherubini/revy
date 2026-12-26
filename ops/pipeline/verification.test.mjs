@@ -60,6 +60,13 @@ test("correction only: Security comes back for a sensitive file, or if it failed
   assert.deepEqual(f.revisao, ["review", "seguranca"], "o que o projeto marcou como sensível também conta");
 });
 
+test("correction only with Review off: Security comes back to reread its open findings", async () => {
+  const lidos = [ev("seguranca", { commit: "a", spec: S, achados: [{ id: "S1", bloqueante: false }] }), ev("volta", { origem: "review" }), verde("b")];
+  const ligadas = { review: false, qa: true, seguranca: true };
+  assert.deepEqual((await falta(lidos, { ligadas })).revisao, ["seguranca"]);
+  assert.deepEqual((await falta([passou("seguranca", "a"), ...lidos.slice(1)], { ligadas })).revisao, [], "sem achado aberto, não volta");
+});
+
 test("became cuidadosa with check running or after: checks again", async () => {
   const card = { nivel: "cuidadosa" }, ligadas = { review: true, qa: false, seguranca: false };
   const nivel = ev("nivel", { de: "normal", para: "cuidadosa" }), comeco = ev("etapa", { etapa: "review", nova: true });
@@ -109,7 +116,7 @@ test("PR leftovers: only small ones of its commit, from review and security, wit
   assert.equal(conta(lidos), 3);
   assert.equal(sobrasDaPR(pronta, lidos, TODAS).commit, "b");
   assert.equal(conta([...lidos, ev("decisao", { achado: "R2", decisao: "descartar", local: "a.js:1", descricao: "R2" })]), 2);
-  assert.equal(conta([...lidos, verde("c"), ev("pr", { pr: "x", commit: "c" })]), 0, "o achado de um commit antigo não conta");
+  assert.equal(conta([...lidos, verde("c"), ev("pr", { pr: "x", commit: "c" })]), 1, "só o da Segurança, que ninguém deu como resolvido; o do Review vem de quem leu o commit novo");
   assert.equal(conta([...lidos.slice(0, 2), verde("b"), ev("pr", { pr: "x" })]), 3, "PR de antes de o commit ser gravado: o da checagem verde");
   for (const estado of ["na-fila", "fazendo", "travou", "feito", "conferir"]) assert.equal(conta(lidos, { ...pronta, estado }), 0, estado);
   assert.equal(conta([ev("pr", { pr: "x" })]), 0);

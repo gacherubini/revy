@@ -140,7 +140,7 @@ export async function eventos(banco, numero, { desde = 0 } = {}) {
 }
 
 // What weighs in an event and no list uses: the test output, the QA and Review texts, the worktree snapshot.
-const PESADOS = ["saida", "itens", "achados", "criterios", "foto", "comando", "perguntas", "respostas", "texto"];
+const PESADOS = ["saida", "itens", "achados", "daSeguranca", "criterios", "foto", "comando", "perguntas", "respostas", "texto"];
 // The events of several cards in a single query, without the heavy fields: Map from card number to its list (there is always one).
 // `tipos` applies to `numeros`; of the `soNivel` cards only `nivel` events come. `manter`: heavy fields the caller uses.
 export async function eventosDosCards(banco, numeros, tipos, { soNivel = [], manter = [] } = {}) {
