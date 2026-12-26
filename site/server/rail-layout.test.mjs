@@ -194,3 +194,32 @@ test('profile menu: opened by mouse, Esc closes and focus returns; with focus ou
   assert.equal(await p.locator('#eu-menu').isHidden(), true);
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'eu-botao');
 });
+
+test('? opens the shortcuts, Esc closes and focus returns; typed in a field it is only a character', { skip: !CHROME, timeout: 60000 }, async t => {
+  for (const [dark, width, height] of [[false, 1280, 900], [true, 1280, 900], [true, 390, 844]]) {
+    const p = await subir(t, { width, height }), dialog = p.locator('dialog.at');
+    const mistakes = []; p.on('pageerror', (e) => mistakes.push(e.message));
+    await p.evaluate((theme) => { document.documentElement.dataset.theme = theme; }, dark ? 'dark' : 'light');
+    if (width > 760) await p.focus('#sb-nova'); else await p.focus('#sb-abrir');
+    const before = await p.evaluate(() => document.activeElement.id);
+    await p.keyboard.press('?');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('section').count(), 5);
+    assert.match(await dialog.locator('dl > div').first().innerText(), /(Ctrl|⌘)\s*(Command)?\s*K\s*Nova conversa/);
+    assert.equal(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth), true, 'nothing scrolls sideways');
+    if (process.env.SHORTCUT_PHOTOS) await p.screenshot({ path: join(process.env.SHORTCUT_PHOTOS, `shortcuts-${dark ? 'dark' : 'light'}-${width}.png`) });
+    await p.keyboard.press('?');
+    assert.equal(await dialog.count(), 1, 'a second ? does not open another');
+    await p.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await p.evaluate(() => document.activeElement.id), before);
+    assert.deepEqual(mistakes, []);
+  }
+  const p = await subir(t);
+  await p.goto(new URL(p.url()).origin + '/memoria');
+  await p.locator('#mem-novo:enabled').waitFor();
+  await p.locator('#mem-novo').pressSequentially('tudo certo?');
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator('#mem-novo').inputValue(), 'tudo certo?');
+  assert.equal(await p.locator('dialog.at').count(), 0);
+});
