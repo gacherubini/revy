@@ -225,6 +225,14 @@ Para usar o seu próprio endereço, preencha `REVY_GOOGLE_ENTRADA` e `REVY_GOOGL
 
 ## Dia a dia
 
+Esqueceu a senha do painel? Redefina na pasta do motor:
+
+```sh
+docker compose exec revy revy senha
+```
+
+Ele pede uma senha nova, duas vezes, sem mostrar o que você digita. A senha nova vale no próximo login.
+
 ```sh
 docker compose stop             # para; os dados ficam
 docker compose up -d            # liga
