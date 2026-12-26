@@ -1164,7 +1164,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             if (!eu) throw erro(503,'Nenhum dono cadastrado em config/pessoas.json.');
             const registro = lerPessoas(raiz)[eu] ?? {};
             resposta.setHeader('Cache-Control','no-store');
-            return json(200,{...lerPerfil(raiz,eu),...preferenciasDe(raiz,eu),idioma:idioma(),...(ehDono() && {fuso:fusoDe(raiz)}),papel:registro.dono === true ? 'dono' : 'colaborador',...perfilExtra(eu,registro),temSenha:Object.hasOwn(lerSenhas(raiz),eu),...(semSenhaDe(eu) && {semSenha:true}),...(ehDono() && googleDoPerfil(eu,pedido)),minSenha:MIN_SENHA,...(contasClaudeLigado() && ehDono() && {contasClaude:{padrao:lerContas(raiz).padrao,contas:await claudeCode.contas()}}),...(vozLigada() && ehDono() && {voz:{ajustes:lerVozDoCliente(raiz) ?? normalizarVoz(AJUSTES_PADRAO),opcoes:opcoesDaVoz()}}),csrf});
+            return json(200,{...lerPerfil(raiz,eu),...preferenciasDe(raiz,eu),idioma:idioma(),...(ehDono() && {fuso:fusoDe(raiz)}),papel:registro.dono === true ? 'dono' : 'colaborador',...perfilExtra(eu,registro),temSenha:Object.hasOwn(lerSenhas(raiz),eu),...(semSenhaDe(eu) && {semSenha:true}),...(ehDono() && googleDoPerfil(eu,pedido)),minSenha:MIN_SENHA,...(contasClaudeLigado() && ehDono() && {contasClaude:{padrao:lerContas(raiz).padrao,contas:await claudeCode.contas()}}),...(vozLigada() && ehDono() && {voz:{ajustes:lerVozDoCliente(raiz) ?? normalizarVoz(AJUSTES_PADRAO),opcoes:opcoesDaVoz(),falta:voz.estado().falta}}),csrf});
           }
           // "Your week": only the conversations of who is in the session, and only of agents the person still uses.
           if (caminho === '/api/perfil/semana') {

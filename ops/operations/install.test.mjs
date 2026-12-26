@@ -585,6 +585,9 @@ test("running again neither erases nor regenerates: .env, cliente.json and edite
   const { ws, dep } = bancada(t);
   await instalar({ workspace: ws }, dep());
   writeFileSync(join(ws, "SOUL.md"), "meu tom\n");
+  // An installation from before a module came on by default: running the installer again (which is also the repair) doesn't turn it on.
+  const cliente = join(ws, "config", "cliente.json");
+  writeFileSync(cliente, JSON.stringify({ ...JSON.parse(readFileSync(cliente, "utf8")), modulos: { pessoas: true } }));
   const arquivos = [".env", "config/cliente.json", "config/pessoas.json", "config/identidade-git.json", "SOUL.md"];
   const ler = () => arquivos.map((a) => readFileSync(join(ws, a), "utf8"));
   const antes = ler();

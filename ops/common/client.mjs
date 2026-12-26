@@ -15,7 +15,8 @@
 // read-only repo, and any valid `owner/name` that the person's gh/git can clone.
 // `esperarTestes: true` (channel `main`, separate folders): the commit only goes out with `testes.yml` green on GitHub, without the 10 min wait.
 // `voltarSozinho: true` (separate folders): a deploy that takes down the dashboard or the gateway rolls back to the previous commit. ops/operations/deploy.mjs.
-// `modulos` turns on the phase 2 pieces, one by one ({ "pessoas": true }); anything not there, or not true, stays off.
+// `modulos` turns on the phase 2 pieces, one by one ({ "pessoas": true }); anything not there, or not true, stays off. A new workspace
+// starts with the ones in templates/workspace/config/cliente.json; an existing file is never completed from there.
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { registrarErro } from "./errors.mjs";

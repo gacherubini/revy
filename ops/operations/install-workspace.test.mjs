@@ -28,7 +28,7 @@ const CLIENTE_DA_SPEC = {
   terminal: false,
   ocultar: ["tela", "whatsapp", "telegram"],
   esteira: { donosMain: [], orgsBarradas: [], qaBarrado: [] },
-  modulos: { pessoas: true, memoriaProjetos: true, entrevista: true, promocaoMemoria: true, contasClaude: true, desenvolvedor: true, rotinas: true, telegramAgentes: true, subagentes: true },
+  modulos: { pessoas: true, memoriaProjetos: true, entrevista: true, promocaoMemoria: true, contasClaude: true, desenvolvedor: true, rotinas: true, telegramAgentes: true, subagentes: true, voz: true, rotinasEvento: true, guardarSkill: true },
 };
 const IDENTIDADE = { nome: "José da Silva", email: "jose@exemplo.com" };
 
@@ -355,7 +355,7 @@ test("instalacao.json notes workspace, owner and names written in cliente.json; 
 });
 
 test("own-names advice brings template's whole cliente.json, with local: true, so install stays local", () => {
-  assert.equal(COMO_TER_NOMES_PROPRIOS, 'grave no config/cliente.json dele {"nome":"Ana","idioma":"en","fuso":null,"local":true,"perfil":"ana","prefixoUnits":"ana-","rotuloMac":"dev.ana.","projetoBanco":"ana-banco","pastaDados":".local/share/ana","canalMotor":"estavel","terminal":false,"ocultar":["tela","whatsapp","telegram"],"esteira":{"donosMain":[],"orgsBarradas":[],"qaBarrado":[]},"modulos":{"pessoas":true,"memoriaProjetos":true,"entrevista":true,"promocaoMemoria":true,"contasClaude":true,"desenvolvedor":true,"rotinas":true,"telegramAgentes":true,"subagentes":true}}, trocando "ana" por um nome só seu');
+  assert.equal(COMO_TER_NOMES_PROPRIOS, 'grave no config/cliente.json dele {"nome":"Ana","idioma":"en","fuso":null,"local":true,"perfil":"ana","prefixoUnits":"ana-","rotuloMac":"dev.ana.","projetoBanco":"ana-banco","pastaDados":".local/share/ana","canalMotor":"estavel","terminal":false,"ocultar":["tela","whatsapp","telegram"],"esteira":{"donosMain":[],"orgsBarradas":[],"qaBarrado":[]},"modulos":{"pessoas":true,"memoriaProjetos":true,"entrevista":true,"promocaoMemoria":true,"contasClaude":true,"desenvolvedor":true,"rotinas":true,"telegramAgentes":true,"subagentes":true,"voz":true,"rotinasEvento":true,"guardarSkill":true}}, trocando "ana" por um nome só seu');
 });
 
 test("same workspace with other case: same on Windows, another on Linux", (t) => {
