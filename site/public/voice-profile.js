@@ -27,8 +27,8 @@ function lado(rotulo, nome, itens, marcado, tipo = 'radio') {
   return linhaDe(rotulo, grupo);
 }
 
-// `ctx`: { dados: { ajustes, opcoes }, pedir(route, body), antes: node before which the section enters, avisar(text): the notice (toast)
-// of success }. The `voz-msg` line, in popup, is for errors.
+// `ctx`: { dados: { ajustes, opcoes, falta }, pedir(route, body), antes: node before which the section enters, avisar(text): the notice (toast)
+// of success }. The `voz-msg` line, in popup, is for errors. Without the Gemini key the line only says what voice needs.
 export function montarVoz({ dados, pedir, antes, avisar = () => {} }) {
   let { ajustes } = dados; const opcoes = Object.fromEntries(Object.entries(dados.opcoes).map(([k, lista]) => [k, traduzir(lista)]));
   const secao = el('div', 'bloco'); secao.id = 'voz-bloco';
@@ -37,6 +37,11 @@ export function montarVoz({ dados, pedir, antes, avisar = () => {} }) {
   const resumo = el('p', 'estado'); resumo.id = 'voz-resumo'; titulo.append(h, resumo);
   const abrir = el('button', null, tx('Editar')); abrir.type = 'button'; abrir.id = 'voz-editar'; abrir.setAttribute('aria-haspopup', 'dialog'); abrir.setAttribute('aria-describedby', 'voz-perfil-titulo');
   linha.innerHTML = '<svg class="linha-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  if (dados.falta?.includes('GEMINI_API_KEY')) {
+    resumo.textContent = tx('Para usar, ponha uma chave do Gemini no .env do servidor (GEMINI_API_KEY) e reinicie o gateway e o painel.');
+    linha.append(titulo); secao.append(linha); antes.before(secao);
+    return secao;
+  }
   linha.append(titulo, abrir);
   const form = el('form', 'voz-form'); form.id = 'voz-form';
   const janela = el('dialog', 'voz-janela'); janela.id = 'voz-janela'; janela.setAttribute('aria-labelledby', 'voz-janela-titulo');

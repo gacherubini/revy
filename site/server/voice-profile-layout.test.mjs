@@ -27,7 +27,9 @@ function aoFim(t, limpar) {
   limpezas.get(t).push(limpar);
 }
 
-async function subir(t, { modulos = { voz: true }, voz } = {}) {
+// Invented keys: with them the line has Edit; without the Gemini one it only says what voice needs.
+const CHAVES = { GEMINI_API_KEY: 'chave-falsa-teste', OPENCLAW_GATEWAY_TOKEN: 'token-falso' };
+async function subir(t, { modulos = { voz: true }, voz, env = CHAVES } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'voz-perfil-')); aoFim(t, () => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos, ...(voz && { voz }) }));
@@ -35,7 +37,7 @@ async function subir(t, { modulos = { voz: true }, voz } = {}) {
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const conversas = { donaDe: async () => null, registrar: async () => ({}), listar: async () => [] };
   const push = { avisar: async () => ({}), chavePublica: () => 'k' };
-  const s = criarServidor({ raiz, senha: 'x', agora: () => T, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, uso: { listar: async () => [] }, conversas, push, env: {} });
+  const s = criarServidor({ raiz, senha: 'x', agora: () => T, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, uso: { listar: async () => [] }, conversas, push, env });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); aoFim(t, () => { s.closeAllConnections(); return new Promise((ok) => s.close(ok)); });
   return { raiz, url: `http://127.0.0.1:${s.address().port}` };
 }
@@ -125,6 +127,17 @@ test('owner: out-of-rule name shows section error and writes nothing', sem, asyn
   await r.p.waitForFunction(() => document.querySelector('#voz-msg').classList.contains('erro'));
   assert.match(await r.p.locator('#voz-msg').textContent(), /letras, espaço e hífen/);
   assert.equal(JSON.parse(await readFile(join(r.raiz, 'config', 'cliente.json'), 'utf8')).voz.nome, 'Jarvis');
+});
+
+test('without the Gemini key: one line says what voice needs, with no button and no form', sem, async (t) => {
+  for (const largura of [1440, 390]) {
+    const r = await abrir(t, { env: { OPENCLAW_GATEWAY_TOKEN: 'token-falso' }, largura });
+    await r.p.locator('#voz-resumo').waitFor();
+    assert.equal(await r.p.locator('#voz-resumo').textContent(), 'Para usar, ponha uma chave do Gemini no .env do servidor (GEMINI_API_KEY) e reinicie o gateway e o painel.');
+    assert.equal(await r.p.locator('#voz-bloco button, #voz-janela').count(), 0);
+    assert.ok(await semRolagem(r.p));
+    await foto(r.p, `perfil-voz-sem-chave-${largura}.png`);
+  }
 });
 
 test('390 px phone: no side scroll, summary and form', sem, async (t) => {

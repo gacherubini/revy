@@ -5103,6 +5103,7 @@ function aoFecharDaVoz(motivo, { pendente } = {}) {
 function ligarVoz(dados) {
   if (!dados.voz) return;
   if (voz) { voz.atualizar(dados.voz); return; }
+  if (dados.voz.falta?.includes('GEMINI_API_KEY')) return; // without the Gemini key there is no Speak button: Settings says what voice needs
   import('./voice-screen.js').then(m => {
     voz = m.montarVoz({
       estado: dados.voz, pedir, conversaAtual: () => conversa, csrf: () => csrf, aoErro: erroDoChat,

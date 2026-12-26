@@ -19,7 +19,7 @@ The code and the commits use Portuguese words for the product's concepts. One li
 | **proposta** | proposal | A change to the brain suggested by the agent; it only goes in after a "yes". | `ops/company/queue.mjs` |
 | **"sim"** | "yes" | The owner's approval before an action with an effect outside the chat. | `ops/approval/approval.mjs` |
 | **rotina** | routine | A scheduled task the agent runs on time. | `ops/approval/routines.mjs` |
-| **módulo** | module | A piece you turn on in `modulos` in `config/cliente.json`; off by default. | `ops/common/client.mjs` |
+| **módulo** | module | A piece you turn on in `modulos` in `config/cliente.json`; off by default. A new workspace starts with the ones in the template on. | `ops/common/client.mjs` |
 | **esteira** | pipeline | The Developer agent's line from request to PR. | `ops/pipeline/` |
 | **card** | card | A request inside the pipeline, with a number, a state and an event log. | `ops/pipeline/cards.mjs` |
 | **repo do card** | card's repo | The GitHub `owner/name` the card works on: it comes from the request or the repo question, never from a list; fixed once chosen. | `ops/pipeline/pipeline.mjs` |

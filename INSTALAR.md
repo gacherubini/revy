@@ -254,11 +254,13 @@ ou um OpenClaw seu em `~/.openclaw-revy`:
   "terminal": false,
   "ocultar": ["tela", "whatsapp", "telegram"],
   "esteira": { "donosMain": [], "orgsBarradas": [], "qaBarrado": [] },
-  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true }
+  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true, "voz": true, "rotinasEvento": true, "guardarSkill": true }
 }
 ```
 
 - Uma pasta só com esse arquivo conta como vazia.
+- `voz`, `rotinasEvento` e `guardarSkill` nascem ligados. A voz só aparece com `GEMINI_API_KEY` no `.env` do
+  workspace. O que cada um faz: "Ligados desde o começo", em [docs/arquitetura.md](docs/arquitetura.md).
 - O perfil fica em `~/.openclaw-ana`, os serviços são `ana-gateway` e os outros, e o banco é `ana-banco`.
 - Depois de instalado, um nome só muda depois de um `--desinstalar`. O `projetoBanco` nem assim.
 - Um segundo brain no mesmo computador precisa de outro clone do motor: um motor instala um workspace só.

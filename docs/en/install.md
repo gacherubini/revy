@@ -262,11 +262,14 @@ person already has something of theirs in `~/.openclaw-revy`:
   "terminal": false,
   "ocultar": ["tela", "whatsapp", "telegram"],
   "esteira": { "donosMain": [], "orgsBarradas": [], "qaBarrado": [] },
-  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true }
+  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true, "voz": true, "rotinasEvento": true, "guardarSkill": true }
 }
 ```
 
 - A folder with only this file counts as empty.
+- `voz` (voice), `rotinasEvento` (routines that run when something happens) and `guardarSkill` (the offer to save a skill) start on.
+  Voice only shows with `GEMINI_API_KEY` in the workspace's `.env`. What each one does: "On from the
+  start", in [architecture.md](architecture.md).
 - The profile lives in `~/.openclaw-ana`, the services are `ana-gateway` and so on, and the database is `ana-banco`.
 - Once installed, a name only changes after `--desinstalar`. `projetoBanco` not even then.
 - A second installation on the same computer needs another clone of the engine: one engine installs one workspace.

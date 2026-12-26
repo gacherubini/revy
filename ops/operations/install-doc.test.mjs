@@ -77,3 +77,11 @@ test("docs/en/install.md brings same commands and codes as INSTALAR.md", () => {
   assert.deepEqual(blocos(ingles), blocos(texto));
   for (const [nome, codigo] of Object.entries(SAIDA)) if (codigo >= 10) assert.match(ingles, new RegExp("`" + codigo + "`"), nome);
 });
+
+test("both guides show a new workspace's modules, the same as the template", () => {
+  const { modulos } = JSON.parse(readFileSync(join(raizDoMotor(), "templates", "workspace", "config", "cliente.json"), "utf8"));
+  for (const guia of ["INSTALAR.md", "docs/en/install.md"]) {
+    const json = /```json\n(\{\n {2}"nome": "Ana"[\s\S]*?)```/.exec(readFileSync(join(raizDoMotor(), guia), "utf8"))[1];
+    assert.deepEqual(JSON.parse(json).modulos, modulos, guia);
+  }
+});

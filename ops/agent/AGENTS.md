@@ -52,7 +52,7 @@ A ligação com o **gateway OpenClaw**: quem gera a config dele, quais agentes e
   `ops/company/skill-in-conversation.mjs`. O que o plugin ainda decide: a marca da oferta de skill (grava no `reply_payload_sending`, vira `desde` em
   `tratarMensagem`), o filtro de propostas do `after_tool_call` (só as de menos de 2 min desta conversa), `skillsPendentes` e quais resumos já foram vistos.
   Também monta, no `before_prompt_build`, a regra de guardar como skill (`skill-offer.mjs`), só com o módulo `guardarSkill`.
-- `skill-offer.mjs`: módulo `guardarSkill` (desligado por padrão). `regraDaOferta(pessoa, idioma)` é o texto da regra, `fraseDaOferta(idioma)` a pergunta,
+- `skill-offer.mjs`: módulo `guardarSkill` (ligado na instalação nova; sem a linha no `config/cliente.json`, desligado). `regraDaOferta(pessoa, idioma)` é o texto da regra, `fraseDaOferta(idioma)` a pergunta,
   `OFERTA_RE` acha a oferta num texto, nas duas línguas, `conversaComPessoa` diz "painel" | "telegram" ou null (job, cron, heartbeat, delegação, rotina, WhatsApp).
   Reflexão, perfis `skills-*` e prompt com o PREAMBULO de crons ficam fora, no plugin. Puro, sem I/O.
 - `helpers.mjs`: regra dos ajudantes (módulo `subagentes`, `docs/arquitetura.md`): `decidir` diz se a tool passa
