@@ -16,6 +16,7 @@
     "Já tenho um painel do Revy Agents rodando num servidor (VPS) e quero abrir por aqui.": "I already have a Revy Agents dashboard running on a server (VPS) and want to open it here.",
     "Onde está o seu Revy Agents?": "Where is your Revy Agents?",
     "Cole o endereço do seu painel, o mesmo que você abre no navegador.": "Paste your dashboard's address, the same one you open in the browser.",
+    "Endereço do painel": "Dashboard address",
     "painel.suaempresa.com.br": "panel.yourcompany.com",
     "Abrir": "Open",
     "Vamos criar o seu Revy Agents": "Let's create your Revy Agents",

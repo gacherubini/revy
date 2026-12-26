@@ -81,6 +81,18 @@ test("forms: typed stays, on-screen error switches along", { skip: !CHROME, time
   assert.equal(await r.p.locator("#endereco").getAttribute("placeholder"), "painel.suaempresa.com.br");
 });
 
+test("address field: name and description for screen readers, in both languages", { skip: !CHROME, timeout: 60000 }, async (t) => {
+  const { p, erros } = await abrir(t, "first");
+  const field = (name) => p.getByRole("textbox", { name, exact: true });
+  const described = (name) => field(name).evaluate((e) => document.getElementById(e.getAttribute("aria-describedby"))?.textContent);
+  assert.equal(await described("Endereço do painel"), "Cole o endereço do seu painel, o mesmo que você abre no navegador.");
+  await p.locator(".idioma label", { hasText: "English" }).click();
+  assert.equal(await described("Dashboard address"), "Paste your dashboard's address, the same one you open in the browser.");
+  await p.locator(".idioma label", { hasText: "Português" }).click();
+  assert.equal(await field("Endereço do painel").count(), 1);
+  assert.deepEqual(erros, []);
+});
+
 test("choice does not touch rest of screen, at usual and smallest window", { skip: !CHROME, timeout: 60000 }, async (t) => {
   for (const nome of ["mode", "first", "local"]) for (const [largura, altura] of [[1280, 820], [380, 500]]) for (const idioma of ["pt", "en"]) {
     const { p } = await abrir(t, nome, { idioma, largura, altura });
