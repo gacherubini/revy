@@ -38,3 +38,8 @@ Palavras em português que o código e os commits usam. Uma linha cada; o detalh
 | **bot do agente** | Bot próprio de um agente no Telegram, ligado pelo token no Configurar (módulo `telegramAgentes`); a Revy segue no bot principal. | `ops/agent/agents.mjs` |
 | **canal** | Telegram, WhatsApp ou painel; por onde a pessoa fala. | `ops/channel/` |
 | **aprende com você** | Chave do agente (`aprende`): ele anota sozinho preferências da pessoa, com a linha "Anotei: ..." na conversa. | `ops/company/preferences.mjs` |
+| **trilho** | A faixa que ordena conversas e aprovações numa tela. | `ops/files/` |
+| **sino** | O controle de notificações. | `ops/files/` |
+| **fato** | Um evento registrado, mostrado na linha do tempo. | `ops/files/` |
+| **fila** | A lista de aprovações ou trabalhos pendentes. | `ops/files/` |
+| **personagem** | A figura ilustrada que representa um agente na tela. | `ops/files/` |
