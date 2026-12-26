@@ -998,6 +998,17 @@ test("Developer: a cliente.json written before installing with the terminal on i
   }
 });
 
+test("Developer: a cliente.json written before installing without the terminal key is not an answer: it asks, and nobody to answer keeps it off", async (t) => {
+  for (const [visivel, dito, vezes, ligado] of [[true, "n", 1, false], [true, "", 1, true], [false, null, 0, false]]) {
+    const b = bancada(t), q = perguntado(dito);
+    mkdirSync(join(b.ws, "config"), { recursive: true });
+    const { terminal: _, ...semChave } = JSON.parse(readFileSync(join(raizDoMotor(), "templates/workspace/config/cliente.json"), "utf8"));
+    writeFileSync(join(b.ws, "config", "cliente.json"), JSON.stringify(semChave));
+    await ateOFim(b, {}, { terminal: true, visivel, perguntar: q.perguntar });
+    assert.deepEqual([q.vezes.length, cliente(b.ws).terminal], [vezes, ligado]); assert.equal(b.linhas.at(-1) === DESLIGADO, !ligado);
+  }
+});
+
 test("command line: --desenvolvedor accepts yes and no in both languages; empty or anything else is wrong usage", async (t) => {
   for (const [valor, ligado] of [["sim", true], ["yes", true], ["nao", false], ["no", false]]) {
     const b = bancada(t);

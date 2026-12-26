@@ -87,23 +87,26 @@ const SIM = ["", "s", "sim", "y", "yes"], NAO = ["n", "nao", "não", "no"], VEZE
 const simOuNao = (texto) => { const r = String(texto).trim().toLowerCase(); return SIM.includes(r) ? true : NAO.includes(r) ? false : null; };
 
 // On a new installation the person decides about the Developer, once: the flag brings their answer, otherwise the question on the screen. Yes turns on the
-// terminal and the Developer module (its tasks chat is already on without a key). With nobody to answer, what the template has stays: off.
+// terminal and the Developer module (its tasks chat is already on without a key). With nobody to answer it is off, and written: a file without the key
+// counts as on (ops/common/client.mjs), and that is not an answer.
 async function escolherDesenvolvedor(ws, { nova, desenvolvedor, visivel, perguntar = perguntarNaTela, log }) {
   if (!nova) {
     if (desenvolvedor !== undefined && desenvolvedor !== (lerCliente(ws).terminal === true)) log("o --desenvolvedor só vale na primeira instalação: não mudei a escolha deste workspace");
     return;
   }
+  const escrito = lerJson(join(ws, "config", "cliente.json"));
   let resposta = desenvolvedor ?? null;
   // A cliente.json the person wrote before installing, already with the terminal on, is an answer.
-  if (resposta === null && lerCliente(ws).terminal !== true && visivel) {
+  if (resposta === null && escrito?.terminal === true) return;
+  if (resposta === null && visivel) {
     for (let i = 0; i < VEZES && resposta === null; i++) {
       const dito = await perguntar(PERGUNTA_DO_DESENVOLVEDOR);
       if (dito == null) break;
       resposta = simOuNao(dito);
     }
   }
-  if (resposta === null) return;
-  gravarTerminal(ws, resposta, resposta ? { modulos: { ...lerJson(join(ws, "config", "cliente.json")).modulos, desenvolvedor: true } } : {});
+  if (resposta === null && escrito?.terminal === false) return;
+  gravarTerminal(ws, resposta === true, resposta ? { modulos: { ...escrito?.modulos, desenvolvedor: true } } : {});
 }
 
 // Template workspace, git, owner, installation state, .env and first commit. Returns the owner and ports.
