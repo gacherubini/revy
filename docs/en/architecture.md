@@ -23,7 +23,8 @@ Timer (routines)        ─► ops/operations/timer.mjs ──► gateway      �
 - **Claude Code.** `site/server/claude-code.mjs` brings together sign-in, repo, worktree (`cycle.mjs`), permissions and
   `execution.mjs`. It only runs the official `claude` binary, on the owner's subscription.
 - **Developer on Telegram.** The owner's message to a pipeline agent's bot doesn't reach the gateway's model: the plugin hands
-  it to the dashboard over loopback, which moves the card. A new card only opens after the owner's "yes"
+  it to the dashboard over loopback, which moves the card it points to. Anything else is a chat that reads, answers and creates tasks;
+  what only the owner may confirm comes with a button. With `esteira.chat: false` a new card only opens after the owner's "yes"
   (`ops/channel/telegram-dashboard.mjs`, `ops/channel/card-proposal.mjs`).
 - **Tools.** The `brain` MCP per person (`ops/company/brain-mcp.mjs`: read, search, propose), Composio
   (`ops/connections/composio-mcp.mjs`), the browser (`ops/connections/browser-mcp.mjs`) and the workspace's own MCPs

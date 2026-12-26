@@ -27,7 +27,8 @@ Timer (rotinas) ──────► ops/operations/timer.mjs ──► gateway
   novo a cada subida em `estado/canal-interno.json`; `ops/channel/telegram-dashboard.mjs`). O painel (`site/server/telegram-dashboard.mjs`)
   toca o card pelas rotas da esteira quando a mensagem aponta um (`#N`, "novo pedido:", parar/retomar/aprovar e resposta à
   pergunta do card em foco, mensagem ao card em foco com etapa rodando; foco em `estado/telegram-cards.json`) ou roda o turno da
-  Prospecção no Claude Code, na conversa do dia "Telegram". O resto é conversa com o Dev no gateway: para pedido de trabalho ele
+  Prospecção no Claude Code, na conversa do dia "Telegram". O resto é conversa com o Dev no gateway, que lê, responde e cria as tarefas
+  com as ferramentas `tarefa_*`; o que só o dono confirma sai com botão (`ops/pipeline/tasks-tools.mjs`). Com `esteira.chat: false`, ele
   escreve um bloco `card`, o plugin o troca pela pergunta fixa e guarda a proposta, e só o "sim" do dono na mensagem seguinte
   abre o card (`ops/channel/card-proposal.mjs`, 30 min). Os avisos do card saem pelo bot do agente do card quando ele tem um
   (`ops/pipeline/notices.mjs`). Colaborador, outro agente ou o painel fora do ar: segue o gateway, como antes.
