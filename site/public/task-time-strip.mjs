@@ -17,7 +17,7 @@ const WHAT = {
   'fix-review': tx('Corrigiu o que a revisão achou'), 'fix-qa': tx('Corrigiu o que o teste achou'), 'fix-tests': tx('Corrigiu os testes'), fix: tx('Fez o que você pediu'),
   review: tx('Revisou o código'), 'review-ok': tx('Aprovou'), 'review-back': tx('Achou algo e devolveu'), qa: tx('Testou como um usuário'), 'qa-ok': tx('Aprovou'), 'qa-back': tx('Achou um problema e devolveu'),
   approval: tx('O plano esperou o seu sim'), answer: tx('Esperou a sua resposta'),
-  queue: tx('Na fila'), paused: tx('Parado por você'), limit: tx('Esperando o limite de uso voltar'), stuck: tx('Parado, esperando você retomar'), crash: tx('Interrompido'),
+  queue: tx('Na fila'), paused: tx('Parado por você'), limit: tx('Esperando o limite de uso voltar'), stuck: tx('Parado, esperando você retomar'), crash: tx('Interrompido'), turn: tx('Esperou a vez de testar'),
 };
 const WAITING = { approval: tx('O plano espera o seu sim'), answer: tx('Esperando a sua resposta') };
 
@@ -73,12 +73,13 @@ export function createTimeStrip() {
     [...track.children].forEach((b, k) => { b.classList.toggle('chosen', k === i); b.classList.toggle('ahead', Boolean(timer) && k > i); });
     place();
   }
-  // Puts the character on the chosen block and the text on the side with room.
+  // Puts the character on the chosen block and the text on the side with room. Without a character (`so`), the text starts at the block's edge.
   function place() {
     const b = track.querySelector('.chosen'), width = track.clientWidth;
     if (!b || !width) return;
-    const x = b.offsetLeft - track.offsetLeft + b.offsetWidth / 2, half = who.offsetWidth / 2;
-    stage.style.setProperty('--x', `${Math.round(Math.max(half, Math.min(width - half, x)))}px`);
+    const x = b.offsetLeft - track.offsetLeft + b.offsetWidth / 2, half = who.offsetWidth / 2, alone = !who.firstChild;
+    stage.style.setProperty('--x', `${Math.round(alone ? x : Math.max(half, Math.min(width - half, x)))}px`);
+    stage.style.setProperty('--meia', `${b.offsetWidth / 2}px`); stage.classList.toggle('so', alone);
     stage.classList.toggle('left', x > width * 0.56);
   }
   new ResizeObserver(place).observe(track);

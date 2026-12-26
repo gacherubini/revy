@@ -1147,6 +1147,10 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 .cv-cartao.bt .cv-cartao-frase{flex:none;overflow:visible;color:inherit}
 .bt-etq{color:var(--muted);font-weight:500}
 .bt-brilho{background:linear-gradient(100deg,var(--ink) 40%,color-mix(in srgb,var(--ink) 30%,var(--bg)) 50%,var(--ink) 60%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:bt-luz 2.6s linear infinite}
+/* waiting for its turn to test: the whole reason shows, on as many lines as it takes */
+.cv-cartao.bt.na-vez .bt-frase{overflow:visible;white-space:normal;font-weight:450;letter-spacing:0}
+.cv-cartao.bt.na-vez .bt-brilho{animation:none;background:none;color:inherit!important}
+.cv-cartao.bt.na-vez .bt-frase .cv-cartao-frase{flex:0 1 auto;min-width:0;white-space:normal}
 .bt-chev{flex:none;width:calc(15*var(--u));height:calc(15*var(--u));color:var(--muted);transition:transform .2s var(--mola)}
 .bt>.cv-cartao-passos[open]>summary .bt-cabeca>.bt-chev,.bt-grupo[open]>summary>.bt-chev,.bt-pensamento[open]>summary>.bt-chev,.cv-passo-saida[open]>summary>.bt-chev{transform:rotate(90deg)}
 .bt-det{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(12.5*var(--u)) var(--mono);color:var(--muted)}

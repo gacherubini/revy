@@ -23,7 +23,7 @@
 
 .ta-topo{flex:none;display:flex;flex-direction:column;gap:10px;max-height:46%;padding:16px 24px 18px;overflow:hidden auto}
 .ta-l1{display:flex;align-items:center;gap:6px;min-height:36px}
-.ta-quem{flex:1;display:flex;align-items:center;gap:7px;min-width:0;color:var(--muted);font-size:14px;white-space:nowrap}.ta-quem b{flex:none;color:var(--ink);font-weight:600}.ta-quem span:last-child{overflow:hidden;text-overflow:ellipsis}
+.ta-quem{flex:1;display:flex;align-items:center;gap:7px;min-width:0;color:var(--muted);font-size:14px;white-space:nowrap}.ta-quem b{flex:none;color:var(--ink);font-weight:600}.ta-quem span:last-child{overflow:hidden;text-overflow:ellipsis}.ta-quem.na-vez{white-space:normal}.ta-quem .tf-motivo b{font-weight:650}
 .tarefa .ta-ico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;color:var(--muted)}.tarefa .ta-ico:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--ink)}.ta-ico:last-child{margin-right:-8px}
 .tarefa h2{font:650 22px/1.25 var(--font-display);letter-spacing:-.025em;overflow-wrap:anywhere}
 .ta-repo{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}.ta-repo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -105,6 +105,7 @@
 .ts-who.hop{animation:ts-hop .34s ease-out}@keyframes ts-hop{40%{transform:translateY(-12px)}}
 .ts-say{position:absolute;bottom:6px;left:calc(var(--x) + 40px);width:min(290px,100% - var(--x) - 40px);font-size:14px;line-height:1.3}.ts-say>*{display:block}.ts-say b{font:700 16px/1.3 var(--font-body)}
 .ts-stage.left .ts-say{left:auto;right:calc(100% - var(--x) + 40px);width:min(290px,var(--x) - 40px);text-align:right}
+.ts-stage.so .ts-say{left:calc(var(--x) - var(--meia));width:min(290px,100% - var(--x) + var(--meia))}.ts-stage.so.left .ts-say{left:auto;right:calc(100% - var(--x) - var(--meia));width:min(290px,var(--x) + var(--meia))}
 .ts-track{display:flex;gap:3px;height:36px;border-radius:8px;cursor:pointer;touch-action:pan-y}.ts-track.many{gap:1px}.tarefa .ts-track:focus-visible{outline-offset:6px}
 .ts-track>span{flex:var(--g,1) 1 0px;min-width:4px;border-radius:6px;background:var(--td,var(--line-forte))}.ts-track.many>span{min-width:1px}
 .ts-track>.ts-idle{background:var(--line)}
@@ -130,7 +131,7 @@
   .ta-fotos{grid-template-columns:repeat(2,minmax(0,1fr))}.ta-visor-foto{padding:0 12px 84px}.ta-seta{top:auto;bottom:20px;translate:none}.ta-seta.antes{left:calc(50% - 60px)}.ta-seta.depois{right:calc(50% - 60px)}
   .ta-num{grid-template-columns:repeat(2,minmax(0,1fr))}.ta-trilha{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 0}
   .ta-sobra>div{flex:1 0 100%}.tarefa .ta-sobra .ta-bt{flex:1 1 0}.tarefa .ta-atalhos .ta-link{display:inline-flex;align-items:center;min-height:44px}
-  .ts-stage{height:138px}.ts-say,.ts-stage.left .ts-say{top:4px;right:0;bottom:auto;left:0;width:auto;text-align:left;font-size:15px}
+  .ts-stage{height:138px}.ts-stage.so{height:72px}.ts-stage .ts-say,.ts-stage.left .ts-say,.ts-stage.so .ts-say,.ts-stage.so.left .ts-say{top:4px;right:0;bottom:auto;left:0;width:auto;text-align:left;font-size:15px}
   .tarefa .ts-replay{flex:none;min-height:44px;padding-inline:16px}.tarefa .ts-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 6px}.ts-roles li{gap:7px}.ts-face{width:30px;height:30px}.ts-face .tf-rosto{--t:30px!important}.ts-face i{width:26px;height:26px}
   .ta-duas{grid-template-columns:minmax(0,1fr)}.ta-duas>div+div>h3{margin-top:18px}.tarefa .ta-bt{flex:1 1 auto;min-height:44px}.tf-menu :is(button,a){min-height:44px}.ta-campo{font-size:16px}
 }

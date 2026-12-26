@@ -28,6 +28,7 @@ The code and the commits use Portuguese words for the product's concepts. One li
 | **volta** | loop | One Dev + check cycle (or QA, review) inside the card. | `ops/pipeline/brakes.mjs` |
 | **freios** | brakes | Limits that stop the card: loops, no progress, same failure. | `ops/pipeline/brakes.mjs` |
 | **tique** | tick | The pipeline's periodic dispatcher. | `ops/pipeline/pipeline.mjs` |
+| **vez pesada** | heavy turn | The turn to run tests or the browser. Tasks write code at the same time and only this part waits, in one queue per installation. | `ops/pipeline/heavy-turn.mjs` |
 | **abrir o app** | open the app | Start what reached main and show it in the browser, from the chat's green card. One per installation. | `ops/pipeline/open-app.mjs` |
 | **receita do app** | app recipe | How the app is prepared and started (`app.json`): QA writes it, the merge keeps it per repo. | `ops/pipeline/app-recipe.mjs` |
 | **porta dos apps** | apps port | The address, separate from the dashboard, where the app opens; only whoever opened it from the dashboard gets in. | `site/server/apps-port.mjs` |

@@ -31,11 +31,18 @@ test("terminal: on without the key, so only the off is stored; a strange value i
   for (const terminal of [undefined, true]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true });
   for (const terminal of [false, null, "true", "false", 0, 1, {}]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true, terminal: false });
 });
-test("brakes out of range give 400; processes go up to 4", () => {
+test("brakes out of range give 400; processes go up to 10", () => {
   assert.throws(() => validarEsteira({ freios: { voltas: 0 } }), status400());
-  assert.throws(() => validarEsteira({ freios: { processos: 5 } }), status400());
+  assert.throws(() => validarEsteira({ freios: { processos: 11 } }), status400());
   assert.throws(() => validarEsteira({ freios: { voltas: 1.5 } }), status400());
-  assert.equal(validarEsteira({ freios: { voltas: 20, processos: 4 } }).freios.processos, 4);
+  for (const processos of [1, 2, 4, 5, 10]) assert.equal(validarEsteira({ freios: { voltas: 20, processos } }).freios.processos, processos);
+});
+test("processes: no default, and the old 3 the save used to write reads as no choice", () => {
+  for (const freios of [undefined, {}, { processos: 3 }, { voltas: 5, semProgresso: 2, mesmaFalha: 3, processos: 3 }]) {
+    const lido = validarEsteira({ freios });
+    assert.deepEqual(lido.freios, ESTEIRA_PADRAO.freios);
+    assert.equal("processos" in validarEsteira(lido).freios, false, "salvar o que foi lido não o traz de volta");
+  }
 });
 test("ticketsJuntos: 1 to 6, only when written; default is 2 and does not enter saved block", () => {
   assert.equal(TICKETS_JUNTOS, 2);

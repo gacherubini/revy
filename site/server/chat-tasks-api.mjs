@@ -244,7 +244,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       v.card = naLingua(idioma, v.card);
       const relato = relatoDoCard({ idioma, card: c, eventos: await eventos(banco, c.numero), etapas: v.etapas, pergunta: Boolean(v.perguntaAberta), parado: v.card.parado, modo: v.card.modo, limpar: (x) => mascarar(String(x), segredos), agora: agora() });
       return { numero: c.numero, titulo: c.titulo, estado: v.card.parado ? "pausada" : c.estado, ...relato, andamento: andamento(v.card.progresso), falta: v.card.tempo, repo: c.repo, motivo: v.card.motivo ?? null, pr: c.pr ?? null,
-        duvida: v.perguntaAberta?.perguntas ?? null, plano: cortar(v.arquivos.spec), achados: [...v.achados, ...v.achadosSeguranca], discordancias: v.discordancias, agora: v.fase?.texto ? fraseEm(idioma, v.fase.texto) : null };
+        duvida: v.perguntaAberta?.perguntas ?? null, plano: cortar(v.arquivos.spec), achados: [...v.achados, ...v.achadosSeguranca], discordancias: v.discordancias, agora: v.card.espera?.tipo ? v.card.espera.frase : v.fase?.texto ? fraseEm(idioma, v.fase.texto) : null };
     },
     async tarefa_criar(t, { pedido, repo, modo }) {
       pedido = texto(pedido, "Falta o pedido.", 10_000);

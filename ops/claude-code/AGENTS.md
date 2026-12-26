@@ -14,6 +14,13 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
 - `permissions.mjs`, `lock.mjs`, `lock-hook.mjs`, `safe-git.mjs`: o que o `claude` pode fazer e as travas de push e de repos protegidos.
 - `helpers-hook.mjs`: com o módulo `subagentes`, o chat ganha `Agent`; o hook nega o 5º ajudante aberto na conversa,
   `Agent` dentro de ajudante e `run_in_background`. Regra e modelo do ajudante em `ops/agent/helpers.mjs`.
+- `heavy-hook.mjs`: o hook da vez pesada (`ops/pipeline/heavy-turn.mjs`), nas sessões de Dev e QA de um card e nos ajudantes delas. Antes de um teste ou do navegador pede a
+  vez e espera; depois, devolve. Um hook que estoura o próprio tempo deixa o comando passar: por isso ele responde antes, recusa e pede o mesmo comando, com o lugar
+  na fila guardado. Teste em segundo plano, erro do hook e painel fora do ar também recusam. A recusa não é falha da tarefa: a tela mostra só a frase (`site/public/steps.mjs`).
+  - `heavy-command.mjs`: diz se uma chamada é teste ou navegador (`ehComandoPesado`). O reconhecimento é aproximado: na dúvida é teste, e algum escapa. Função pura.
+  - `heavy-folder.mjs`: a pasta onde o hook e o servidor conversam, uma por processo de etapa, porque a etapa roda sem o endereço do banco. `atenderVez` é o lado do servidor.
+  - **A fila organiza o trabalho, não é barreira de segurança**: o Dev tem terminal com o mesmo usuário do sistema e consegue rodar um teste sem a vez. As travas de `permissions.mjs` são outra coisa.
+- `slots.mjs`: as vagas de `claude` do painel inteiro. O máximo vem de `ops/pipeline/machine-limits.mjs`; `CLAUDE_PROCESSOS_MAX` escrito à mão manda.
 - `memory-mcp.mjs`, `routine-mcp.mjs`, `team-mcp.mjs`: o brain-mcp com uma fatia só (`BRAIN_MCP_SO`), no `--mcp-config` do chat.
   `equipe` dá o `perguntar_ao_agente` (só no chat, nunca na etapa do card); a chave da conversa vai em `BRAIN_MCP_CHAVE`.
   `tarefas` dá as `tarefa_*` ao chat com `esteira.chat` (`ops/pipeline/tasks-tools.mjs`): a sessão só lê (`configuracaoDoChatDeTarefas`),

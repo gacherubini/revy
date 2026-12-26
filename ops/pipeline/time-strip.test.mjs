@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { timeStrip } from "./time-strip.mjs";
+import { ESPEROU, SAIU } from "./heavy-turn.mjs";
 import { CARD, EVENTS, ev, at } from "./time-strip.sample.mjs";
 
 const MIN = 60_000;
@@ -60,4 +61,37 @@ test("old cards with only stage events still draw; with no stage at all there is
   assert.deepEqual(s.pieces.map((p) => [p.role, p.what]), [["pm", "grill"], ["dev", "code"], ["qa", "qa-ok"]]);
   assert.equal(timeStrip({ criado: "2026-12-20T13:00:00Z", estado: "na-fila" }, [], at("14:00:00")), null);
   assert.equal(timeStrip({}, [], at("14:00:00")), null);
+});
+
+const wait = (time, motivo = "vez") => ev(time, ESPEROU, { motivo }), over = (time, chegou = true) => ev(time, SAIU, { chegou });
+const says = (s) => s.pieces.map((p) => `${p.role}:${p.what}:${(p.to - p.from) / MIN}${p.writing == null ? "" : `:${p.writing / MIN}`}`);
+const DEV = [ev("13:00:00", "etapa", { etapa: "dev" })], C = { criado: "2026-12-20T13:00:00Z", estado: "fazendo" };
+
+test("waiting for the heavy turn is idle, before the check, before QA and inside the Dev, and the pieces still add up", () => {
+  const list = [...DEV, wait("13:05:00"), wait("13:07:00", "folga"), over("13:10:00"), ev("13:20:00", "gasto", { etapa: "dev" }), wait("13:20:00"), over("13:30:00"), ev("13:34:00", "checagem", { ok: true }), ev("13:34:00", "entregas", { de: 0, ate: 1, total: 1 }),
+    ev("13:34:00", "etapa", { etapa: "qa" }), wait("13:34:01"), over("13:40:01"), ev("13:48:00", "gasto", { etapa: "qa" }), ev("13:48:00", "pr")];
+  const s = timeStrip({ ...C, estado: "pr-pronta" }, list, at("15:00:00"));
+  covers(s);
+  assert.equal(s.total, 48 * MIN);
+  assert.deepEqual(s.pieces.map((p) => `${p.role}:${p.what}`), ["dev:code", "idle:turn", "dev:code", "idle:turn", "dev:code", "idle:turn", "qa:qa-ok"]);
+  assert.deepEqual(s.pieces.map((p) => Math.round((p.to - p.from) / MIN)), [5, 5, 10, 10, 4, 6, 8]);
+  // Writing and testing split where they were: the last Dev piece is only the check.
+  assert.deepEqual(s.pieces.filter((p) => p.role === "dev").map((p) => p.writing ?? null), [null, null, 0]);
+});
+
+test("a wait still open is the running piece; one closed by a crash, Stop, cancel or new stage ends there; a short one is not drawn", () => {
+  const open = timeStrip(C, [...DEV, wait("13:05:00")], at("13:12:00"));
+  assert.equal(open.running, true);
+  assert.deepEqual(says(open), ["dev:code:5", "idle:turn:7"]);
+  const crash = timeStrip(C, [...DEV, wait("13:05:00"), ev("13:15:00", "recuperado"), ev("13:16:00", "etapa", { etapa: "dev" })], at("13:20:00"));
+  covers(crash);
+  assert.deepEqual(crash.pieces.filter((p) => p.what === "turn").map((p) => [p.from, p.to]), [[at("13:05:00"), at("13:15:00")]]);
+  const stopped = timeStrip({ ...C, estado: "travou" }, [...DEV, wait("13:05:00"), ev("13:15:00", "parado")], at("19:00:00"));
+  covers(stopped);
+  assert.deepEqual(says(stopped), ["dev:code:5", "idle:turn:10"]);
+  const next = timeStrip(C, [...DEV, wait("13:05:00"), ev("13:10:00", "etapa", { etapa: "review" })], at("13:12:00"));
+  covers(next);
+  assert.deepEqual(next.pieces.map((p) => p.role), ["dev", "idle", "reviewer"]);
+  const without = timeStrip(C, [...DEV, ev("13:08:00", "andamento")], at("13:12:00"));
+  assert.deepEqual(timeStrip(C, [...DEV, wait("13:05:00"), over("13:05:20"), ev("13:08:00", "andamento")], at("13:12:00")), without);
 });

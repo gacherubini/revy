@@ -1,22 +1,23 @@
 // Global cap of live `claude` processes in this dashboard, split between the chat, the pipeline and the prospecting runs.
 // Synchronous: whoever tries and wins already holds the slot, without an await in between. Each slot releases only once.
-import os from "node:os";
+import { MAX_PROCESSOS, limitesDaMaquina } from "../pipeline/machine-limits.mjs";
 
-// On a 32 GB computer the pipeline runs up to three cards: the cap goes up so there is still a slot left for the chat.
-const padraoDe = (memoria) => (memoria >= 24 * 1024 ** 3 ? 5 : 3);
-
-export function maximoDeProcessos(env = process.env, memoria = os.totalmem()) {
+// CLAUDE_PROCESSOS_MAX written by hand wins; otherwise what this computer takes: the cards, one slot for the chat and one for the stage with
+// the owner. `medida`: { total, nucleos } (resources.mjs); without it, the smallest computer's.
+export function maximoDeProcessos(env = process.env, medida = null) {
   const n = Number(env?.CLAUDE_PROCESSOS_MAX);
-  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : padraoDe(memoria);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_PROCESSOS ? n : limitesDaMaquina(medida).processos;
 }
 
-export function criarVagas({ maximo }) {
+// `maximo`: a number, or a function when it is only known later (the reading of the computer takes a second).
+export function criarVagas({ maximo: dado }) {
   let ocupadas = 0;
   let reservadas = 0;
-  const livres = () => Math.max(0, maximo - ocupadas - reservadas);
+  const maximo = typeof dado === "function" ? dado : () => dado;
+  const livres = () => Math.max(0, maximo() - ocupadas - reservadas);
   // `prioritaria` ignores the reserve of those waiting (it is the one waiting).
   function tentar({ prioritaria = false } = {}) {
-    if ((prioritaria ? maximo - ocupadas : livres()) < 1) return null;
+    if ((prioritaria ? maximo() - ocupadas : livres()) < 1) return null;
     ocupadas += 1;
     let solta = false;
     return () => { if (solta) return; solta = true; ocupadas -= 1; };

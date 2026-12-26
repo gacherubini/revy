@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { eventos } from "./cards.mjs";
 import { ENTRE_PARTIDAS, ESPERA } from "./place.mjs";
 import { progressoDoCard } from "./progress.mjs";
-import { criarVagas } from "../claude-code/slots.mjs";
+import { criarVagas, maximoDeProcessos } from "../claude-code/slots.mjs";
 import { GB, NADA, SPEC, ate, comBanco, fala, montar, portao } from "../tests/pipeline-fixture.mjs";
 
 const FOLGA = { livre: 20 * GB, total: 32 * GB, nucleos: 16, cpu: 0.1 };
@@ -26,27 +26,63 @@ function comDevPreso(t, banco, extra = {}) {
   return m;
 }
 
-comBanco("with slack, up to three cards run together, one more per minute; fourth waits", async (t, banco) => {
-  const m = comDevPreso(t, banco, { freios: { processos: 3 } });
-  const cs = []; for (const a of "abcd") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
+comBanco("32 GB with slack: ten cards write code together, one more per minute; the eleventh waits for a place", async (t, banco) => {
+  const m = comDevPreso(t, banco, { vagas: criarVagas({ maximo: maximoDeProcessos({}, FOLGA) }) });
+  const cs = []; for (let i = 0; i < 11; i++) cs.push(await m.card({}, { spec: planoCom(`src/${i}.mjs`) }));
   await m.minuto(0);
-  assert.deepEqual(m.vivos(...cs), [true, false, false, false], "quem acabou de partir ainda não usa a memória que vai usar");
-  await m.minuto(1); await m.minuto(2); await m.minuto(3);
-  assert.deepEqual(m.vivos(...cs), [true, true, true, false]);
-  await m.andam(...cs.slice(0, 3));
-  assert.equal((await m.ler(cs[3])).motivo, ESPERA.lugar);
+  assert.deepEqual(m.vivos(...cs).filter(Boolean).length, 1, "quem acabou de partir ainda não usa a memória que vai usar");
+  for (let i = 1; i < 12; i++) { await m.minuto(i); await m.andam(...cs.slice(0, Math.min(i + 1, 10))); }
+  assert.deepEqual(m.vivos(...cs), [...Array(10).fill(true), false]);
+  assert.equal((await m.ler(cs[10])).motivo, ESPERA.lugar);
   await m.acabar(cs[1]);
-  await m.minuto(4);
-  assert.deepEqual(m.vivos(...cs), [true, false, true, true]);
-  await m.andam(cs[3]);
+  await m.minuto(12);
+  assert.deepEqual(m.vivos(cs[1], cs[10]), [false, true]);
+  await m.andam(cs[10]);
   await m.fim(...cs);
 });
 
-comBanco("without slack, one card only: 8 GB VPS, little free memory, busy CPU, no measure, last chat slot or brake at 1", async (t, banco) => {
+comBanco("with every card of the computer running, the chat and the stage with the owner still have a slot", async (t, banco) => {
+  for (const [gb, cabem] of [[8, 1], [16, 4], [32, 10]]) {
+    const medida = { ...FOLGA, total: gb * GB }, vagas = criarVagas({ maximo: maximoDeProcessos({}, medida) });
+    const m = comDevPreso(t, banco, { vagas, recursos: async () => medida, rodar: { grill: () => new Promise(() => {}) } });
+    const cs = []; for (let i = 0; i <= cabem; i++) cs.push(await m.card({}, { spec: planoCom(`src/${i}.mjs`) }));
+    for (let i = 0; i <= cabem; i++) { await m.minuto(i); await m.andam(...cs.slice(0, Math.min(i + 1, cabem))); }
+    assert.equal(m.vivos(...cs).filter(Boolean).length, cabem, `${gb} GB`);
+    assert.equal(vagas.livres(), 2, `${gb} GB`);
+    const g = await m.card({ etapa: "grill" });
+    await m.minuto(cabem + 1);
+    await ate(() => vagas.livres() === 1);
+    assert.deepEqual([m.esteira.vivo(g.numero), Boolean(vagas.tentar())], [true, true], `${gb} GB`);
+    await m.esteira.cancelar(g.numero);
+    for (const c of cs) await m.esteira.cancelar(c.numero);
+    await m.esteira.ocioso();
+  }
+});
+
+comBanco("busy CPU alone does not hold another card from writing code", async (t, banco) => {
+  const m = comDevPreso(t, banco, { recursos: async () => ({ ...FOLGA, cpu: 0.95 }) });
+  const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") });
+  await m.minuto(0); await m.minuto(1);
+  assert.deepEqual(m.vivos(a, b), [true, true]);
+  await m.andam(a, b); await m.fim(a, b);
+});
+
+comBanco("the cap written by hand counts cards: 2 holds the third; the old saved 3 is no choice", async (t, banco) => {
+  for (const [processos, esperado] of [[2, [true, true, false, false]], [3, [true, true, true, true]]]) {
+    const m = comDevPreso(t, banco, { freios: { processos } });
+    const cs = []; for (const a of "abcd") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
+    for (let i = 0; i < 4; i++) await m.minuto(i);
+    assert.deepEqual(m.vivos(...cs), esperado, String(processos));
+    for (const c of cs) await m.esteira.cancelar(c.numero);
+    await m.esteira.ocioso();
+  }
+});
+
+comBanco("without slack, one card only: 8 GB VPS, little free memory, no or half a measure, last chat slot or brake at 1", async (t, banco) => {
   for (const [nome, extra, porque = ESPERA.lugar] of [
     ["8 GB", { recursos: async () => ({ livre: 7 * GB, total: 7.6 * GB, nucleos: 4, cpu: 0 }) }],
-    ["memória", { recursos: async () => ({ ...FOLGA, livre: 4 * GB }) }, ESPERA.folga],
-    ["CPU", { recursos: async () => ({ ...FOLGA, cpu: 0.95 }) }, ESPERA.folga],
+    ["memória", { recursos: async () => ({ ...FOLGA, livre: 2.9 * GB }) }, ESPERA.folga],
+    ["sem os núcleos", { recursos: async () => ({ livre: 20 * GB, total: 32 * GB, cpu: 0.1 }) }],
     ["sem medida", { recursos: async () => { throw new Error("x"); } }],
     ["vaga", { vagas: criarVagas({ maximo: 1 }) }],
     ["freio", { freios: { processos: 1 } }],
@@ -121,7 +157,7 @@ comBanco("what branch already changed also counts, and same path in other repo d
 });
 
 comBanco("no starvation: nobody jumps ahead of who waits slack, nor touches file the waiting one will", async (t, banco) => {
-  let agora = { ...FOLGA, livre: 3 * GB };
+  let agora = { ...FOLGA, livre: 2 * GB };
   const m = comDevPreso(t, banco, { recursos: async () => agora, freios: { processos: 2 } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") }), c = await m.card({}, { spec: planoCom("src/c.mjs") });
   await m.minuto(0); await m.minuto(1);
@@ -145,7 +181,7 @@ comBanco("no starvation: nobody jumps ahead of who waits slack, nor touches file
 });
 
 comBanco("two dispatches at once start one extra card, never two", async (t, banco) => {
-  const m = comDevPreso(t, banco, { freios: { processos: 3 }, agora: () => T0 + MIN });
+  const m = comDevPreso(t, banco, { agora: () => T0 + MIN });
   const cs = []; for (const a of "abc") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
   await m.minuto(0); await m.andam(cs[0]);
   m.esteira.naHora(() => true); // calls despachar right away: its round runs along with the tick's
@@ -156,19 +192,40 @@ comBanco("two dispatches at once start one extra card, never two", async (t, ban
   await m.fim(...cs);
 });
 
-comBanco("two review processes count: with three, a card in review leaves room for one only", async (t, banco) => {
-  const p = portao();
-  const m = comDevPreso(t, banco, { etapas: { qa: false }, freios: { processos: 3 }, rodar: { review: async (o) => { if (o.card.numero === a.numero) await p.p; return fala(NADA); }, seguranca: async (o) => { if (o.card.numero === a.numero) await p.p; return fala(NADA); } } });
+comBanco("a review with both sides together is one card for the cap, and holds one more slot: a new card waits for one of the sides", async (t, banco) => {
+  const p = portao(), vagas = criarVagas({ maximo: 4 });
+  const preso = async (o) => { if (o.card.numero === a.numero) await p.p; return fala(NADA); };
+  const m = comDevPreso(t, banco, { etapas: { qa: false }, freios: { processos: 2 }, vagas, rodar: { review: preso, seguranca: preso } });
   const a = await m.card({}, { spec: planoCom("src/a.mjs") });
   await m.minuto(0); await m.andam(a);
   await m.fimDoDev(a);
   await ate(() => m.etapas().filter((e) => e === "review" || e === "seguranca").length === 2);
-  const b = await m.card({}, { spec: planoCom("src/b.mjs") }), c = await m.card({}, { spec: planoCom("src/c.mjs") });
-  await m.minuto(1); await m.minuto(2);
-  assert.deepEqual(m.vivos(a, b, c), [true, true, false]);
-  await m.andam(b);
+  const b = await m.card({}, { spec: planoCom("src/b.mjs") });
+  await m.minuto(1);
+  assert.deepEqual([m.vivos(a, b), (await m.ler(b)).motivo, vagas.livres()], [[true, false], ESPERA.lugar, 2]);
   p.abrir();
-  await m.fim(a, b, c);
+  await ate(() => !m.esteira.vivo(a.numero));
+  await m.minuto(2);
+  assert.equal(m.esteira.vivo(b.numero), true);
+  await m.andam(b);
+  await m.fim(a, b);
+});
+
+comBanco("with another card running, the two sides of a review run together only if the chat and the owner keep their slots", async (t, banco) => {
+  for (const [maximo, juntos] of [[4, false], [5, true]]) {
+    const p = portao(), vagas = criarVagas({ maximo });
+    const preso = async () => { await p.p; return fala(NADA); };
+    const m = comDevPreso(t, banco, { etapas: { qa: false }, vagas, rodar: { review: preso, seguranca: preso } });
+    const a = await m.card({}, { spec: planoCom("src/a.mjs") }), b = await m.card({}, { spec: planoCom("src/b.mjs") });
+    await m.minuto(0); await m.minuto(1); await m.andam(a, b);
+    await m.fimDoDev(a);
+    const lados = () => m.etapas().filter((e) => e === "review" || e === "seguranca").length;
+    await ate(() => lados() >= (juntos ? 2 : 1));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual([lados(), vagas.livres()], [juntos ? 2 : 1, 2], String(maximo));
+    p.abrir();
+    await m.fim(a, b);
+  }
 });
 
 comBanco("owner card enters with two in background, and background does not take its turn", async (t, banco) => {
