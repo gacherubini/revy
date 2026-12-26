@@ -498,7 +498,7 @@ export function htmlDoModelo(conteudo, tokens) {
   const rodape = cssTexto((c.rodape ?? c.autor ?? c.titulo).toUpperCase());
   const capa = temCapa(c);
   return `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+<html lang="${locale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.titulo)}</title>
 <style>

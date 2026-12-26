@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { encontrarChrome, gerarArquivo, lerTokens, TOKENS_PADRAO } from "./files.mjs";
 import { raizDoMotor } from "../common/roots.mjs";
+import { idiomaDeTeste } from "../tests/language-fixture.mjs";
 
 const DESIGN = join(raizDoMotor(), "ops", "files", "fixtures", "design");
 const CHROME = encontrarChrome();
@@ -55,6 +56,12 @@ test("presentation: 16:9 page, cover, divider, pieces and closing in HTML", asyn
   assert.match(html, /<p class="nota">Premissas do cálculo\.<\/p>/);
   assert.match(html, /class="pg com-preco escuro"/);
   assert.match(html, /class="pg encerramento"/);
+});
+
+test("presentation: the page says it is in the language of the person the file is for", async (t) => {
+  idiomaDeTeste(t, { instalacao: "pt", dono: "rui", perfis: { ana: "en", bia: "pt" } });
+  assert.match(await gerarHtml(raiz(), proposta, "ana"), /<html lang="en-US">/);
+  assert.match(await gerarHtml(raiz(), proposta, "bia"), /<html lang="pt-BR">/);
 });
 
 test("presentation: default footer comes from content, without client name", async () => {

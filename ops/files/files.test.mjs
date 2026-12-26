@@ -8,6 +8,7 @@ import ExcelJS from "exceljs";
 import { strFromU8, unzipSync } from "fflate";
 import { encontrarChrome, gerarArquivo, htmlDoModelo, lerTokens } from "./files.mjs";
 import { raizDoMotor } from "../common/roots.mjs";
+import { noIdiomaDe } from "../common/text.mjs";
 import { idiomaDeTeste } from "../tests/language-fixture.mjs";
 
 // Fixed test design (ops/files/fixtures/design): engine does not depend on a client's design.
@@ -103,6 +104,13 @@ test("html: escaped text, right-aligned numbers and CSP", () => {
   assert.match(html, /Content-Security-Policy" content="default-src 'none'/);
   assert.doesNotMatch(html, /<script/);
   assert.doesNotMatch(html, /\u0001/);
+});
+
+test("html: the page says it is in the language of the person the file is for", (t) => {
+  idiomaDeTeste(t, { instalacao: "pt", dono: "rui", perfis: { ana: "en", bia: "pt" } });
+  const pagina = (pessoa) => noIdiomaDe(pessoa, () => htmlDoModelo(conteudo, lerTokens(raiz())));
+  assert.match(pagina("ana"), /<html lang="en-US">/);
+  assert.match(pagina("bia"), /<html lang="pt-BR">/);
 });
 
 test("numbers follow the language of the person the file is for", async (t) => {
