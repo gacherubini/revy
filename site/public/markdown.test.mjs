@@ -117,6 +117,8 @@ test('pedacosInline: what comes right after a plain address is not part of it', 
     assert.deepEqual(pedacosInline(`https://example.com/a.b${end}`), [linked('https://example.com/a.b'), plainText(end)], end);
   }
   assert.deepEqual(pedacosInline('(veja https://example.com/a, por favor)'), [plainText('(veja '), linked('https://example.com/a'), plainText(', por favor)')]);
+  // An underscore can be the address's last character.
+  assert.deepEqual(pedacosInline('veja https://youtu.be/dQw4w9WgXc_.'), [plainText('veja '), linked('https://youtu.be/dQw4w9WgXc_'), plainText('.')]);
   // A bracket opened inside the address is part of it.
   for (const address of ['https://example.com/wiki/Revy_(app)', 'https://example.com/?ids[]=1', 'http://[::1]:3000/']) {
     assert.deepEqual(pedacosInline(`(${address}).`), [plainText('('), linked(address), plainText(').')], address);

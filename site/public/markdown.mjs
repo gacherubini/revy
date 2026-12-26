@@ -83,7 +83,7 @@ export function separarFontes(texto) {
 // `_italic_` only outside a word: file_name and snake_case stay as is.
 // A plain address is a link too. Punctuation at its end and a bracket it did not open stay outside: "(see https://a.b/c)."
 // The target of a `[name](address)` that is broken or still arriving is not a plain address.
-const PLAIN_ADDRESS = /(?<!\]\(|[\p{L}\p{N}])(https?:\/\/(?:[^\s()[\]<>"`]|[([][^\s()[\]<>"`]*[)\]])*(?:[^\s()[\]<>"`.,;:!?'*_~…”’»]|[([][^\s()[\]<>"`]*[)\]]))/.source;
+const PLAIN_ADDRESS = /(?<!\]\(|[\p{L}\p{N}])(https?:\/\/(?:[^\s()[\]<>"`]|[([][^\s()[\]<>"`]*[)\]])*(?:[^\s()[\]<>"`.,;:!?'*~…”’»]|[([][^\s()[\]<>"`]*[)\]]))/.source;
 const FECHADO = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(\S(?:[\s\S]*?\S)?)\*\*(?!\*)|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_\n]*[^\s_])?)_(?![\p{L}\p{N}_])/.source + `|${PLAIN_ADDRESS}`;
 const ABERTO = /`([^`]+)$|\*\*(\S[\s\S]*)$|\*([^\s*][^*]*)$/.source;
 export function pedacosInline(texto, { aberto = false } = {}) {
