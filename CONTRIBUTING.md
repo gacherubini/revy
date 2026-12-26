@@ -1,6 +1,9 @@
 # Contributing
 
-Issues and pull requests are welcome, in English or Portuguese.
+**English is the language of this project.** Write new code, names, comments, docs, issues and pull requests in English.
+
+The project started in Portuguese and is moving to English in stages. [Issue #81](https://github.com/gacherubini/revy-agents/issues/81) shows what is done, what is left and the
+parts you can take. If your English isn't good, write simply: we will ask when something isn't clear.
 
 ## Before you write code
 
@@ -30,7 +33,7 @@ checked. To see your change in the dashboard, use `docker compose up -d --build`
 
 ## Text on screen
 
-Write the sentence in Portuguese in the code, inside `tx('...')`, and add its English version to
+This is the one exception for now, until its stage in issue #81 is done. Write the sentence in Portuguese in the code, inside `tx('...')`, and add its English version to
 `site/public/languages/en.mjs`. Messages from the server go in `site/server/language-en.mjs`. If you don't write Portuguese,
 send the English text in the pull request and a maintainer will add the rest.
 
