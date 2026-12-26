@@ -29,6 +29,7 @@ import { navegadorDaConversa, navegadoresDoLugar } from "./browsers.mjs";
 import { citaSoLeitura, listaSoLeitura, nomeDaPasta, pastaSoLeitura, slugSoLeitura, urlSoLeitura } from "./read-only.mjs";
 import { executar as executarPadrao } from "./proc.mjs";
 import { ambienteDoFilho } from "./environment.mjs";
+import { criarTemporaria } from "../common/temporary.mjs";
 import { FALTOU_MEMORIA, comandoNoEscopo } from "./scopes.mjs";
 import { ehSoLeitura } from "./lock.mjs";
 import { pastaClaudeCode } from "../common/paths.mjs";
@@ -141,7 +142,8 @@ function testesDoPortao(cwd) {
 export async function portaoPadrao({ cwd, raiz, motor = raizDoMotor(), executar = executarPadrao, sinal, escopo = {}, soLint = false, naBase = null, consertar = null }) {
   // Allowlisted environment: the lint/test may be code the model wrote; it sees neither .env nor GH_TOKEN.
   // Lint and skills come from the engine (the workspace worktree has no ops/) and read the worktree through BRAIN_WORKSPACE.
-  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
+  const temporaria = criarTemporaria();
+  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), ...temporaria.env, BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
   // Each command in its own scope (scopes.mjs). The signal always goes: on timeout the group dies, not just the scope shell.
   const noEscopo = async (bin, args, { tempo, onde = cwd }) => {
     const c = comandoNoEscopo({ bin, args, ambiente: ambiente(onde), ...escopo });
@@ -205,6 +207,7 @@ ${fim(r.stdout || r.stderr)}` };
     }
     return { ok: true, ...(l.velhos.length && { velhos: l.velhos }) };
   } finally {
+    await temporaria.apagar();
     // The link belongs to the gate only: without this, the conversation's next "git add -A" would commit a "node_modules" symlink to main.
     if (criouLink) { try { unlinkSync(link); } catch { try { rmdirSync(link); } catch { /* already gone */ } } }
   }

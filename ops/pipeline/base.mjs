@@ -1,9 +1,9 @@
 // Check against the base: a test that already fails on main does not send the card back to Dev.
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { criarTemporaria } from "../common/temporary.mjs";
 import { falhaDaLinha } from "./toolchains.mjs";
 
 const git = promisify(execFile);
@@ -135,9 +135,9 @@ function comandoDaBase(comando, pasta) {
 
 // The run is shared between cards: it takes its own signal (`sinal`), which only aborts when no card is waiting any more (esperar).
 async function montarEMedir({ repoDir, sha, comando, preparo, rodar, sinal }) {
-  let pasta = null;
+  const temporaria = criarTemporaria();
   try {
-    pasta = join(mkdtempSync(join(tmpdir(), "base-")), "wt");
+    const pasta = join(temporaria.pasta, "wt");
     await git("git", ["worktree", "add", "--detach", pasta, sha], { cwd: repoDir });
     const da = comandoDaBase(comando, pasta);
     if (da == null || sinal?.aborted) return null;
@@ -148,22 +148,22 @@ async function montarEMedir({ repoDir, sha, comando, preparo, rodar, sinal }) {
   } catch {
     return null;
   } finally {
-    if (pasta) await tirarWorktree(repoDir, pasta);
+    await tirarWorktree(repoDir, temporaria);
   }
 }
 
-async function tirarWorktree(repoDir, pasta) {
-  await git("git", ["worktree", "remove", "--force", pasta], { cwd: repoDir }).catch(() => {});
-  try { rmSync(join(pasta, ".."), { recursive: true, force: true }); } catch { /* already gone */ }
+async function tirarWorktree(repoDir, { pasta, apagar }) {
+  if (pasta) await git("git", ["worktree", "remove", "--force", join(pasta, "wt")], { cwd: repoDir }).catch(() => {});
+  await apagar();
 }
 
 // Each test file alone on the base, one after another, in a single worktree; preparation runs once. Returns, per file, the
 // result, `{ ausente: true }` (the file does not exist in the base) or nothing (did not run: error, cap, preparation broke before it).
 async function medirArquivos({ repoDir, sha, prefixo, arquivos, preparo, rodar, sinal }) {
   const medidos = new Map();
-  let pasta = null;
+  const temporaria = criarTemporaria();
   try {
-    pasta = join(mkdtempSync(join(tmpdir(), "base-")), "wt");
+    const pasta = join(temporaria.pasta, "wt");
     await git("git", ["worktree", "add", "--detach", pasta, sha], { cwd: repoDir });
     const fim = Date.now() + TETO_DA_BASE_MS;
     let preparado = !preparo;
@@ -178,7 +178,7 @@ async function medirArquivos({ repoDir, sha, prefixo, arquivos, preparo, rodar, 
       preparado = true;
     }
   } catch { /* what did not measure stays without a result */ }
-  finally { if (pasta) await tirarWorktree(repoDir, pasta); }
+  finally { await tirarWorktree(repoDir, temporaria); }
   return medidos;
 }
 

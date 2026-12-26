@@ -220,3 +220,19 @@ test('one session cannot be handed the folder of another, and the file tools do 
   for (const f of ['Read', 'Edit']) assert.ok(um.o.settings.permissions.deny.some((r) => r.startsWith(`${f}(/`) && r.includes(base.replace(/^[A-Za-z]:/, '')) && r.endsWith('/**)')), f);
   assert.equal(JSON.stringify(um.o.settings.permissions.allow).includes('vez-pesada'), false);
 });
+
+test('each stage process gets its own temporary folder, gone at every end; the session that comes back finds the same path', async (t) => {
+  const { abrir } = montar(t);
+  for (const [i, etapa] of ['dev', 'qa', 'review'].entries()) {
+    const e = await abrir(70 + i, etapa), pasta = e.o.env.CLAUDE_CODE_TMPDIR;
+    assert.equal(process.platform === 'win32' ? e.o.env.TEMP : e.o.env.TMPDIR, pasta);
+    writeFileSync(join(pasta, 'x'), '1');
+    if (i === 0) e.fechar(); else if (i === 1) e.quebrar(); else e.parar.abort();
+    await e.fim.catch(() => {});
+    assert.equal(existsSync(pasta), false, etapa);
+  }
+  const vistas = [], sessao = randomUUID();
+  const { cc: outro } = montar(t, { rodar: async (o) => { vistas.push(o.env.CLAUDE_CODE_TMPDIR); assert.equal(existsSync(vistas.at(-1)), true); return { texto: 'feito', erro: null, sessao: o.sessao }; } });
+  for (const primeira of [true, false]) await outro.rodarEtapa({ card: { numero: 80, conversa: randomUUID(), pessoa: 'ana', agente: 'dev', repo: 'loja/app', conta: 'pessoal', titulo: 'X' }, etapa: 'dev', texto: 'x', sessao, primeira, extraDirs: [] });
+  assert.equal(vistas[0], vistas[1]); assert.equal(existsSync(vistas[0]), false);
+});

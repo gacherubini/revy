@@ -75,6 +75,7 @@ import { PASTA_DOS_ANEXOS } from '../../ops/pipeline/plan.mjs';
 import { pastaEsteira } from '../../ops/common/paths.mjs';
 import { LIMITE as LIMITE_DE_AJUDANTES, orientacao } from '../../ops/agent/helpers.mjs';
 import { esquecerAjudantes, pastaDosAjudantes } from '../../ops/claude-code/helpers-folder.mjs';
+import { criarTemporaria } from '../../ops/common/temporary.mjs';
 import { semFormatoDoPainel } from '../public/dashboard-format.mjs';
 import { AVISO_RETOMOU, lerNotaDoHistorico } from './conversation-history.mjs';
 import { busyChat } from './busy-chat.mjs';
@@ -1171,9 +1172,11 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     // helpers the hook still counts for it do not exist.
     esquecerAjudantes(raiz, sessao);
     const devolverAVez = () => atende?.fechar();
+    // The stage's own temporary folder, for claude, what it runs and its browser. The same name when the session comes back: the conversation cites it.
+    const temporaria = criarTemporaria({ chave: String(sessao).slice(0, 6) }), envDaTemporaria = temporaria.pasta ? { ...temporaria.env, CLAUDE_CODE_TMPDIR: temporaria.pasta } : {};
     try {
       if (daVez) atende = atenderVez({ vez, numero: card.numero, pasta: daVez.pasta });
-      const envDaEtapa = { ...envConta, ...(daVez && { BASH_DEFAULT_TIMEOUT_MS: String(COMANDO_MAX_MS) }) };
+      const envDaEtapa = { ...envConta, ...envDaTemporaria, ...(daVez && { BASH_DEFAULT_TIMEOUT_MS: String(COMANDO_MAX_MS) }) };
       // Live text (`parciais`), as in chat: only goes to the steps of the card conversation (passosDoTurno), never to the pipeline.
       const rodando = rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
         ...(semPlano && { ferramentas: TOOLS_DO_PLANO, soNaPasta: pastaDoCard }),
@@ -1198,7 +1201,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (caladas.length) {
         try {
           const so = (e) => { if (e?.tipo === 'pensamento' || e?.tipo === 'passo') passo(e); };
-          const r2 = await rodar({ bin, binArgs, cwd: p.cwd, texto: RESPONDA_O_MEIO(caladas.map((m) => m.texto.trim())), sessao, primeira: false, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, sinal, ferramentas: TOOLS_LEITURA, ...(semPlano && { soNaPasta: pastaDoCard }), aoEvento: so, ...(envConta && { env: envConta }) });
+          const r2 = await rodar({ bin, binArgs, cwd: p.cwd, texto: RESPONDA_O_MEIO(caladas.map((m) => m.texto.trim())), sessao, primeira: false, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, sinal, ferramentas: TOOLS_LEITURA, ...(semPlano && { soNaPasta: pastaDoCard }), aoEvento: so, env: { ...envConta, ...envDaTemporaria } });
           turno.gastou(r2);
           guardarUso(r2?.janelas);
           const resposta = r2?.erro ? '' : resumoDoTurno(r2?.textos?.length ? r2.textos : [r2?.texto ?? '']).resposta.trim();
@@ -1224,6 +1227,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (!naEtapa(id)) passo({ tipo: 'fim' });
       // `rodar` only returns with the stage scope stopped: Chromium has already exited and the profile can vanish.
       if (proprio) await rm(proprio.perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => { /* the recovery deletes whatever is left */ });
+      await temporaria.apagar();
     }
   }
 
