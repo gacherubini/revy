@@ -210,10 +210,11 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
   return () => { clearInterval(relogio); esteira.naHora?.(null); };
 }
 
-// `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operations/deploy-state.mjs); without it there is no "Publish now".
-// `vez`: the queue of the heavy turn (ops/pipeline/heavy-turn.mjs), the same the pipeline uses; without it no card waits for it.
 // Measuring the computer already counts as `folga`, for about a second before the turn comes: a wait this short is not shown.
 const MEDINDO_MS = 2000;
+
+// `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operations/deploy-state.mjs); without it there is no "Publish now".
+// `vez`: the queue of the heavy turn (ops/pipeline/heavy-turn.mjs), the same the pipeline uses; without it no card waits for it.
 export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null, vez = null }) {
   // The wait of a card for its turn to test, read live from the queue: { frase, tipo, desde }, or null. With a question open, the question is what counts.
   // A ready PR only waits while it goes to main.
