@@ -991,7 +991,8 @@ function drawList(list, open) {
     if (item.checked !== null) {
       const box = elemento('span', undefined, `cv-caixa${item.checked ? ' feita' : ''}`);
       box.setAttribute('role', 'img'); box.setAttribute('aria-label', item.checked ? tx('Feito') : tx('Não feito'));
-      li.classList.add('cv-tarefa'); li.append(box);
+      if (item.checked) box.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.4 6.4 2.4 2.4 4.8-5.2"/></svg>'); // fixed markup, without third-party text
+      li.classList.add('cv-tarefa'); if (item.checked) li.classList.add('feita'); li.append(box);
     }
     inline(li, item.text, open); li.append(...item.lists.map((inner) => drawList(inner, open))); el.append(li);
   }

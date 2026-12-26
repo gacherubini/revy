@@ -5955,6 +5955,7 @@ test('lists: an indented item sits inside the one above, and a task shows a box 
     assert.deepEqual(await body.locator('ol > li').evaluateAll((all) => all.map((li) => li.value)), [1, 2]);
     assert.deepEqual(await body.getByRole('img').evaluateAll((all) => all.map((x) => [x.getAttribute('aria-label'), x.parentElement.textContent])), [['Feito', 'Pay rent'], ['Não feito', 'Call the bank']]);
     assert.doesNotMatch(await body.innerText(), /\[[ x]\]/);
+    assert.deepEqual(await body.locator('.cv-caixa').evaluateAll((all) => all.map((x) => Boolean(x.querySelector('svg')))), [true, false], 'only a done task has the tick');
     await foto(r.p, `lists-${dark ? 'dark' : 'light'}-${largura}.png`);
     assert.deepEqual(r.erros, []);
   }
