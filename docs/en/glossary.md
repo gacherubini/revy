@@ -36,3 +36,8 @@ The code and the commits use Portuguese words for the product's concepts. One li
 | **bot do agente** | agent's bot | An agent's own Telegram bot, connected with its token in the agent's settings (`telegramAgentes` module); Revy stays on the main bot. | `ops/agent/agents.mjs` |
 | **canal** | channel | Telegram, WhatsApp or the dashboard: where the person talks. | `ops/channel/` |
 | **aprende com você** | learns from you | The agent's `aprende` switch: it notes the person's preferences by itself, with a "Noted: ..." line in the chat. | `ops/company/preferences.mjs` |
+| **trilho** | track | The strip that orders conversations and approvals on a screen. | `ops/files/` |
+| **sino** | bell | The notifications control. | `ops/files/` |
+| **fato** | fact | A recorded event shown in the timeline. | `ops/files/` |
+| **fila** | queue | The list of pending approvals or jobs. | `ops/files/` |
+| **personagem** | character | The illustrated figure that represents an agent on screen. | `ops/files/` |
