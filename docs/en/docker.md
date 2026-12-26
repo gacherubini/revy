@@ -208,7 +208,7 @@ installation code. The code is in `docker compose logs revy`, lasts 24 hours and
 one: `docker compose exec -u root revy revy entrar --codigo`.
 
 If it doesn't open within two minutes, the reason is in the log:
-`docker compose exec revy revy registro dominio` (for the tunnel, `tunel`).
+`docker compose exec revy revy logs dominio` (for the tunnel, `tunel`).
 
 Either way, http://localhost:8787 still works on the machine itself. To remove the address, delete those lines from `.env` and
 run `docker compose up -d`.
@@ -229,7 +229,7 @@ To use your own address, fill in `REVY_GOOGLE_ENTRADA` and `REVY_GOOGLE_CLIENTE`
 docker compose stop             # stops; your data stays
 docker compose up -d            # starts
 ops/docker/update.sh         # updates (below)
-docker compose exec revy revy registro gateway   # a service's last lines: gateway, painel (dashboard), timer, backup
+docker compose exec revy revy logs gateway   # a service's last lines: gateway, painel (dashboard), timer, backup
 ```
 
 `docker compose down` doesn't delete anything either. **`docker compose down -v` deletes everything**, backups included.
@@ -267,7 +267,7 @@ stay. The backup lives on the same computer, so copy
 it somewhere else, together with the key. Without the key, the backup can't be opened.
 
 ```sh
-docker compose exec revy revy chave          # keep it in a password manager
+docker compose exec revy revy key            # keep it in a password manager
 docker compose exec revy revy backup         # one now, without waiting for today's
 docker compose cp revy:/backups/. ./backups  # copies them to this folder
 ```
@@ -279,7 +279,7 @@ On the new computer, with the engine's folder and the file in `./backups`:
 ```sh
 docker compose stop revy        # if it is already running here
 chmod a+r backups/*.gbb         # Linux only: Revy reads the file as another user
-docker compose run --rm -v "$PWD/backups:/entrada:ro" revy restaurar /entrada/<file>.tgz.gbb
+docker compose run --rm -v "$PWD/backups:/entrada:ro" revy restore /entrada/<file>.tgz.gbb
 docker compose up -d
 ```
 
@@ -287,7 +287,7 @@ On Windows, use PowerShell and skip the `chmod` line. In Git Bash, run `export M
 `/entrada` into a Windows folder, and Revy answers that it couldn't find the file.
 
 It asks for the key. The dashboard username and password go back to the ones in the backup. If there is already an
-installation here, the command refuses; with `--substituir` at the end, it backs up what was there and puts the other in its
+installation here, the command refuses; with `--replace` at the end, it backs up what was there and puts the other in its
 place. The first start after that takes a few extra minutes.
 
 ## The ready-made image

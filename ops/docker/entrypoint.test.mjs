@@ -14,7 +14,7 @@ import { noIdioma } from "./language.mjs";
 import { definirSenha, lerSenhas, quemEntra } from "../people/password.mjs";
 import { hashDaProva, normalizarCodigo } from "./signin.mjs";
 import { PEDIDOS_DO_APP } from "../operations/service.mjs";
-import { idiomaDaInstalacao, ambienteDosServicos, atenderPedidos, criarSegredos, destinoDoBackup, dominioDosApps, enderecoPublico, ESPERAS_DO_CLAUDE_MS, instalarClaude, lerRegistro, ligarGitAoGithub, mudarTerminal, podarExtras, prepararWorkspace, primeiraEntrada, restaurar, SERVICOS_DO_CONTAINER } from "./entrypoint.mjs";
+import { idiomaDaInstalacao, nomeEmPortugues, ambienteDosServicos, atenderPedidos, criarSegredos, destinoDoBackup, dominioDosApps, enderecoPublico, ESPERAS_DO_CLAUDE_MS, instalarClaude, lerRegistro, ligarGitAoGithub, mudarTerminal, podarExtras, prepararWorkspace, primeiraEntrada, restaurar, SERVICOS_DO_CONTAINER } from "./entrypoint.mjs";
 
 function pasta(t) {
   const base = mkdtempSync(join(tmpdir(), "docker-"));
@@ -326,4 +326,14 @@ test("existing install: starting new version turns on no module", async (t) => {
   writeFileSync(arquivo, JSON.stringify(antiga));
   await prepararWorkspace(ws, { env: {}, senhaDoBanco: "abc123" });
   assert.deepEqual(lerCliente(ws).modulos, { pessoas: true });
+});
+
+test("English command names translate to the Portuguese ones", () => {
+  assert.deepEqual(nomeEmPortugues(["password"]), ["senha"]);
+  assert.deepEqual(nomeEmPortugues(["key"]), ["chave"]);
+  assert.deepEqual(nomeEmPortugues(["logs", "painel"]), ["registro", "painel"]);
+  assert.deepEqual(nomeEmPortugues(["restore", "copia.gbb", "--replace"]), ["restaurar", "copia.gbb", "--substituir"]);
+  assert.deepEqual(nomeEmPortugues(["senha"]), ["senha"]);
+  assert.deepEqual(nomeEmPortugues(["frobnicate"]), ["frobnicate"]);
+  assert.deepEqual(nomeEmPortugues([]), [undefined]);
 });
