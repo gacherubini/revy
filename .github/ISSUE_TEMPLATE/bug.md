@@ -1,6 +1,7 @@
 ---
 name: Something is broken
 about: Tell us what happened
+labels: [bug]
 ---
 
 **What happened, and what did you expect?**
