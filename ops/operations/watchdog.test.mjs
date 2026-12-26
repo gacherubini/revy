@@ -47,6 +47,9 @@ test("disk: checks available blocks at the workspace and warns below 2 GB", asyn
   assert.deepEqual(await verificar({ ...options, readDiskStats: () => ({ bavail: 0, bsize: 1000 }) }), [
     { chave: "disk", detalhe: "O disco está quase cheio: 0.0 GB livres." },
   ]);
+  assert.deepEqual(await verificar({ ...options, readDiskStats: () => ({ bavail: 1_960_000, bsize: 1000 }) }), [
+    { chave: "disk", detalhe: "O disco está quase cheio: 1.9 GB livres." },
+  ]);
 });
 
 test("disk: unavailable or invalid readings do not create problems", async () => {

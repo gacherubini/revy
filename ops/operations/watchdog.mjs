@@ -146,7 +146,7 @@ async function checkProblems({ raiz, agora = Date.now(), buscar = fetch, url, ti
   problemas.push(...problemasDaConfig(raiz));
   const freeBytes = availableDiskBytes(raiz, readDiskStats);
   if (freeBytes !== null && freeBytes < DISK_MIN_BYTES) {
-    problemas.push({ chave: "disk", detalhe: `O disco está quase cheio: ${(freeBytes / 1_000_000_000).toFixed(1)} GB livres.` });
+    problemas.push({ chave: "disk", detalhe: `O disco está quase cheio: ${(Math.floor(freeBytes / 1e8) / 10).toFixed(1)} GB livres.` });
   }
   return { problemas, diskReadingKnown: freeBytes !== null };
 }
