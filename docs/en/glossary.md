@@ -41,6 +41,3 @@ The code and the commits use Portuguese words for the product's concepts. One li
 | **fato** | fact | Something the agents keep in memory about the person or the company, sometimes with an end date. | `site/public/fact-text.mjs` |
 | **fila** | queue | The proposals waiting for a "yes" (table `propostas`). | `ops/company/queue.mjs` |
 | **personagem** | character | The drawing that represents an agent. | `site/public/characters.mjs` |
-
-
-
