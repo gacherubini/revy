@@ -11,9 +11,16 @@ import { raizDoMotor } from "../common/roots.mjs";
 export const ROTA_TAREFAS = "/api/esteira/chat/tool";
 export const LIMITE_TAREFAS = 64 * 1024;
 
-// The switch (config/agentes.json, esteira.chat), read on every call. Off by default.
+// The switch (config/agentes.json, esteira.chat), read on every call. On without the key: only an explicit `false` keeps the older flow, where each
+// message becomes a card.
+export const comChat = (ficha) => Boolean(ficha?.esteira) && ficha.esteira.chat !== false;
 export function chatLigado(raiz, agente) {
-  try { return moduloLigado("desenvolvedor", raiz) && lerAgentes(raiz)[agente]?.esteira?.chat === true; } catch { return false; }
+  try { return moduloLigado("desenvolvedor", raiz) && comChat(lerAgentes(raiz)[agente]); } catch { return false; }
+}
+// With the chat on, the agent's routines only read. The exception is the one from before the chat became the default: no `soLe` on it and no
+// `chat` key on the agent. The owner approved it for work that writes, so it goes on as in the older flow, without the task tools or the free terminal.
+export function rotinaDeAntesDoChat(raiz, agente, rotina) {
+  try { return Boolean(rotina) && rotina.soLe !== true && chatLigado(raiz, agente) && lerAgentes(raiz)[agente].esteira.chat === undefined; } catch { return false; }
 }
 // The chat's free terminal (esteira.terminal: on without the key, false turns it off; only with the chat on). Which turn gets it: site/server/claude-code.mjs. The
 // gateway does not read this key.
