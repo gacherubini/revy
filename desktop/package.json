@@ -8,7 +8,7 @@
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test logic.test.mjs texts.test.mjs progress.test.mjs update.test.mjs update-mac.test.mjs local/local-logic.test.mjs local/supervisor.test.mjs local/session.test.mjs local/local-mode.test.mjs local/database.test.mjs local/task.test.mjs local/openclaw-prebuilt.test.mjs local/developer.test.mjs local/progress-npm.test.mjs local/mac.test.mjs google.test.mjs macho.test.mjs third-party.test.mjs",
+    "test": "node --test logic.test.mjs texts.test.mjs progress.test.mjs update.test.mjs update-mac.test.mjs local/local-logic.test.mjs local/supervisor.test.mjs local/session.test.mjs local/local-mode.test.mjs local/database.test.mjs local/task.test.mjs local/openclaw-prebuilt.test.mjs local/developer.test.mjs local/progress-npm.test.mjs local/mac.test.mjs google.test.mjs pages-contrast.test.mjs macho.test.mjs third-party.test.mjs",
     "recursos": "node resources.mjs",
     "windows": "node resources.mjs && electron-builder --win",
     "mac": "node resources.mjs && electron-builder --mac"
