@@ -67,7 +67,7 @@ function montar(t, { comVez = true, limite = 1, rodar = null } = {}) {
   const navegar = (e, id) => gancho(e, 'PreToolUse', id, {}, { ferramenta: 'mcp__navegador__browser_navigate' });
   return { raiz, cc, vez, mudancas, abrir, antes, depois, navegar };
 }
-const passou = async (g) => assert.deepEqual(await g.fim, { status: 0, motivo: '' });
+const passou = async (g) => assert.deepEqual(await Promise.race([g.fim, new Promise((ok) => setTimeout(ok, 8000, 'o gancho ainda espera').unref())]), { status: 0, motivo: '' });
 
 test('only Dev and QA of a card join the queue, and an installation without it stays as it was', async (t) => {
   const { cc, raiz, abrir } = montar(t);
