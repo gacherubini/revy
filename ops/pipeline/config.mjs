@@ -24,6 +24,8 @@ const FREIOS_MAX = { voltas: 20, semProgresso: 20, mesmaFalha: 20, processos: 4,
 
 // `chat` (switch, off): the agent conversation is a chat that creates and follows cards (tasks.mjs), instead of each conversation being
 // a card. Only goes into the block when on: off, the saved block and everything that comes out of it are the usual.
+// `terminal`: that chat also runs commands on the machine (terminalDoChat, tasks-tools.mjs). On without the key; `false` turns it off, and so does any
+// value that is not a boolean, without an error: a typo here must not take the whole block to the default, which would turn the chat off.
 // `v.repos` (the repo list that existed until 11 Dec) is ignored in any format and disappears on the next Save.
 export function validarEsteira(v) {
   if (v === undefined) return structuredClone(ESTEIRA_PADRAO);
@@ -47,7 +49,7 @@ export function validarEsteira(v) {
     }
   }
   if (v.chat !== undefined && typeof v.chat !== "boolean") throw erro(400, "O chat da esteira deve ser ligado ou desligado.");
-  return { etapas, freios, ...(v.chat === true && { chat: true }) };
+  return { etapas, freios, ...(v.chat === true && { chat: true }), ...(v.terminal !== undefined && v.terminal !== true && { terminal: false }) };
 }
 
 const donoDe = (repo) => String(repo).split("/")[0].toLowerCase();

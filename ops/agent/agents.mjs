@@ -214,8 +214,11 @@ export function salvarAgente(raiz, id, dados) {
   if (dados?.esteira === undefined && gravado[id]?.esteira !== undefined) novo.esteira = esteiraLida(id, gravado[id].esteira);
   // The dashboard does not edit the brakes and sends the pipeline without them: what is already saved stays, instead of going back to the default.
   if (dados?.esteira !== undefined && dados.esteira.freios === undefined && gravado[id]?.esteira?.freios !== undefined) novo.esteira = { ...novo.esteira, freios: esteiraLida(id, gravado[id].esteira).freios };
-  // Same for the pipeline chat: the screen does not know it and does not turn it off.
-  if (dados?.esteira !== undefined && dados.esteira.chat === undefined && gravado[id]?.esteira?.chat === true) novo.esteira = { ...novo.esteira, chat: true };
+  // Same for the pipeline chat and its terminal: the screen does not know them, so it neither turns the chat off nor the terminal back on.
+  for (const k of ["chat", "terminal"]) {
+    const salvo = gravado[id]?.esteira === undefined ? undefined : esteiraLida(id, gravado[id].esteira)[k];
+    if (dados?.esteira !== undefined && dados.esteira[k] === undefined && salvo !== undefined) novo.esteira = { ...novo.esteira, [k]: salvo };
+  }
   // Same for `prospeccao`: saving without the block does not erase it.
   if (dados?.prospeccao === undefined && gravado[id]?.prospeccao !== undefined) novo.prospeccao = prospeccaoLida(id, gravado[id].prospeccao);
   else conferirContaDaProspeccao(raiz, novo.prospeccao, gravado[id]?.prospeccao !== undefined ? prospeccaoLida(id, gravado[id].prospeccao) : null);

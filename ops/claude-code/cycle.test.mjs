@@ -269,6 +269,13 @@ test('old conversation off (escrita: false) starts writing: note returns once an
   assert.notEqual(git(c.raiz, 'rev-parse', 'HEAD'), antes, 'juntou no brain');
 });
 
+test('tasks chat terminal: a session already started learns once that it changed; a new one has nothing to learn', async (t) => {
+  const c = tudo(t), cl = ciclo(c), virar = async (terminal) => (await cl.preparar({ conversa: CONVERSA, repo: null, ...(terminal !== undefined && { terminal }) })).terminalMudou;
+  assert.equal(await virar(true), false, 'not started yet');
+  cl.iniciou(CONVERSA);
+  assert.deepEqual([await virar(true), await virar(false), await virar(), await virar(true), await virar(true)], [false, true, false, true, false]);
+});
+
 test('argumentosDoPushNaPadrao: explicit refspec to default, without force; invalid local branch throws', () => {
   assert.deepEqual(argumentosDoPushNaPadrao({ local: 'gustavocardoso/muda-x', padrao: 'main' }),
     ['push', '--no-verify', 'origin', 'refs/heads/gustavocardoso/muda-x:refs/heads/main']);
