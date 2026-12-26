@@ -4,11 +4,12 @@
 // Everything comes from `tarefas`, `avisos` and `confirmacoes` (GET /api/esteira/conversa, and already ready in /api/conversas?id=). Rereading is safe: each
 // part keeps the signature of what it shows and only changes when the data changes. Model, card, file or attachment text goes in by textContent.
 import { comMarcas, tx, txPergunta } from './language.mjs';
-import { esperaDoCard, fraseDasSobras, NIVEIS_TELA, respostasEmOrdem } from './pipeline-conversation.mjs';
+import { esperaDaVez, esperaDoCard, fraseDasSobras, NIVEIS_TELA, respostasEmOrdem } from './pipeline-conversation.mjs';
 import { ajustarAvatares, avatarHtml } from './characters.mjs';
 import { FECHADAS, nomesDosPapeis, papeisDaTarefa, quemEntregou } from './task-shape.mjs';
 import { classeDoPapel, rostoDoPapel } from './dev-team.mjs';
 import { criarAppsNoChat } from './open-app.mjs';
+import { avisarEspera } from './turn-wait.mjs';
 
 const ANDANDO = ['grill', 'produto', 'fazendo'];
 // What blocks the task comes before what only waits for them to look.
@@ -79,8 +80,8 @@ export const dicaDaLigada = (t) => O_QUE_ESCREVER[t?.acao?.tipo] ?? tx('Mensagem
 const el = (tag, classe, ...filhos) => { const n = document.createElement(tag); if (classe) n.className = classe; n.append(...filhos.filter((f) => f != null && f !== '')); return n; };
 const deHtml = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
 const rosto = (id, tamanho) => { const r = deHtml(rostoDoPapel(id, tamanho)); ajustarAvatares(el('i', '', r)); return r; };
-// The thinking face, the same drawing as rostoVivo (conversation.js); the style is that one (.bt-av).
-const rostoPensando = (id) => el('span', 'bt-av vivo', rosto(id, 30), deHtml('<span class="bt-pontos" aria-hidden="true"><i></i><i></i><i></i></span>'));
+// The thinking face, the same drawing as rostoVivo (conversation.js); the style is that one (.bt-av). Waiting for its turn to test, it stays still.
+const rostoPensando = (id, parado = false) => (parado ? el('span', 'bt-av', rosto(id, 30)) : el('span', 'bt-av vivo', rosto(id, 30), deHtml('<span class="bt-pontos" aria-hidden="true"><i></i><i></i><i></i></span>')));
 const TRACOS = {
   dir: 'm9 5 7 7-7 7', x: 'm6 6 12 12M18 6 6 18', quero: 'M12 5v14M5 12h14', fala: 'M4 5.5h16v11H11l-4.5 3.5v-3.5H4Z', sobe: 'm6 14.5 6-6 6 6',
   conserta: 'M14.5 6.500a4 4 0 0 1 5-1.3l-2.7 2.7 1.5 1.8 2.5-2.600a4 4 0 0 1-5.6 4.7L8 19.500a2 2 0 0 1-3-3l7.2-7a4 4 0 0 1 2.3-3Z',
@@ -295,12 +296,12 @@ export function criarChatDeTarefas(d) {
   // ---------- what is running ----------
 
   function dizer(t) {
-    const q = quemEsta(t), b = el('button', 'ch-anda-um', rostoPensando(q.ids[0]), el('span', '', el('b', '', q.nome), ` ${minuscula(t.progresso?.frase ?? '')}`, el('em', '', t.titulo)));
+    const q = quemEsta(t), vez = esperaDaVez(t) !== null, b = el('button', `ch-anda-um${vez ? ' na-vez' : ''}`, rostoPensando(q.ids[0], vez), el('span', '', el('b', '', q.nome), ` ${minuscula(t.progresso?.frase ?? '')}`, el('em', '', t.titulo)));
     b.type = 'button'; b.title = t.titulo; b.dataset.k = `anda-${t.numero}`; b.addEventListener('click', () => abrirTarefa(t.numero, b)); return b;
   }
   function pintarAnda() { const l = emAndamento(dados.tarefas); linhaDoQueAnda(l); acertarHora(doQueAnda, l.map((t) => t.desde)); }
   function linhaDoQueAnda(l) {
-    const ass = JSON.stringify(l.map((t) => [t.numero, t.titulo, t.papeis, t.progresso?.frase]));
+    const ass = JSON.stringify(l.map((t) => [t.numero, t.titulo, t.papeis, t.progresso?.frase, esperaDaVez(t) !== null]));
     if (ass === assAnda) return;
     assAnda = ass;
     const aberta = lugarAnda.querySelector('details')?.open === true;
@@ -308,7 +309,7 @@ export function criarChatDeTarefas(d) {
     if (l.length === 1) return trocarFilhos(lugarAnda, [el('div', 'ch-anda', dizer(l[0]))]);
     // The first stays on the line opening the list; open, it also leads to the task by name.
     const um = dizer(l[0]), s = el('summary', '', ...um.childNodes, el('small', '', tx`mais ${l.length - 1}`), icone('dir')), n = el('details', 'ch-anda', s, el('ul', '', ...l.slice(1).map((t) => el('li', '', dizer(t)))));
-    s.dataset.k = 'anda'; n.open = aberta;
+    s.dataset.k = 'anda'; s.classList.toggle('na-vez', um.classList.contains('na-vez')); n.open = aberta;
     n.addEventListener('toggle', () => { if (n.open) n.scrollIntoView({ block: 'nearest' }); }); // opened at the screen foot, the list would be hidden
     const nome = s.querySelector('em'), abre = nomeDaTarefa(l[0].numero, l[0].titulo, `anda-${l[0].numero}`);
     nome.replaceChildren(abre); abre.addEventListener('click', (e) => e.preventDefault());
@@ -321,7 +322,7 @@ export function criarChatDeTarefas(d) {
     // Finished, the face of who delivered it stays. On main, what says it ended is the green card: here only its name is left.
     const t = tarefa(m.numero), q = quemEsta(t ?? {}), fechada = FECHADAS.includes(t?.estado), entrou = naMain(t), nome = el('span', 'ch-nome', t?.titulo ?? m.titulo), id = q.ids[0] ?? (fechada ? quemEntregou(t) : null), cara = id ? rosto(id, 28) : null;
     const b = el('button', `ch-ct ${classeDoPapel(q.ids[0])}`.trim(), ...(entrou ? [el('span', 'ch-quem', cara, nome)] : [el('span', 'ch-quem', cara, el('b', '', q.nome)), nome]));
-    b.type = 'button'; b.dataset.k = `ct-${m.numero}`; b.classList.toggle('sem-papel', !q.ids.length); b.addEventListener('click', () => abrirTarefa(m.numero, b)); return b;
+    b.type = 'button'; b.dataset.k = `ct-${m.numero}`; b.classList.toggle('sem-papel', !q.ids.length); b.classList.toggle('na-vez', esperaDaVez(t) !== null); b.addEventListener('click', () => abrirTarefa(m.numero, b)); return b;
   }
   const naMain = (t) => t?.estado === 'feito' && dados.avisos.some((a) => a.tipo === 'na-main' && a.numero === t.numero);
   const notaDo = (m) => el('p', 'ch-nota', rosto(m.papel, 22), nomeDaTarefa(m.numero, tarefa(m.numero)?.titulo ?? m.titulo, `nota-${m.id}`), el('span', '', m.texto));
@@ -340,7 +341,7 @@ export function criarChatDeTarefas(d) {
     const lista = marcosDaConversa(dados.avisos), vivos = new Set(lista.map((m) => m.id));
     for (const [id, x] of marcos) if (!vivos.has(id)) { x.no.remove(); marcos.delete(id); }
     for (const m of lista) {
-      const t = tarefa(m.numero), ass = JSON.stringify([m.texto, m.pr, m.noAr, t?.titulo ?? m.titulo, m.tipo === 'criada' && [quemEsta(t ?? {}), t?.entregou, t?.etapa, naMain(t)], temApp(m)]), ja = marcos.get(m.id);
+      const t = tarefa(m.numero), ass = JSON.stringify([m.texto, m.pr, m.noAr, t?.titulo ?? m.titulo, m.tipo === 'criada' && [quemEsta(t ?? {}), t?.entregou, t?.etapa, naMain(t), esperaDaVez(t) !== null], temApp(m)]), ja = marcos.get(m.id);
       if (ja?.ass === ass) continue;
       const no = m.tipo === 'criada' ? cartaoDaCriada(m) : m.tipo === 'na-main' ? cartaoDaMain(m) : notaDo(m), foco = document.activeElement, focado = ja?.no.contains(foco);
       if (ja) { ja.no.replaceWith(no); if (focado) (no.contains(foco) ? foco : no.matches('button') ? no : no.querySelector('button')).focus({ preventScroll: true }); }
@@ -416,7 +417,7 @@ export function criarChatDeTarefas(d) {
     // The confirmation id does not return. The task may ask the same again: the new read says.
     for (const k of resolvidas) if (!k.startsWith('conf-')) resolvidas.delete(k);
     d.lendoNoLugar(() => { pintarMarcos(); pintarPedido(); pintarAnda(); encaixar(); pintarLigada(); marcarFalas(); });
-    d.aoLer(dados.tarefas, primeira); ligarDoEndereco();
+    avisarEspera(dados.tarefas, { quieto: primeira }); d.aoLer(dados.tarefas, primeira); ligarDoEndereco();
   }
   async function ler() {
     const id = d.conversa(); if (!ligado || !id) return;

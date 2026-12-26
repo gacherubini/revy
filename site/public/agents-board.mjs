@@ -2,13 +2,14 @@
 // Clicking a task opens its popup (task-popup.mjs); `?tarefa=N` opens the page already with it. Columns stay in place and only a changed
 // card is swapped, so the 10 s reread takes neither focus nor scroll.
 import { tx, txPergunta } from './language.mjs';
-import { ondeDoCard, respostasEmOrdem } from './pipeline-conversation.mjs';
+import { esperaDaVez, ondeDoCard, respostasEmOrdem } from './pipeline-conversation.mjs';
 import { pegarRapido } from './quick-fetch.mjs';
 import { mostrarAviso } from './toast.mjs';
 import { abrirContas, abrirMenu, chatDaTarefa, el, icone, itensDaTarefa, mandar, menuAbertoEm, rosto } from './task-actions.mjs';
 import { COLUNAS, colunaDaTarefa, desdeQuando, faixaDeTempo, fraseDaTarefa, lugarNaFila, nomeDoPapel, papeisDaTarefa, perguntaCurta, prDaTarefa } from './task-shape.mjs';
 import { classeDoPapel } from './dev-team.mjs';
 import { abrirTarefa } from './task-popup.mjs';
+import { avisarEspera, motivoNaTela } from './turn-wait.mjs';
 
 const PERIODO = 10_000;
 const DUAS_ABERTAS = 1580; // with less board width, opening Queue collapses Done, and the reverse
@@ -65,12 +66,12 @@ function cartao(c, coluna, chegou) {
   const papeis = papeisDaTarefa(c), quieta = coluna === 'fila' || coluna === 'pronto', onde = ondeDoCard(c), tempo = quieta || coluna === 'voce' ? '' : faixaDeTempo(c.tempo), frase = dizer(c, coluna), n = c.numero;
   // Review and Security go together on one card, in the Reviewer column, and the server sentence says both. Alone, Security says its name.
   const nome = papeis.length === 1 && papeis[0] === 'seguranca' ? nomeDoPapel('seguranca') : '';
-  const pct = c.progresso?.pct;
-  return el('article', { class: ['qa-tc', classeDoPapel(papeis[0]), chegou && 'chega'].filter(Boolean).join(' '), 'data-n': n, 'data-estado': c.estado, draggable: coluna === 'fila' && c.estado === 'na-fila' ? 'true' : null },
+  const pct = c.progresso?.pct, vez = esperaDaVez(c);
+  return el('article', { class: ['qa-tc', classeDoPapel(papeis[0]), vez && 'na-vez', chegou && 'chega'].filter(Boolean).join(' '), 'data-n': n, 'data-estado': c.estado, draggable: coluna === 'fila' && c.estado === 'na-fila' ? 'true' : null },
     el('h3', {}, el('button', { 'data-k': `abre-${n}`, title: c.titulo ?? '', 'aria-haspopup': 'dialog', on: { click: () => abrir(n) } }, c.titulo ?? '')),
     el('button', { class: 'qa-pts', 'data-k': `menu-${n}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': tx`Opções de ${c.titulo ?? ''}`, on: { click: (e) => { const t = atual(n); if (t) abrirMenu(e.currentTarget, itensDaTarefa(t, { agir: (rota, corpo) => agir(n, rota, corpo), fila: naFila().map((x) => x.numero), falar: chatDaTarefa(t) && { href: chatDaTarefa(t) } })); } } }, icone('pontos')),
     el('p', { class: 'qa-repo', title: onde.dica || null }, onde.texto && icone('github'), el('span', {}, onde.texto ?? tx('Onde: a escolher'))),
-    frase && el('p', { class: `qa-fr${quieta ? ' fraca' : ''}` }, papeis[0] && rosto(papeis[0], 28), el('span', {}, nome && el('b', {}, `${nome}: `), frase)),
+    frase && el('p', { class: `qa-fr${quieta ? ' fraca' : ''}` }, papeis[0] && rosto(papeis[0], 28), vez ? motivoNaTela(vez.frase) : el('span', {}, nome && el('b', {}, `${nome}: `), frase)),
     (coluna === 'voce' || trocaNoCartao(c)) && el('div', { class: 'qa-acoes' }, coluna === 'voce' && acoesDoCartao(c), trocaNoCartao(c)),
     !quieta && coluna !== 'voce' && Number.isFinite(pct) && barra(pct),
     tempo && el('span', { class: 'qa-meta' }, tempo));
@@ -200,7 +201,7 @@ let vez = 0;
 // `guardado`: the first read opens from what the browser kept and the network board redraws behind. "Also running" reads the machine
 // processes, takes longer and enters after, on its line. Only the newest read paints: an action rereads over the one in flight.
 async function ler(guardado = false) {
-  const minha = ++vez, comCards = (d) => { if (minha !== vez) return; cards = Array.isArray(d.cards) ? d.cards : []; $('qa-erro').hidden = true; $('qa-status').textContent = ''; $('qa').removeAttribute('aria-busy'); desenhar(); desenharOutros(); };
+  const minha = ++vez, comCards = (d) => { if (minha !== vez) return; cards = Array.isArray(d.cards) ? d.cards : []; $('qa-erro').hidden = true; $('qa-status').textContent = ''; $('qa').removeAttribute('aria-busy'); desenhar(); desenharOutros(); avisarEspera(cards, { quieto: guardado }); };
   const comOutros = (d) => { if (minha !== vez) return; outros = lerOutros(d); desenharOutros(); };
   const lendoOutros = pegar('/api/esteira/vps', guardado && comOutros).catch(() => null).then(comOutros);
   try { comCards(await pegar(`/api/esteira/cards${agente ? `?agente=${encodeURIComponent(agente)}` : ''}`, guardado && comCards)); } catch (e) {

@@ -48,6 +48,7 @@ import { itensDosPassos, partesDoTurno, semRespostaAoParar } from './turn-parts.
 import { CIDADE } from './timezone.mjs';
 import { abrirContas } from './task-actions.mjs';
 import { chatLigadoNa, criarChatDeTarefas } from './chat-tasks.mjs';
+import { motivoNaTela } from './turn-wait.mjs';
 import { calarQuando, jaVisto, tocar } from './sounds.mjs';
 import { resumoCurto } from './bell-dismiss.mjs';
 import { usarClique } from './decide-approval.mjs';
@@ -1788,18 +1789,21 @@ function rostoVivo() {
 function pintarCartao(card) {
   const t = card._t, estado = estadoDoBloco(t);
   if (!estado) return;
-  card.dataset.estado = estado;
-  card.querySelector('.cv-pilula').textContent = PILULA[estado];
-  card.querySelector('.bt-av').classList.toggle('vivo', estado === 'trabalhando');
+  // The Dev waiting for its turn to test: its live block says why, still, until the turn comes.
+  const vez = estado === 'trabalhando' ? vezNaTela(card) : null;
+  card.dataset.estado = estado; card.classList.toggle('na-vez', vez !== null);
+  card.querySelector('.cv-pilula').textContent = vez ? tx('Esperando a vez') : PILULA[estado];
+  card.querySelector('.bt-av').classList.toggle('vivo', estado === 'trabalhando' && !vez);
+  card.querySelector('.bt-meta').ariaHidden = vez ? 'true' : null; // the minutes passing are not news to a screen reader
   // A finished turn becomes a single line: "Do · 6 steps · 1 failed · 4 min ›". The sources summary stays in the tip.
   // Waiting for a "yes" keeps calling attention.
   const passos = comDecisao(semRepetir(t, card), t.aprovacoes); // the step waiting for yes is not a failure ("2 failed" counted it)
   const linha = Boolean(t.fim) && estado !== 'esperando' && estado !== 'trabalhando', r = resumoDosPassos(passos);
   card.classList.toggle('linha', linha && r.n > 0);
-  const vivo = estado === 'trabalhando' ? fraseViva(passos, t) : null;
+  const vivo = estado === 'trabalhando' && !vez ? fraseViva(passos, t) : null;
   const etapa = vivo ? (t.etapa ? rotuloDoTurno(t) : montarBloco(passos).etapa) : null;
-  const frase = linha && r.n ? (t.etapa ? `${rotuloDoTurno(t)} · ${r.texto}` : r.texto) : vivo ? vivo.frase : fraseDoCartao(estado, t), alvo = card.querySelector('.cv-cartao-frase');
-  if (alvo.textContent !== frase) { alvo.textContent = frase; alvo.title = linha ? fraseDoCartao(estado, t) || frase : frase; }
+  const frase = linha && r.n ? (t.etapa ? `${rotuloDoTurno(t)} · ${r.texto}` : r.texto) : vivo ? vivo.frase : vez ? vez.texto : fraseDoCartao(estado, t), alvo = card.querySelector('.cv-cartao-frase');
+  if (alvo.textContent !== frase || Boolean(alvo.querySelector('.tf-motivo')) !== Boolean(vez)) { if (vez) alvo.replaceChildren(motivoNaTela(frase)); else alvo.textContent = frase; alvo.title = linha ? fraseDoCartao(estado, t) || frase : frase; }
   alvo.classList.toggle('bt-brilho', Boolean(vivo));
   const etq = card.querySelector('.bt-etq'); etq.textContent = etapa ? `${etapa} · ` : ''; etq.hidden = !etapa;
   const det = card.querySelector('.bt-det'); det.textContent = vivo?.detalhe ?? ''; det.title = det.textContent; det.hidden = !det.textContent; det.classList.toggle('gente', vivo?.gente === true); // the command summary is a sentence, not code
@@ -1811,8 +1815,13 @@ function pintarCartao(card) {
   pintarTempo(card);
 }
 function pintarTempo(card) {
-  const t = card._t, vivo = !t.fim && Number.isFinite(t.desde);
-  card.querySelector('.cv-cartao-tempo').textContent = tempoDoTurno(vivo ? Date.now() - t.desde : t.duracao);
+  const t = card._t, vivo = !t.fim && Number.isFinite(t.desde), vez = card.classList.contains('na-vez') ? vezNaTela(card) : null;
+  card.querySelector('.cv-cartao-tempo').textContent = tempoDoTurno(vez ? Date.now() - vez.desde : vivo ? Date.now() - t.desde : t.duracao);
+}
+// The wait of the open card for its turn to test (esperaDoCard, `vez`), if `card` is the live block of its stage. Otherwise null.
+function vezNaTela(card) {
+  const vez = esperaDoCard(cardAtual?.card), vivo = emCurso.get(conversa)?.pendente;
+  return vez?.tipo === 'vez' && vivo?.contains(card) ? vez : null;
 }
 // A text appears only once in the conversation: what the agent said and is already a speech in view (the stored bubble, or the texts
 // this block's bubble shows, `t.mostrados`) does not also become a block group title or the live block top.
@@ -1914,14 +1923,15 @@ function atualizarCartao(card, t) {
   novo.scrollTop = noFim && tocado < 0 ? novo.scrollHeight : topo;
   if (tocado >= 0) ancoraDoToque.el = novo.querySelectorAll(RECOLHIVEL)[tocado] ?? ancoraDoToque.el;
 }
-// The server phase and card wait (before the stage has steps) use the same live top, with nothing to open.
-function blocoVivo(texto, { desde = null, classe = '' } = {}) {
+// The server phase and card wait (before the stage has steps) use the same live top, with nothing to open. `parado`: waiting for its turn to test, still.
+function blocoVivo(texto, { desde = null, classe = '', parado = false } = {}) {
   const card = elemento('section', undefined, `cv-cartao bt ao-vivo${classe ? ` ${classe}` : ''}`), topo = elemento('div', undefined, 'cv-cartao-topo');
   card.dataset.estado = 'trabalhando';
-  const cabeca = elemento('span', undefined, 'bt-cabeca'), frase = elemento('span', undefined, 'bt-frase'), alvo = elemento('span', texto, 'cv-cartao-frase bt-brilho');
+  const cabeca = elemento('span', undefined, 'bt-cabeca'), frase = elemento('span', undefined, 'bt-frase'), alvo = elemento('span', parado ? undefined : texto, `cv-cartao-frase${parado ? '' : ' bt-brilho'}`);
+  if (parado) { card.classList.add('na-vez'); alvo.append(motivoNaTela(texto)); }
   alvo.title = texto; frase.append(alvo);
-  cabeca.append(elemento('span', tx('Trabalhando'), 'cv-pilula'), frase);
-  const av = rostoVivo(); av.classList.add('vivo');
+  cabeca.append(elemento('span', parado ? tx('Esperando a vez') : tx('Trabalhando'), 'cv-pilula'), frase);
+  const av = rostoVivo(); av.classList.toggle('vivo', !parado);
   topo.append(av, cabeca);
   if (desde != null) { card.dataset.desde = String(desde); const meta = elemento('span', undefined, 'bt-meta'); meta.append(elemento('span', tempoDoTurno(Date.now() - desde), 'cv-cartao-tempo')); topo.append(meta); }
   card.append(topo);
@@ -2926,13 +2936,13 @@ function desenharEsteira() {
   if (card.estado === 'feito') poe('feito', elemento('p', tx('Card concluído.'), 'es-nota'));
   // With the stage on screen (emCurso), its card already shows the work.
   // Without an agent stage on screen, the server phase (tests, PR, main) is also work: its card takes the place of "Starting…".
-  const espera = emCurso.has(conversa) ? null : esperaDoCard(card), fase = emCurso.has(conversa) || espera?.tipo === 'volta' ? null : faseViva(c.fase);
+  const espera = emCurso.has(conversa) ? null : esperaDoCard(card), fase = emCurso.has(conversa) || ['volta', 'vez'].includes(espera?.tipo) ? null : faseViva(c.fase);
   // The "thinking" of the speech the owner just sent already says the agent started: "Starting…" does not enter along. When the card
   // says something else (server phase, the return time, a question), it takes its place.
   const pensando = pensandoDoCard.get(conversa)?.el;
-  if (pensando && (!pensando.isConnected || fase || espera?.tipo === 'volta' || temPerguntaAberta(conversa))) tirarPensandoDoCard(conversa);
+  if (pensando && (!pensando.isConnected || fase || ['volta', 'vez'].includes(espera?.tipo) || temPerguntaAberta(conversa))) tirarPensandoDoCard(conversa);
   const comPensando = pensandoDoCard.has(conversa);
-  if (fase) poe('fase', falaDaFase(fase)); else if (espera && !(comPensando && espera.tipo === 'trabalhando')) poe(`espera:${espera.tipo}`, falaDeEspera(espera));
+  if (fase) poe('fase', falaDaFase(fase)); else if (espera?.tipo === 'vez') poe(`espera:vez:${espera.desde}:${espera.texto}`, falaDaVez(espera)); else if (espera && !(comPensando && espera.tipo === 'trabalhando')) poe(`espera:${espera.tipo}`, falaDeEspera(espera));
   // Stopped by account (limit or expired login): the switch stays right below the notice.
   if (card.contaParada && card.podeTrocarConta) {
     const linha = elemento('div', undefined, 'es-acoes es-troca-conta');
@@ -3051,6 +3061,19 @@ function falaDeEspera({ tipo, texto }) {
   fala.classList.add('es-espera'); fala.setAttribute('role', 'status');
   if (tipo === 'volta') return fala;
   corpo.replaceChildren(blocoVivo(texto));
+  return fala;
+}
+// The wait for its turn to test. The same speech stays while the reason is the same: repainting the card does not read it out again, and the time,
+// which changes by itself, is only for the eyes.
+let vezMostrada = null;
+function falaDaVez({ texto, desde }) {
+  const chave = `${conversa}:${desde}:${texto}`;
+  if (vezMostrada?.chave === chave) return vezMostrada.fala;
+  const { fala, corpo } = falaDoAgente('');
+  fala.classList.add('es-espera'); fala.setAttribute('role', 'status');
+  corpo.replaceChildren(blocoVivo(texto, { desde, classe: 'fase', parado: true }));
+  corpo.querySelector('.bt-meta')?.setAttribute('aria-hidden', 'true');
+  vezMostrada = { chave, fala };
   return fala;
 }
 // The server phase: the same card of the working agent, with the phase text and time since it started. Does not animate on
@@ -3299,7 +3322,7 @@ function definirCard(r, forcar = false) {
   if (r) { cartoes.add(conversa); if (marcarBolinha(conversa, dados.card)) renderHist(); }
   if (!r) { clearInterval(relogioCard); relogioCard = null; arquivoAberto = null; pedindoMudanca = false; }
   else if (!relogioCard) relogioCard = setInterval(tiqueDoCard, 3000);
-  if (ass !== assinaturaCard || mudouTudo || forcar) { assinaturaCard = ass; pintarEsteira(); } else controles();
+  if (ass !== assinaturaCard || mudouTudo || forcar) { assinaturaCard = ass; pintarEsteira(); const vivo = emCurso.get(conversa)?.pendente?.querySelector('.cv-cartao'); if (vivo?._t) pintarCartao(vivo); } else controles();
   if (r) { atualizadoDoCard = dados.card.atualizado; respostasDoCard = Number.isFinite(dados.respostas) ? dados.respostas : null; }
   if (r && !ESTADOS_PARADOS.has(dados.card.estado) && !emCurso.has(conversa)) adotarAndamento();
 }
