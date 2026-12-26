@@ -218,6 +218,15 @@ test('on, keyless: as if voice did not exist: no Speak button, no voice file, no
   assert.deepEqual(erros, []);
 });
 
+test('on, with the key and no gateway token: Speak stays and says voice is not ready', sem, async (t) => {
+  const { p, estado } = await abrir(t, { voz: vozFalsa({ pronta: false, falta: ['OPENCLAW_GATEWAY_TOKEN'] }) });
+  await p.locator('#voz').click();
+  assert.equal(await dado(p), 'nao-pronta');
+  assert.equal(await p.locator('#voz-falta').textContent(), NAO_PRONTA);
+  assert.match(await p.locator('#voz-detalhes p').textContent(), /OPENCLAW_GATEWAY_TOKEN/);
+  assert.equal(estado.pedidos.filter((x) => x.endsWith('/voz/iniciar')).length, 0);
+});
+
 test('on, ready: connects, listens, tool goes to server, answer returns to Google; Esc ends, focus returns to Speak', sem, async (t) => {
   const { p, estado, voz } = await abrir(t, {});
   await p.locator('#voz').waitFor();
