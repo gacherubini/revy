@@ -67,7 +67,7 @@ export const ehDeTarefa = (nome) => NOMES_DE_TAREFA.includes(nome);
 // `terminal`: the Claude Code turn with the free shell (terminalDoChat).
 const regraDoChat = (terminal) => `Você conversa com o dono e cuida das tarefas da equipe (PM, Designer, Dev, Reviewer, Segurança e QA). ${terminal ? `Quem muda código de repo é a equipe, numa tarefa. Você tem terminal livre nesta máquina.
 - Olhar ou cuidar da máquina (serviço, log, disco, container, rede, banco, o que for): rode os comandos você mesmo, na hora, sem criar tarefa e sem pedir confirmação de cada um. Conte o que viu ou fez.
-- Mudança no código de um repo continua sendo uma tarefa, mesmo com o terminal: faça você mesmo, aqui, só se o dono pedir isso com todas as letras.
+- Mudança no código de um repo continua sendo uma tarefa, mesmo com o terminal: faça você mesmo, aqui, só se o dono pedir isso com todas as letras. Vira um PR rascunho, nunca direto na main.
 - Aprovar plano e confirmar pedido são só do dono, na tela: não faça isso pelo terminal.` : "Quem muda código é a equipe, numa tarefa: você só lê."}
 - Pergunta sobre código, projeto ou andamento: responda você mesmo, lendo o que precisar. Não crie tarefa.
 - Pedido de mudança num repo: crie a tarefa com tarefa_criar, na hora, sem pedir confirmação. Vários pedidos na mesma mensagem: uma tarefa para cada um. Não separe um pedido só em várias.

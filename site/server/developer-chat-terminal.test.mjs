@@ -122,14 +122,24 @@ test("no key in the file: the limits are the same, and an explicit false still t
 
 test("a routine from before the chat became the default goes on writing; every other one only reads", async (t) => {
   const antiga = { id: "r2", versao: "a1" }, nova = { ...antiga, soLe: true }, semTela = { daTela: false };
-  const antes = montar(t, { esteira: { chat: false } }), base = igual(await antes.enviar({ rotina: antiga }, semTela), antes.raiz);
-  const m = semChaves(t), o = await m.enviar({ rotina: antiga }, semTela);
-  assert.equal(igual(o, m.raiz), base, "the same turn as in the older flow");
+  const antes = montar(t, { esteira: { chat: false } }), older = await antes.enviar({ rotina: antiga }, semTela);
+  assert.match(older.texto, /envia para a main/);
+  const pedidos = [], ciclo = cicloFalso("/tmp");
+  const m = semChaves(t, { ciclo: { ...ciclo, preparar: async (x) => { pedidos.push(x.soPR); return { ...await ciclo.preparar(x), cwd: antes.turnos[0].cwd, soPR: x.soPR === true }; } } }), o = await m.enviar({ rotina: antiga }, semTela);
+  assert.deepEqual([o.livre, o.ferramentas, Boolean(o.mcpConfig?.mcpServers?.tarefas)], [antes.turnos[0].livre, antes.turnos[0].ferramentas, false]);
+  assert.deepEqual(o.settings.permissions.allow.length, antes.turnos[0].settings.permissions.allow.length);
+  assert.ok(!o.sistema.includes(REGRA_DO_CHAT));
+  // The rule of the tasks chat holds for it too: a repo change never goes straight to main, and the turn is told so.
+  assert.deepEqual(pedidos, [true]); assert.match(o.texto, /PR rascunho/); assert.doesNotMatch(o.texto, /envia para a main/);
   for (const x of ["Edit", "Write", "Bash"]) assert.ok(o.settings.permissions.allow.includes(x), x);
   soLe(await m.enviar({ rotina: nova }, semTela), "born in the tasks chat");
   // The key written: the agent was born with the chat, or its owner had already turned it on.
   soLe(await montar(t).enviar({ rotina: antiga }, semTela), "chat: true");
   soLe(await recemInstalado(t).enviar({ rotina: antiga }, semTela), "new agent");
+});
+
+test("a terminal of the installation that is not true or false removes the shell", async (t) => {
+  for (const terminal of ["false", 0, null, {}]) soLe(await montar(t, { cliente: { terminal } }).enviar(), JSON.stringify(terminal));
 });
 
 test("terminal: false of the installation removes the shell, whatever the key says", async (t) => {
@@ -207,6 +217,18 @@ test("session created read only: with the terminal back on, the resumed turn get
   const desligou = await m.enviar();
   soLe(desligou, "off again"); assert.match(desligou.texto, /sem terminal/);
   assert.doesNotMatch((await m.enviar()).texto, /sem terminal/);
+});
+
+test("what this agent changes in a repo goes to a draft PR, in every turn, and the turn with the terminal is told so; Revy's goes on to main", async (t) => {
+  const pedidos = [], base = cicloFalso("/tmp");
+  const m = montar(t, { ciclo: { ...base, preparar: async (o) => { pedidos.push(o); return { ...await base.preparar(o), soPR: o.soPR === true }; } } });
+  mkdirSync(join(m.raiz, "repos", "x", ".git"), { recursive: true });
+  const texto = "olha o repo acme/x", dono = await m.enviar({ texto }); await m.enviar({ pessoa: "bia", conversa: OUTRA }); await m.enviar({}, { daTela: false });
+  assert.deepEqual(pedidos.map((o) => o.soPR), [true, true, true]);
+  assert.match(dono.texto, /PR rascunho/); assert.doesNotMatch(dono.texto, /envia para a main/);
+  const revy = await m.enviar({ texto, agente: null, conversa: "11111111-2222-4333-8444-555555555555" });
+  assert.equal(pedidos.at(-1).soPR, false); assert.match(revy.texto, /envia para a main/);
+  assert.match(REGRA_DO_CHAT_COM_TERMINAL, /PR rascunho, nunca direto na main/);
 });
 
 test("the rule of each mode says what the session can do", () => {

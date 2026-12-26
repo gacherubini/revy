@@ -148,13 +148,17 @@ export function descreverHorario(horario) {
   const daAte = (mIni, mFim) => `das ${hm(horas[0], mIni)} às ${hm(horas.at(-1), mFim)}`;
   const passoHora = /\/(\d+)$/.exec(campos[1])?.[1];
 
+  const passoMin = campos[0].startsWith("*/") ? campos[0].slice(2) : null;
+  const cadaMin = passoMin === "1" ? "a cada minuto" : `a cada ${passoMin} minutos`;
+  const cadaHora = passoHora === "1" ? "de hora em hora" : `a cada ${passoHora} horas`;
+
   let quando;
-  if (campos[0].startsWith("*/") && campos[1] === "*") quando = `a cada ${campos[0].slice(2)} minutos`;
-  else if (campos[0].startsWith("*/") && faixa && !passoHora) quando = `a cada ${campos[0].slice(2)} minutos, ${daAte(minutos[0], minutos.at(-1))}`;
+  if (passoMin && campos[1] === "*") quando = cadaMin;
+  else if (passoMin && faixa && !passoHora) quando = `${cadaMin}, ${daAte(minutos[0], minutos.at(-1))}`;
   else if (minutos.length !== 1) return HORARIO_PERSONALIZADO;
   else if (campos[1] === "*") quando = minutos[0] === 0 ? "de hora em hora" : `de hora em hora, aos ${doisDigitos(minutos[0])} minutos`;
-  else if (passoHora && campos[1].startsWith("*")) quando = `a cada ${passoHora} horas${minutos[0] ? `, aos ${doisDigitos(minutos[0])} minutos` : ""}`;
-  else if (passoHora && faixa) quando = `a cada ${passoHora} horas, ${daAte(minutos[0], minutos[0])}`;
+  else if (passoHora && campos[1].startsWith("*")) quando = `${cadaHora}${minutos[0] ? `, aos ${doisDigitos(minutos[0])} minutos` : ""}`;
+  else if (passoHora && faixa) quando = `${cadaHora}, ${daAte(minutos[0], minutos[0])}`;
   else if (horas.length <= 6) quando = `às ${emLista(horas.map((h) => hm(h, minutos[0])))}`;
   else if (faixa) quando = `de hora em hora, ${daAte(minutos[0], minutos[0])}`;
   else return HORARIO_PERSONALIZADO;
