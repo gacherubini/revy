@@ -51,6 +51,7 @@ async function subir(t, { idioma = 'pt', largura = 1440, altura = 900, tema = 'l
     const u = new URL(r.request().url()), q = Object.fromEntries(u.searchParams); pedidos.push(u.pathname + u.search);
     const v = mock[u.pathname] ? await mock[u.pathname](q) : u.pathname === '/api/estado' ? ESTADO : u.pathname === '/api/monitor' ? monitor({ ...q, periodo: Number(q.periodo) })
       : u.pathname === '/api/monitor/erros' ? erros(q) : TURNOS[q.id] ?? { status: 404, json: { erro: 'Não achei esta resposta.' } };
+    if (v.abortar) return r.abort(); // the connection drops: the browser gets no response at all
     if (v.status) return r.fulfill(v);
     return r.fulfill({ json: idioma !== 'en' ? v : u.pathname === '/api/estado' ? traduzirResposta('en', u.pathname, v) : soOErro(v) });
   });
@@ -322,6 +323,15 @@ test('changing filter leaves old numbers dimmed until new; old read does not ove
   assert.match(await p.locator('#mo-falha').innerText(), /Não consegui ler o Monitor agora\.\s+O banco não respondeu\./);
   quebrar = false; await p.click('#mo-falha button'); await pronta(p);
   assert.equal(await p.locator('#mo-falha').isVisible(), false);
+});
+
+test('Monitor says it could not reach the dashboard when the connection drops', sem, async (t) => {
+  const p = await subir(t, { mock: { '/api/monitor': () => ({ abortar: true }) } });
+  await p.locator('#mo-falha').waitFor();
+  const texto = await p.locator('#mo-falha').innerText();
+  assert.match(texto, /Não consegui ler o Monitor agora\.\s+Não consegui alcançar o painel\. Confira sua conexão e tente de novo\./);
+  assert.doesNotMatch(texto, /Failed to fetch/);
+  assert.equal(await p.getByText('Tentar de novo').count(), 1, 'trying again stays available');
 });
 
 test('Consumption, Health and Activity moved with same data and release', sem, async (t) => {

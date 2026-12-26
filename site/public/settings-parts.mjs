@@ -42,15 +42,17 @@ export function pintarCores(raiz) {
 }
 
 const sair = () => { location.href = '/entrar'; return new Error(tx('Entre novamente.')); };
+// With no answer from the server (it is down, or the network is), fetch throws the browser's own error ("Failed to fetch"), in English and with no hint. Here it becomes a sentence.
+const buscarNoPainel = (rota, opcoes) => fetch(rota, opcoes).catch(() => { throw new Error(tx('Não consegui alcançar o painel. Confira sua conexão e tente de novo.')); });
 export async function ler(rota) {
-  const r = await fetch(rota, { cache: 'no-store' });
+  const r = await buscarNoPainel(rota, { cache: 'no-store' });
   if (r.status === 401) throw sair();
   const j = await lerJson(r);
   if (!r.ok) throw Object.assign(new Error(j.erro || tx('Não consegui ler agora. Atualize a página.')), { status: r.status, banco: j.banco });
   return j;
 }
 export async function pedir(rota, corpo = {}) {
-  const r = await fetch(rota, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': await csrfDaRede() }, body: JSON.stringify(corpo) });
+  const r = await buscarNoPainel(rota, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': await csrfDaRede() }, body: JSON.stringify(corpo) });
   if (r.status === 401) throw sair();
   const j = await lerJson(r);
   if (!r.ok) throw Object.assign(new Error(j.erro || tx('Não foi possível salvar. Tente de novo.')), { status: r.status, codigo: j.codigo });
