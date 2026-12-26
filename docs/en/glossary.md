@@ -36,11 +36,11 @@ The code and the commits use Portuguese words for the product's concepts. One li
 | **bot do agente** | agent's bot | An agent's own Telegram bot, connected with its token in the agent's settings (`telegramAgentes` module); Revy stays on the main bot. | `ops/agent/agents.mjs` |
 | **canal** | channel | Telegram, WhatsApp or the dashboard: where the person talks. | `ops/channel/` |
 | **aprende com você** | learns from you | The agent's `aprende` switch: it notes the person's preferences by itself, with a "Noted: ..." line in the chat. | `ops/company/preferences.mjs` |
-| **trilho** | track | The strip at the top of the dashboard: the agent's picture, the conversation, and the state of the work. | `ops/dashboard/` |
-| **sino** | bell | The bell at the top of the screen: what is waiting for the owner (approvals, questions, notices). | `ops/dashboard/` |
-| **fato** | fact | One thing that happened, recorded in the conversation: a message, a tool call, a decision. | `ops/dashboard/` |
-| **fila** | queue | The list of what waits its turn: messages or work waiting to be picked up. | `ops/dashboard/` |
-| **personagem** | character | The drawn person on screen: one SVG for every agent, with states (idle, thinking, working, waiting, done). | `ops/dashboard/` |
+| **trilho** | sidebar | The bar on the left of the dashboard: the menu, the agents and their conversations. | `site/public/rail.js` |
+| **sino** | bell | The notification bell: what arrived, from whom, and one action for each item. | `site/public/bell-items.mjs` |
+| **fato** | fact | Something the agents keep in memory about the person or the company, sometimes with an end date. | `site/public/fact-text.mjs` |
+| **fila** | queue | The proposals waiting for a "yes" (table `propostas`). | `ops/company/queue.mjs` |
+| **personagem** | character | The drawing that represents an agent. | `site/public/characters.mjs` |
 
 
 
