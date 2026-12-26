@@ -118,7 +118,14 @@ export function atenderVez({ vez, numero, pasta, passoMs = 250, vivoMs = 2000, c
   const relogio = setInterval(tique, passoMs);
   relogio.unref();
   return {
-    interrompeu() { rodando = null; tique(); },
+    // The cut takes the waiting calls too: their hooks die with them, and without this the card would keep a place it does not want for a while. A hook
+    // that survives asks again.
+    interrompeu() {
+      rodando = null; voltaAte = 0;
+      for (const id of esperando.keys()) rmSync(arquivosDaVez(pasta, id).pedido, { force: true });
+      esperando.clear();
+      tique();
+    },
     fechar() {
       if (fechado) return;
       fechado = true;
