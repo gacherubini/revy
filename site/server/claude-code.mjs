@@ -22,7 +22,7 @@ import { acharPR, conferirPR } from '../../ops/claude-code/existing-pr.mjs';
 import { remotoDe } from '../../ops/claude-code/lock.mjs';
 import { nodeDaHome, temSandbox } from '../../ops/claude-code/sandbox.mjs';
 import { ehCloneDoBrain, recorteDe, tirarLinksParaFora } from '../../ops/claude-code/project-subset.mjs';
-import { REGRA_DO_CHAT, REGRA_DO_CHAT_COM_TERMINAL, chatLigado, terminalDoChat } from '../../ops/pipeline/tasks-tools.mjs';
+import { REGRA_DO_CHAT, REGRA_DO_CHAT_COM_TERMINAL, chatLigado, rotinaDeAntesDoChat, terminalDoChat } from '../../ops/pipeline/tasks-tools.mjs';
 import { configuracaoDaConferencia, configuracaoDaRotina, configuracaoDaSessao, configuracaoDoAgenteProspeccao, configuracaoDoChatDeTarefas, configuracaoDoPlano, configuracaoDoRestrito, configuracaoRestrita, semReescreverOAgente, soLeituraEm } from '../../ops/claude-code/permissions.mjs';
 import { contaSemOModelo, fraseDaFalhaDefinitiva, nomeDoModelo } from './model-failure.mjs';
 import { skillsForaDoAgente } from '../../ops/skills/who-uses.mjs';
@@ -733,7 +733,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       // With the tasks chat on, every turn of this agent without `terminal` only reads, also what is not the owner's speech (routine, presentation): otherwise
       // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
       // `doChat` also keeps the connections asking for the "yes" and `aprender` out, with the terminal or without.
-      const doChat = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true, travado = doChat && !terminal;
+      // A routine from before the chat became the default goes on with the older flow's permissions.
+      const doChat = !rotinaDeAntesDoChat(raiz, agente, rotina) && (Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true), travado = doChat && !terminal;
       const livre = terminal || (!ehAgente && !semShell && !travado);
       // With the chat off, the agent this routine called would have no way to know the request came from it (delegation.mjs, vemDoChat): it does not call.
       const soLeSemChat = rotina?.soLe === true && !chatLigado(raiz, agente);

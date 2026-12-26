@@ -22,6 +22,7 @@ import { moduloLigado } from "../common/client.mjs";
 import { registrarErro } from "../common/errors.mjs";
 import { registrarAviso } from "../operations/notices.mjs";
 import { avisoDoAmbiente } from "../operations/agent-notice.mjs";
+import { rotinaDeAntesDoChat } from "../pipeline/tasks-tools.mjs";
 import { CONTA_DA_PROSPECCAO } from "../prospecting/config.mjs";
 import { fuso } from "../common/timezone.mjs";
 import { locale, noIdiomaDe, tx, txFrase } from "../common/text.mjs";
@@ -125,6 +126,7 @@ const doPainel = (raiz) => lerCrons(raiz).filter((c) => rotinaLigada(c) && !c.ga
  * `durante(fn)` holds the deploy while it runs.
  */
 // `tarefas({ pessoa, agente, conversa, rotina, nomeDaRotina, pedido, escolha })`: the task tools a tasks chat routine has (query and create), or {}.
+// The routine from before the chat became the default does not get them: it goes on doing its own work (rotinaDeAntesDoChat).
 export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, agora = Date.now, durante = (fn) => fn(), env = process.env, avisar = avisoDoAmbiente(raiz, { env }), tarefas = () => ({}) }) {
   let ocupado = false;
   const log = (linha) => {
@@ -152,7 +154,7 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
     let r;
     try {
       r = await durante(() => claudeCode.enviar({ texto: PREAMBULO + notaDaRotina(raiz, c) + c.pedido, conversa, esforco, pessoa: c.pessoa, conta: conta ?? undefined, modelo, agente: c.agente, rotina: { id: c.id, versao: c.versao, ...(c.soLe === true && { soLe: true }) },
-        ...tarefas({ pessoa: c.pessoa, agente: c.agente, conversa, rotina: c.id, nomeDaRotina: c.nome ?? null, pedido: c.pedido, escolha: { modelo, conta: conta ?? null, esforco: esforco ?? null } }) }));
+        ...(!rotinaDeAntesDoChat(raiz, c.agente, c) && tarefas({ pessoa: c.pessoa, agente: c.agente, conversa, rotina: c.id, nomeDaRotina: c.nome ?? null, pedido: c.pedido, escolha: { modelo, conta: conta ?? null, esforco: esforco ?? null } })) }));
     } catch (e) {
       // Agent busy now: retry shortly, without spending an attempt. The `fixo` 503 (no Claude, no login, no
       // key: doProduto, site/server/claude-code.mjs) does not pass on its own and fails at once.
