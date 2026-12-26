@@ -190,6 +190,9 @@ export function reservaDoTitulo(card) {
 
 const SO_A_AREA = "Não rode a suíte inteira, só os testes da área. Não abra code-review nem faça commit: há etapas só para isso.";
 const SEM_COMMIT = "Não faça commit nem push: o servidor commita.";
+// Tests and the browser wait in one queue per computer (heavy-turn.mjs): the hook refuses what does not have the turn, and says so.
+const VEZ_DE_TESTAR = "Testes e navegador esperam a vez, numa fila só com as outras tarefas. Rode teste sempre em primeiro plano. Se vier o aviso de que a vez ainda não chegou, rode de novo o mesmo comando, sem mudar nada, quantas vezes for preciso. " +
+  "Abra o navegador só no fim e feche com browser_close assim que terminar: aberto, ele segura as outras tarefas.";
 // The tests the server check will run after this loop (null: the repo does not use `node --test` with files). Dev does not run them
 // before: it would be the same minutes twice, and what fails comes back to the same session.
 export function linhaDosTestes(testes) {
@@ -356,11 +359,12 @@ export function NOTA_DA_ESTEIRA(pasta, etapa, card = {}, extras = {}) {
         "Se a mudança tem lógica, escreva um teste para ela; texto e estilo não precisam.",
         SO_A_AREA,
         ...(linhaDosTestes(extras.testes) ? [linhaDosTestes(extras.testes)] : []),
+        VEZ_DE_TESTAR,
         SEM_COMMIT,
         SEM_ATALHO,
         ...(card.tela ? [
           tela,
-          `No fim, suba a app numa porta livre que não seja 8787, 18789 nem 6080, abra no navegador com 390px de largura e tire um print só, da parte que mudou, com browser_take_screenshot sem \`filename\`: ele cai em ${join(pasta, "prints")}; renomeie com mv para rapida-<curto>.png e pare o que você subiu. Se não der, diga em uma frase e siga.`,
+          `No fim, suba a app numa porta livre que não seja 8787, 18789 nem 6080, abra no navegador com 390px de largura e tire um print só, da parte que mudou, com browser_take_screenshot sem \`filename\`: ele cai em ${join(pasta, "prints")}; renomeie com mv para rapida-<curto>.png, feche o navegador e pare o que você subiu. Se não der, diga em uma frase e siga.`,
         ] : []),
         NADA_DEPOIS,
         CONTE_O_QUE_FAZ(L),
@@ -375,6 +379,7 @@ export function NOTA_DA_ESTEIRA(pasta, etapa, card = {}, extras = {}) {
       "Use também as skills tdd e ponytail, e receiving-code-review se vier feedback. Bug: escreva primeiro o teste que reproduz.",
       SO_A_AREA,
       ...(linhaDosTestes(extras.testes) ? [linhaDosTestes(extras.testes)] : []),
+      VEZ_DE_TESTAR,
       SEM_COMMIT,
       SEM_ATALHO,
       NADA_DEPOIS,
@@ -586,7 +591,7 @@ function pedidoDoDono({ card, pasta, mensagens, retorno, instrucoes, anexos, sit
     if (mensagens?.length) partes.push(blocoDeMensagens("dev", mensagens, "", idioma));
   } else partes.push(fimDoRetorno({ ...retorno, itens: [...[retorno.itens].flat(), ...(mensagens ?? [])] }, idioma));
   if (estado) partes.push(estado);
-  partes.push(["Se mudar código:", "Rode só os testes da área que mudou, nunca a suíte inteira.", SEM_COMMIT, SEM_ATALHO, LINHA_DO_COMMIT].join("\n"));
+  partes.push(["Se mudar código:", "Rode só os testes da área que mudou, nunca a suíte inteira.", VEZ_DE_TESTAR, SEM_COMMIT, SEM_ATALHO, LINHA_DO_COMMIT].join("\n"));
   return partes.join("\n\n");
 }
 
