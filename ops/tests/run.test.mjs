@@ -22,8 +22,8 @@ for (const [caso, falha, motivo] of [
     const url = await ligarBanco((acao) => acao === "inspect" ? { stdout: "false" } : falha);
     assert.equal(url, null);
     const mensagem = log.mock.calls.flatMap((c) => c.arguments).join(" ");
-    assert.match(mensagem, /testes que usam banco vão ser pulados/);
-    assert.ok(mensagem.endsWith(motivo || "pulados."));
+    assert.match(mensagem, /tests that need a database will be skipped/i);
+    assert.ok(mensagem.endsWith(motivo || "skipped."));
     assert.doesNotMatch(mensagem, /mais detalhes|undefined|null/);
   });
 }

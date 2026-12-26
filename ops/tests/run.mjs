@@ -27,7 +27,7 @@ export async function ligarBanco(executarDocker = docker) {
       "-c", "wal_level=minimal", "-c", "max_wal_senders=0", "-c", "max_wal_size=128MB", "-c", "min_wal_size=32MB", "-c", "max_connections=200");
     if (r.status !== 0) {
       const motivo = (r.stderr?.trim() || r.error?.message?.trim() || "").split(/\r?\n/, 1)[0];
-      console.log(`Falha ao iniciar o banco com Docker. Os testes que usam banco vão ser pulados.${motivo ? " " + motivo : ""}`);
+      console.log(`Could not start the test database with Docker. Tests that need a database will be skipped.${motivo ? " " + motivo : ""}`);
       return null;
     }
   }
@@ -36,7 +36,7 @@ export async function ligarBanco(executarDocker = docker) {
     if (executarDocker("exec", NOME, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "brain_teste").status === 0) return URL_RAPIDA;
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error("o banco de teste não respondeu em 30 s");
+  throw new Error("the test database did not answer within 30 s");
 }
 
 export function mudados(raiz, base = "origin/main") {
@@ -49,15 +49,15 @@ async function principal(args) {
   const raiz = raizDoMotor(), tudo = args.includes("--tudo");
   const r = tudo ? { tudo: true, testes: arquivosDeTeste(raiz), porque: "" } : afetados(raiz, mudados(raiz));
   if (args.includes("--lista")) { console.log(r.testes.join("\n")); return 0; }
-  if (!r.testes.length) { console.log("Nenhum teste usa o que mudou."); return 0; }
+  if (!r.testes.length) { console.log("No test uses what you changed, so there is nothing to test."); return 0; }
   const juntos = quantosJuntos();
-  console.log(`${r.testes.length} arquivos de teste, ${juntos} por vez${r.porque ? ` (${r.porque})` : ""}`);
+  console.log(`${r.testes.length} test ${r.testes.length === 1 ? "file" : "files"}, ${juntos} at a time${r.porque ? ` (${r.porque})` : ""}`);
   // Many tests do not delete what they create: all of them write below one folder, and it goes at the end.
   const url = await ligarBanco(), comeco = Date.now(), temporaria = criarTemporaria();
   const env = { ...process.env, ...(url ? { BRAIN_DB_URL_TESTE: url } : {}), ...temporaria.env };
   const codigo = await new Promise((ok) => spawn(process.execPath, ["--test", `--test-concurrency=${juntos}`, "--test-timeout=180000", "--test-reporter=dot", ...r.testes], { cwd: raiz, env, stdio: "inherit" }).on("exit", (c) => ok(c ?? 1)));
   await temporaria.apagar();
-  console.log(`${codigo ? "Falhou" : "Passou"} em ${Math.round((Date.now() - comeco) / 1000)} s`);
+  console.log(`${codigo ? "Failed" : "Passed"} in ${Math.round((Date.now() - comeco) / 1000)} s`);
   return codigo;
 }
 
