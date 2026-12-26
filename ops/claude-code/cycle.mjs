@@ -1005,6 +1005,15 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     } catch { return false; }
   }
 
+  // The push that did not go out had already joined main into the card branch: it goes back to the commit of the PR, or no other send would match it.
+  // Outside the card branch (a rebase that could not be undone), nothing is touched.
+  async function voltarAoCommit(e, commit) {
+    if ((await gitWt(e, ["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim() !== e.branch) return;
+    if ((await gitWt(e, ["rev-parse", "HEAD"])).stdout.trim() === commit) return;
+    const r = await gitWt(e, ["reset", "-q", "--hard", commit]);
+    if (r.status !== 0) console.error(`Claude Code: a branch ${e.branch} não voltou ao commit ${commit} depois do envio recusado: ${fim(r.stderr, 200)}`);
+  }
+
   // The card's "Send to main": only a released owner's repo (cliente.esteira) and never a read-only repo. No fallback to draft PR:
   // any obstacle comes back as { erro }. Once pushed, the card PR is closed with a comment.
   async function mandarNaPadrao({ conversa, cliente, resumo = "" }) {
@@ -1019,8 +1028,11 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       const slug = dest.slug ?? e.slug;
       if (!slug || !podeMandarNaMain(slug, cliente?.esteira)) return RECUSA;
       await commitar(e, resumo);
-      const enviado = await enviarNaPadrao(e, resumo, { semPR: true });
-      if (enviado.erro) return enviado;
+      const antes = (await exigirWt(e, ["rev-parse", "HEAD"])).trim();
+      let enviado;
+      try { enviado = await enviarNaPadrao(e, resumo, { semPR: true }); }
+      catch (x) { enviado = { erro: String(x?.message ?? x) }; }
+      if (enviado.erro) { await voltarAoCommit(e, antes); return enviado; }
       // The whole commit (40 characters) is what the deploy watchdog compares with what the VPS has already pulled.
       const r = { ...enviado, commitInteiro: (await exigirWt(e, ["rev-parse", "HEAD"])).trim() };
       let pr = e.pr?.url ?? e.prAberta;

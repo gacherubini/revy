@@ -18,16 +18,22 @@ export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true
   return { acao: "esperar", ids: [] };
 }
 
+// A run that did not end well leaves the list when a newer one of the same workflow and event (`fluxo`) passed on this commit: GitHub starts another one,
+// with another id, when the PR gets a label or is reopened. Only a success replaces it: the newer one may have skipped its jobs.
+export const semSuperados = (runs) => runs.filter((r) => r.status !== "completed" || VERDES.includes(r.conclusao)
+  || !runs.some((n) => r.fluxo !== undefined && n.fluxo === r.fluxo && n.id > r.id && n.conclusao === "success"));
+
 // How the PR tests stand on its last commit: { estado, pode, desde }. `pode`: may it go to main; `desde`: when the oldest one still running began.
-// runs: those of that commit (runsDoCommit), or null if the read failed. configurado: does the repo have tests on GitHub (temTestes); null: could not know.
+// runs: those of that commit (runsDoCommit), or null if the read failed. configurado: does the repo have tests on GitHub (temTestes), or, with only outside checks
+// in `runs`, active workflows (temWorkflows); null: could not know.
 // enviadoEm: when the commit was pushed. "parados": cancelled or waiting for an approval on GitHub, which nobody here solves.
 const VERDES = ["success", "skipped", "neutral"], ESPERANDO_APROVACAO = ["waiting", "action_required"];
 export const ESPERA_DOS_TESTES = 10 * 60_000;
 export function estadoDosTestes({ runs, configurado = null, enviadoEm = null, agora = Date.now() }) {
   const e = (estado, desde = null) => ({ estado, pode: estado === "verdes" || estado === "sem-testes", desde });
   if (!Array.isArray(runs)) return e("nao-sei");
+  const ha = enviadoEm == null ? NaN : agora - new Date(enviadoEm).getTime();
   if (!runs.length) {
-    const ha = enviadoEm == null ? NaN : agora - new Date(enviadoEm).getTime();
     if (configurado === false) return e("sem-testes");
     if (configurado !== true || Number.isNaN(ha)) return e("nao-sei");
     return e(ha >= ESPERA_DOS_TESTES ? "sem-testes" : "rodando");
@@ -36,7 +42,13 @@ export function estadoDosTestes({ runs, configurado = null, enviadoEm = null, ag
   if (rodando.length) return e("rodando", rodando.map((r) => r.inicio).filter(Boolean).sort()[0] ?? null);
   if (abertos.length) return e("parados");
   if (runs.some((r) => FALHAS_DE_CI.includes(r.conclusao))) return e("vermelhos");
-  return e(runs.every((r) => VERDES.includes(r.conclusao)) ? "verdes" : "parados");
+  if (!runs.every((r) => VERDES.includes(r.conclusao))) return e("parados");
+  // Only outside checks so far: Actions may not have registered its runs yet, and those are the tests.
+  if (configurado !== false && runs.every((r) => r.fora !== undefined)) {
+    if (configurado !== true || Number.isNaN(ha)) return e("nao-sei");
+    if (ha < ESPERA_DOS_TESTES) return e("rodando");
+  }
+  return e("verdes");
 }
 
 // comentarios: { id, autor, bot, texto, url, local }. vistos: Set of ids. eu: server gh login (the owner).
