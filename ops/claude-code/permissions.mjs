@@ -61,10 +61,11 @@ function hooksDosAjudantes({ ajudantes, node }) {
   return { PreToolUse: h(`${cmd} || exit 2`), PostToolUse: h(cmd), PostToolUseFailure: h(cmd) };
 }
 
+// `tarefas`: the tasks chat with the free terminal (esteira.terminal). The read-only one is configuracaoDoChatDeTarefas.
 // `ajudantes` ({ script, pasta, limite? }) or null: with it, `Agent` goes into allow and the helper hook goes into both modes.
-export function configuracaoDaSessao({ repoTravado = false, soLeitura = [], escrita = false, navegador = false, vigiaNavegador = false, prospeccao = false, aprende = false, rotina = false, equipe = false, pesquisa = false, conexoes = [], aprovacao = null, ajudantes = null, node, script, reposDir }) {
+export function configuracaoDaSessao({ repoTravado = false, soLeitura = [], escrita = false, navegador = false, vigiaNavegador = false, prospeccao = false, aprende = false, rotina = false, equipe = false, pesquisa = false, tarefas = false, conexoes = [], aprovacao = null, ajudantes = null, node, script, reposDir }) {
   const lista = Array.isArray(conexoes) ? conexoes : [];
-  const extras = [...(navegador ? ["mcp__navegador__*"] : []), ...(prospeccao ? ["mcp__prospeccao__*"] : []), ...(aprende ? ["mcp__memoria__aprender"] : []), ...(rotina ? ["mcp__rotina__propor_cron", "mcp__rotina__crons"] : []), ...(equipe ? ["mcp__equipe__perguntar_ao_agente"] : []), ...(pesquisa ? ["mcp__pesquisa__web_search", "mcp__pesquisa__web_fetch"] : []), ...(ajudantes ? ["Agent"] : []), ...padroesDeConexao(lista)];
+  const extras = [...(navegador ? ["mcp__navegador__*"] : []), ...(prospeccao ? ["mcp__prospeccao__*"] : []), ...(aprende ? ["mcp__memoria__aprender"] : []), ...(rotina ? ["mcp__rotina__propor_cron", "mcp__rotina__crons"] : []), ...(equipe ? ["mcp__equipe__perguntar_ao_agente"] : []), ...(pesquisa ? ["mcp__pesquisa__web_search", "mcp__pesquisa__web_fetch"] : []), ...(tarefas ? ["mcp__tarefas__*"] : []), ...(ajudantes ? ["Agent"] : []), ...padroesDeConexao(lista)];
   const hookConexao = hookDeAprovacao({ conexoes: lista, navegador: navegador && vigiaNavegador, aprovacao, node });
   const aj = hooksDosAjudantes({ ajudantes, node });
   const pre = [...(hookConexao ? [hookConexao.PreToolUse] : []), ...(aj.PreToolUse ?? [])];
@@ -99,7 +100,7 @@ export function configuracaoDaConferencia({ ajudantes = null, node }) {
 const SEM_TOKEN_DO_MOTOR = ["Read(//**/.env)", "Read(//**/.env.*)", "Read(//**/.credentials.json)", "Read(//**/.claude.json)", "Read(~/.claude.json)", "Read(~/.claude/projects/**/*.jsonl)", "Read(//**/.ssh/**)", "Read(~/.ssh/**)",
   "Read(//**/.git-credentials)", "Read(//**/.netrc)", "Read(//**/_netrc)", "Read(//**/GitHub CLI/**)", "Read(//**/.openclaw/**)", "Read(//**/brain-mcp-*/**)", "Read(//**/canal-interno.json)", "Read(//dev/fd/**)"];
 
-// The Developer chat that looks after tasks: only reads, and changes go to the team through the tarefa_* tools. `deny` beats `allow` and
+// The Developer chat that looks after tasks, with the terminal off: only reads, and changes go to the team through the tarefa_* tools. `deny` beats `allow` and
 // applies to helpers too. Connections keep the approval hook the session already had. The allow `Read` opens the whole server:
 // `estado/` and `config/` of `raiz` belong to the system (PASTAS_INTERNAS, ops/common/paths.mjs) and hold the engine tokens.
 export function configuracaoDoChatDeTarefas({ raiz, ...sessao }) {

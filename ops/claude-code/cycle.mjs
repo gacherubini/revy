@@ -360,7 +360,8 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // `etapa`: that of the card about to run; tells limparParadas what to do with what is left loose in the worktree.
   // `slug`: the expected repo when `repo` is null (brain card); the card push checks the remote against it.
   // `restrito`: the cut for someone who does not see all projects (project-subset.mjs), or null. Only applies to the brain worktree; another repo's is ordinary.
-  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null }) {
+  // `terminal`: this turn is of the tasks chat with the free shell. `terminalMudou` tells the caller that the session already started in the other way.
+  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null, terminal = false }) {
     const id = idCurto(conversa);
     let e = ler(conversa) ?? { conversa: String(conversa).toLowerCase(), sessao: String(conversa).toLowerCase(), iniciada: false, criada: agora(), titulo: String(titulo).replace(/\s+/g, " ").trim().slice(0, 70) };
     if (e.nome !== undefined && repo && e.nome !== repo.nome) repo = { nome: e.nome, repoTravado: e.repoTravado }; // the repo stays fixed in the conversation
@@ -383,6 +384,8 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     delete e.escrita; delete e.escritaEm;
     const nota = !e.iniciada || e.modoVisto !== modo;
     e.modoVisto = modo;
+    const terminalMudou = e.iniciada === true && (e.terminal === true) !== terminal;
+    if (terminal) e.terminal = true; else delete e.terminal;
     const principal = repo ? join(reposDir, repo.nome) : raiz;
     const wt = (repo ? join(reposDir, ".worktrees", repo.nome, id) : join(raiz, ".claude", "worktrees", id)).replace(/\\/g, "/");
     const branch = e.branch ?? nomeDaBranch(e.titulo, conversa, lerCliente(raiz).prefixoBranch);
@@ -412,7 +415,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       await ignorarInstalacao(git, gitWt, e);
     }
     gravar(e);
-    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
+    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, terminalMudou, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
   }
 
   // The worktree moves to the PR branch (origin/<head>), keeping the conversation's local name. Only without local work: what

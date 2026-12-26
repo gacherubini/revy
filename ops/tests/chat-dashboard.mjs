@@ -29,8 +29,8 @@ function cicloFalso(cwd) {
   };
 }
 
-/** `bot`: agent has Telegram bot, and what it sends goes to estado/telegram.jsonl. `rodar(o, usar)`: the turn. `usar(nome, args)` calls tool by the MCP the turn got. `cwd`: folder it reads. */
-export async function painelDoChat(t, banco, { chat = true, cwd, claude = {}, bot = false, dominio = "", ...extra } = {}) {
+/** `terminal: false`: the chat with its terminal turned off (esteira.terminal). `bot`: agent has Telegram bot, and what it sends goes to estado/telegram.jsonl. `rodar(o, usar)`: the turn. `usar(nome, args)` calls tool by the MCP the turn got. `cwd`: folder it reads. */
+export async function painelDoChat(t, banco, { chat = true, terminal = true, cwd, claude = {}, bot = false, dominio = "", ...extra } = {}) {
   const m = montar(t, banco, { chat, rodar: { grill: nunca, produto: nunca, dev: nunca }, ciclo: { alcancaRepo: async (slug) => ({ ok: true, slug, permissao: "WRITE", arquivado: false }) }, ...extra });
   mkdirSync(join(m.raiz, "Projects", "x"), { recursive: true });
   mkdirSync(join(m.raiz, "estado"), { recursive: true });
@@ -38,6 +38,7 @@ export async function painelDoChat(t, banco, { chat = true, cwd, claude = {}, bo
   writeFileSync(join(m.raiz, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true, telegram: { id: 111 } } }));
   writeFileSync(join(m.raiz, "config", "cliente.json"), JSON.stringify({ terminal: true, modulos: { desenvolvedor: true, ...(bot && { telegramAgentes: true }) }, repos: { donos: ["acme"], soLeitura: [] }, esteira: { donosMain: ["acme"], orgsBarradas: [], qaBarrado: [] } }));
   writeFileSync(join(m.raiz, ".env"), bot ? "TELEGRAM_BOT_TOKEN_DEV=222:teste\n" : "");
+  if (!terminal) { const f = join(m.raiz, "config", "agentes.json"), d = JSON.parse(readFileSync(f, "utf8")); d.agentes.dev.esteira = { ...d.agentes.dev.esteira, terminal: false }; writeFileSync(f, JSON.stringify(d)); }
   if (bot) { const f = join(m.raiz, "config", "agentes.json"), d = JSON.parse(readFileSync(f, "utf8")); d.agentes.dev.telegram = { usuario: "dev_teste_bot", id: 222 }; writeFileSync(f, JSON.stringify(d)); }
   definirSenha(m.raiz, "ana", "senha-da-ana-123");
   const ciclo = cicloFalso(cwd ?? m.raiz), conversas = criarConversas(async () => banco), turnos = [];

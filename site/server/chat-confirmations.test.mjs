@@ -325,8 +325,8 @@ comBanco("confirmation says scope, what changes and that it resumes; and only co
   assert.equal((await clicar(CHAT)).status, 200);
 });
 
-comBanco("chat does not read engine token files", async (t, banco) => {
-  const p = await painelDoChat(t, banco);
+comBanco("chat with the terminal off does not read engine token files", async (t, banco) => {
+  const p = await painelDoChat(t, banco, { terminal: false });
   await p.dizer("oi", CHAT, async () => "ok");
   const { deny } = p.turnos.at(-1).settings.permissions, daRaiz = (r) => deny.some((x) => x.endsWith(r) && x.startsWith("Read("));
   for (const r of ["/estado/**)", "/config/**)", "/.env)", "/.credentials.json)"]) assert.ok(daRaiz(r), r);
