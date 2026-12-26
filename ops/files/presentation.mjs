@@ -1,6 +1,7 @@
 // "apresentacao" template: PDF and HTML in 16:9 pages (1280 x 720), one idea per page.
 // Pieces: cover, divider, number cards, columns, pairs, table, chart, price, photos and closing.
 // Colors and fonts come from the requester's design (lerTokens). The content arrives already validated by validarConteudo (files.mjs), with conferirPaginas.
+import { locale } from "../common/text.mjs";
 import { esc, fmt, formatosDaTabela, numerica, ehNumero, svgGrafico, totaisTabela } from "./files.mjs";
 
 const ENFASE = /\*([^*\n]+)\*/g;
@@ -129,7 +130,7 @@ ${diagonal("capa-linha")}</section>`;
   const fim = enc ? `<section class="pg encerramento">${logo}<div class="enc-meio"><h2>${enfase(enc.titulo)}</h2><span class="regua"></span>${enc.nome ? `<p class="nome">${esc(enc.nome)}</p>` : ""}${(enc.linhas ?? []).map((l) => `<p class="detalhe">${esc(l)}</p>`).join("")}</div>${diagonal("enc-linha")}</section>` : "";
 
   return `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+<html lang="${locale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
 <meta name="viewport" content="width=1280">
 <title>${esc(semEnfase(c.titulo))}</title>
 <style>
