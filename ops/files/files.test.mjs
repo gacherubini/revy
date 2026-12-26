@@ -107,11 +107,14 @@ test("html: escaped text, right-aligned numbers and CSP", () => {
 
 test("numbers follow the language of the person the file is for", async (t) => {
   idiomaDeTeste(t, { instalacao: "pt", dono: "rui", perfis: { ana: "en", bia: "pt" } });
-  const numeros = { titulo: "Numbers", secoes: [{ titulo: "T", tabela: { colunas: ["Item", "Valor"], linhas: [["A", 1234.5]] } }] };
+  // Money stays in Brazilian format in both, until the currency is a choice (#134).
+  const numeros = { titulo: "Numbers", secoes: [{ titulo: "T", tabela: { colunas: ["Item", "Valor", "Preço"], linhas: [["A", 1234.5, 9876.5]], formatos: ["texto", "numero", "moeda"] } }] };
   const en = await gerarArquivo({ raiz: raiz(), pessoa: "ana", formato: "html", conteudo: numeros });
   assert.match(readFileSync(en.caminho, "utf8"), />1,234\.5</);
+  assert.match(readFileSync(en.caminho, "utf8"), />R\$\s9\.876,50</);
   const pt = await gerarArquivo({ raiz: raiz(), pessoa: "bia", formato: "html", conteudo: numeros });
   assert.match(readFileSync(pt.caminho, "utf8"), />1\.234,5</);
+  assert.match(readFileSync(pt.caminho, "utf8"), />R\$\s9\.876,50</);
 });
 
 test("cover date and chart axis follow the language of the person the file is for", async (t) => {
