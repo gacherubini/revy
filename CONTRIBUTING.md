@@ -23,6 +23,23 @@ You need Node 24. Tests that need Postgres, like most of `ops/pipeline/`, skip t
 a test database, and screen tests skip themselves without Chrome. Look at the `skipped` count: all skipped means nothing was
 checked. To see your change in the dashboard, use `docker compose up -d --build`.
 
+Screen tests look for Chrome or Edge in the usual install folders: `Program Files` and your user folder on Windows,
+`/Applications` on macOS, `/usr/bin` and `/snap/bin` on Linux (Chrome or Chromium). If yours is somewhere else, set
+`CHROME_PATH`, which is checked first:
+
+```sh
+CHROME_PATH=/path/to/chrome node --test site/server/monitor-layout.test.mjs
+```
+
+In PowerShell:
+
+```powershell
+$env:CHROME_PATH = "C:\path\to\chrome.exe"
+node --test site/server/monitor-layout.test.mjs
+```
+
+With a browser found, that test reports `skipped 0`. A passing run with skipped screen tests has not checked the screens.
+
 ## Pull requests
 
 - One subject per pull request. Say what changes for the person using it and how you checked it.
