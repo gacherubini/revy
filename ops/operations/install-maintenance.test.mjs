@@ -112,8 +112,10 @@ const RETOMAR = "se esta janela fechar antes do fim, rode node ops/operations/in
 const tagJaPuxada = (args) => ({ status: 0, stdout: args[0] === "rev-parse" ? "aaa\n" : "", stderr: "" });
 
 test("--atualizar: stable tag by puxarMotor, npm ci, runtime, migrates and restarts; never git pull", async (t) => {
-  const { ordem, linhas, gits, dep, migra, arquivo, registro } = instalada(t);
+  const { ordem, linhas, gits, dep, migra, arquivo, registro, ws } = instalada(t);
+  const cliente = readFileSync(join(ws, "config", "cliente.json"), "utf8");
   assert.equal(await atualizar(dep(migra)), SAIDA.ok);
+  assert.equal(readFileSync(join(ws, "config", "cliente.json"), "utf8"), cliente, "an update turns no module on");
   assert.ok(gits.some((a) => a.join(" ") === "fetch -q --force origin tag estavel"));
   assert.ok(gits.some((a) => a.join(" ") === "checkout -q --detach estavel"));
   assert.ok(!gits.some((a) => a.includes("pull")));

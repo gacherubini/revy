@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { arquivoCrons, arquivoCronsLog } from "../common/paths.mjs";
@@ -11,6 +11,7 @@ import { decidir, registroEmMemoria } from "../approval/approval.mjs";
 import { VALIDADE_ATRASADOS_MS } from "./constants.mjs";
 import { SO_LE_NO_PAINEL } from "../approval/crons.mjs";
 import { PREAMBULO_EVENTO, consultarFontes, mensagemDoItem, rodarItensDoAgente, rotinasEventoDoTimer, perguntarAtrasados } from "./run.mjs";
+import { copiarModelo } from "../operations/install-workspace.mjs";
 import { turnosEmMemoria, usarTurnos } from "../observability/turns.mjs";
 
 const GATILHO = { tipo: "github", alvo: "prs", consulta: "is:open" };
@@ -364,6 +365,16 @@ test("timer step returns stuck item, queries and runs items", async () => {
   const r = await passo(1 + 40 * 60_000);
   assert.equal(feitos.length, 1);
   assert.equal(r.agente.rodados, 1);
+});
+
+test("a new installation, on with no routine: reads no source, calls no agent, sends and logs nothing", async () => {
+  const raiz = mkdtempSync(join(tmpdir(), "rodada-nova-")), chamadas = [];
+  copiarModelo(raiz);
+  const anotar = (nome) => async () => { chamadas.push(nome); return []; };
+  const passo = rotinasEventoDoTimer(raiz, { horario: () => true, enviar: anotar("enviar"), perguntar: anotar("perguntar"), fila: filaEmMemoria(), registro: registroEmMemoria(), github: { buscar: anotar("github"), eu: anotar("github") } });
+  assert.deepEqual(await passo(Date.now()), { consulta: { consultadas: [], novos: 0, falhas: [] }, agente: { rodados: 0, falhas: [] } });
+  assert.deepEqual(chamadas, []);
+  assert.equal(existsSync(arquivoCronsLog(raiz)), false);
 });
 
 // --- fix round 1 ---

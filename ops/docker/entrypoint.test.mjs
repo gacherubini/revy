@@ -38,6 +38,7 @@ test("first start: workspace ready, owner without any password, database by netw
   assert.equal(cliente.modulos.rotinas, true, "a instalação nova tem Rotinas");
   assert.equal(cliente.modulos.telegramAgentes, true, "todo agente liga o próprio bot do Telegram");
   assert.equal(cliente.modulos.subagentes, true, "a new installation lets every agent open helpers");
+  for (const m of ["voz", "rotinasEvento", "guardarSkill"]) assert.equal(cliente.modulos[m], true, `a new installation starts with ${m}`);
   assert.equal(env.BRAIN_NAVEGADOR, "servico");
   assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: ws, encoding: "utf8" }), "");
 });

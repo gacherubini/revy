@@ -62,6 +62,23 @@ Timer (rotinas) ──────► ops/operations/timer.mjs ──► gateway
 | **Claude Code** | Só do dono. Toda conversa escreve desde a primeira mensagem e tem shell. No fim de cada mensagem o servidor commita e envia para a branch padrão do repo, ou abre PR rascunho quando não dá; nunca faz merge de PR. O `claude` não precisa empurrar, e no chat dos agentes o prompt pede que não o faça, mas nenhuma permissão o impede. | `ops/claude-code/` |
 | **Terminal** | `terminal: false` em `config/cliente.json` tira o shell do dono também: a Revy perde o `exec`, o Claude sai do chat e o Desenvolvedor para. É o padrão fora do Docker; no Docker nasce `true` (`revy terminal desligar` desliga). | `ops/common/client.mjs` |
 
+## Ligados desde o começo
+
+Módulo novo nasce desligado. Estes três deixaram de ser novos: o workspace novo já nasce com eles, por
+`templates/workspace/config/cliente.json`. A voz espera a chave, a rotina por evento espera a aprovação do dono, e a oferta
+de skill é só uma pergunta no fim da resposta. Quem instalou antes fica com o que está no arquivo: para ligar, ponha `"voz":
+true`, `"rotinasEvento": true` ou `"guardarSkill": true` em `modulos` no `config/cliente.json` e reinicie o gateway e o
+painel. `false` desliga.
+
+| Módulo | O que faz | Do que precisa | Sem isso |
+|---|---|---|---|
+| `voz` | O dono conversa com a Revy por voz no chat, pelo botão Falar. O áudio vai ao Google durante a chamada. | `GEMINI_API_KEY` no `.env` do workspace, e o gateway com um modelo para consultar | Sem botão. Ajustes, Geral diz do que a voz precisa. |
+| `rotinasEvento` | Rotina que roda quando aparece um item novo numa busca do GitHub ou numa conta da Composio, em vez de num horário. A Revy lê a fonte a cada 15 minutos, em horário comercial; nada de fora chama a Revy, então nenhuma porta abre. | Uma rotina que o dono aprovou. GitHub pelo `gh` do servidor, ou uma conta da Composio; o gateway com um modelo, ou uma conta do Claude | Não lê nada e não chama modelo. |
+| `guardarSkill` | Depois de uma tarefa de 5 ou mais ferramentas, ou que se repete, o agente oferece uma vez por conversa guardá-la como skill. O "sim" do dono guarda; o de um colaborador vai para o dono. | O gateway com um modelo, no painel ou no Telegram. O chat pela assinatura do Claude não oferece. | Nada aparece. |
+
+O texto do item (título da PR, assunto do e-mail) é escrito por outras pessoas: o agente recebe como dado, não como pedido, e ação
+com efeito fora segue as regras de aprovação acima.
+
 ## Ajudantes (subagentes)
 
 Um agente que conversa pelo painel (a Revy, um `pessoa--agente` ou o Claude do chat) divide um pedido grande em partes,

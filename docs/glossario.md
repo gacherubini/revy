@@ -19,7 +19,7 @@ Palavras em português que o código e os commits usam. Uma linha cada; o detalh
 | **proposta** | Mudança no brain sugerida pelo agente; só entra depois do "sim". | `ops/company/queue.mjs` |
 | **"sim"** | A aprovação do dono antes de ação com efeito fora da conversa. | `ops/approval/approval.mjs` |
 | **rotina** | Tarefa agendada que o agente roda no horário. | `ops/approval/routines.mjs` |
-| **módulo** | Peça ligável em `modulos` de `config/cliente.json`; desligado por padrão. | `ops/common/client.mjs` |
+| **módulo** | Peça ligável em `modulos` de `config/cliente.json`; desligado por padrão. O workspace novo nasce com os do modelo ligados. | `ops/common/client.mjs` |
 | **esteira** | A linha pedido -> PR do agente Desenvolvedor. | `ops/pipeline/` |
 | **card** | Um pedido dentro da esteira, com número, estado e diário de eventos. | `ops/pipeline/cards.mjs` |
 | **origem** | A conversa do chat em que o dono pediu o card; vazia no card aberto pela tela. | `ops/pipeline/cards.mjs` |

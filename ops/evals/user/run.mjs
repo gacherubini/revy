@@ -109,8 +109,9 @@ export function montarWorkspace(ws, { cache, estado, modulo = null }) {
   copiarModelo(ws);
   garantirGit(ws);
   const cliente = JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
+  // The skill offer comes on in a new workspace; here only with `--modulo guardarSkill`, so the runs keep comparing with and without it.
   // Lay user, without shell, and without per-owner Composio (the fake one has no account registry).
-  writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ ...cliente, local: false, terminal: false, modulos: { ...cliente.modulos, pessoas: false, ...(modulo ? { [modulo]: true } : {}) } }, null, 2));
+  writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ ...cliente, local: false, terminal: false, modulos: { ...cliente.modulos, pessoas: false, guardarSkill: false, ...(modulo ? { [modulo]: true } : {}) } }, null, 2));
   registrarDono(ws, "dono");
   writeFileSync(join(ws, "config", "integracoes.json"), JSON.stringify({ composio: { url: "${COMPOSIO_MCP_URL}", modo: "leitura", toolkits: TOOLKITS_FALSOS } }, null, 2));
   const w = (rel, texto) => { mkdirSync(dirname(join(ws, rel)), { recursive: true }); writeFileSync(join(ws, rel), texto); };
