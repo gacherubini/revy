@@ -361,7 +361,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // `slug`: the expected repo when `repo` is null (brain card); the card push checks the remote against it.
   // `restrito`: the cut for someone who does not see all projects (project-subset.mjs), or null. Only applies to the brain worktree; another repo's is ordinary.
   // `terminal`: this turn is of the tasks chat with the free shell. `terminalMudou` tells the caller that the session already started in the other way.
-  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null, terminal = false }) {
+  // `soPR` (the agent with the tasks chat): what changes in a repo goes to a draft PR, never straight to main. It stays in the conversation, so work
+  // still pending does not go to main when the chat is turned off.
+  async function preparar({ conversa, repo = null, titulo = "", pr = null, card = null, slug = null, etapa = null, restrito = null, terminal = false, soPR = false }) {
     const id = idCurto(conversa);
     let e = ler(conversa) ?? { conversa: String(conversa).toLowerCase(), sessao: String(conversa).toLowerCase(), iniciada: false, criada: agora(), titulo: String(titulo).replace(/\s+/g, " ").trim().slice(0, 70) };
     if (e.nome !== undefined && repo && e.nome !== repo.nome) repo = { nome: e.nome, repoTravado: e.repoTravado }; // the repo stays fixed in the conversation
@@ -386,6 +388,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     e.modoVisto = modo;
     const terminalMudou = e.iniciada === true && (e.terminal === true) !== terminal;
     if (terminal) e.terminal = true; else delete e.terminal;
+    if (soPR) e.soPR = true;
     const principal = repo ? join(reposDir, repo.nome) : raiz;
     const wt = (repo ? join(reposDir, ".worktrees", repo.nome, id) : join(raiz, ".claude", "worktrees", id)).replace(/\\/g, "/");
     const branch = e.branch ?? nomeDaBranch(e.titulo, conversa, lerCliente(raiz).prefixoBranch);
@@ -415,7 +418,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       await ignorarInstalacao(git, gitWt, e);
     }
     gravar(e);
-    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, terminalMudou, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
+    return { cwd: wt, ub: e.repoTravado, branch, primeira: !e.iniciada, escrita, nota, terminalMudou, soPR: e.soPR === true, avancou: avanco.avancou, aviso: avanco.aviso ?? e.fora?.nota ?? null, estado: e };
   }
 
   // The worktree moves to the PR branch (origin/<head>), keeping the conversation's local name. Only without local work: what
@@ -726,8 +729,8 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       return u.status === 0 ? { pr: url } : { erro: `A branch foi empurrada, mas não consegui atualizar a PR ${url}: ${fim(u.stderr || u.stdout, 300)}` };
     };
     if (e.pr?.url) return atualizar(e.pr.url); // the owner's existing PR, fixed in the conversation
-    if (e.prAberta && entrega) {
-      // Card: the saved PR may have been merged or closed since the last delivery; in that case another is opened.
+    if (e.prAberta && (entrega || e.soPR)) {
+      // Card or tasks chat: the saved PR may have been merged or closed since the last delivery; in that case another is opened.
       const estado = await estadoDaPR(e.prAberta);
       if (estado === "mergeada" || estado === "fechada") { delete e.prAberta; gravar(e); }
     }
@@ -1126,7 +1129,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
         if (r.parado) return { mudou: true, ...aviso, parado: true, branch: e.branch };
         if (r.juntou) entrou(e); else r = naoEntrou(e, r);
       } else {
-        r = e.repoTravado || e.pr ? await abrirOuAtualizarPR(e.worktree, e, resumo) : await enviarNaPadrao(e, resumo);
+        // Its PR already has everything: nothing to send, and the reply does not repeat the link.
+        if (e.soPR && e.prAberta && !sujo && (await gitWt(e, ["rev-list", "--count", "HEAD", "--not", "--remotes=origin"])).stdout.trim() === "0") return { mudou: false, ...aviso };
+        r = e.repoTravado || e.pr || e.soPR ? await abrirOuAtualizarPR(e.worktree, e, resumo) : await enviarNaPadrao(e, resumo);
         if (r.pr && !e.pr) { e.prAberta = r.pr; gravar(e); }
       }
       return { mudou: true, ...aviso, ...r };

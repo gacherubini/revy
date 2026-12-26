@@ -118,9 +118,11 @@ export const doProduto = (status, frase) => Object.assign(erro(status, frase), {
 // `livre`: Revy conversation (read-only repo included) or the Developer tasks chat with `esteira.terminal`, without sandbox, with free shell on the VPS (permissions.mjs, environment.mjs).
 // `brain`: the conversation is about the brain itself (no repo cited). The note goes in the first message and again when the mode changes
 // (an old conversation that ran read only gets the note once).
-const DEPOIS_DO_COMMIT = (brain) => brain
+const DEPOIS_DO_COMMIT = (brain, soPR) => brain
   ? " No brain, o painel roda lint, skills:teste e npm test e só junta na main se passarem; depois de juntar, o deploy automático sobe em até 1 min. Não diga que está pronto ou no ar: se algo não entrar, o painel avisa na resposta."
-  : " O servidor envia para a main do repo (ou abre um PR rascunho se não der). Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu.";
+  : soPR
+    ? " O servidor abre um PR rascunho com o que mudou aqui; nada vai direto para a main. Não rode git push nem gh pr para isso. Saída de comando que precisar guardar vai numa pasta temporária, não na worktree. Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu."
+    : " O servidor envia para a main do repo (ou abre um PR rascunho se não der). Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu.";
 // --resume of a session Claude Code cannot find (history deleted, account folder without the `projects` link): the message
 // runs again as a new conversation, with the first message note, and the owner is told.
 const SEM_CONVERSA = /No conversation found with session ID/i;
@@ -144,8 +146,8 @@ export const notaDeAnexosDoClaude = (caminhos) => `[Painel: o dono anexou ${cami
 const LUGAR_DO_SHELL = (container) => container
   ? `shell livre dentro do container da Revy como o usuário ${userInfo().username}, sem sandbox: logs em .git/brain-servico-*.log do workspace, .env, qualquer pasta pelo Bash (Read/Edit/Write só na worktree, na sua pasta e na home). Não há systemd: reinicie um serviço com node ${join(raizDoMotor(), 'ops/operations/service.mjs')} reiniciar <nome>. O que se instala fora da home some quando o container é recriado.`
   : `shell livre na VPS como o usuário ${userInfo().username}, sem sandbox: systemctl --user, logs, .env, qualquer pasta pelo Bash (Read/Edit/Write só na worktree, na sua pasta e na home).`;
-const NOTA = (cwd, branch, livre, brain, container, superpowers = true) => livre
-    ? `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e tem ${LUGAR_DO_SHELL(container)} O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${DEPOIS_DO_COMMIT(brain)}${superpowers ? NOTA_SUPERPOWERS : ""}]`
+const NOTA = (cwd, branch, livre, brain, container, superpowers = true, soPR = false) => livre
+    ? `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e tem ${LUGAR_DO_SHELL(container)} O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${DEPOIS_DO_COMMIT(brain, soPR)}${superpowers ? NOTA_SUPERPOWERS : ""}]`
     : `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""}. Não commite: o servidor commita ao fim da mensagem. Se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres> (vira a mensagem do commit e o dono não a vê). Não rode git push nem gh pr: o servidor commita e envia para a main do repo (ou abre um PR rascunho se não der). O que não estiver nas permissões é negado: diga o que precisaria.${NOTA_SUPERPOWERS}]`;
 
 // The tasks chat session that had the terminal in the last turn and does not have it in this one.
@@ -717,23 +719,23 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       // The Developer's tasks chat with `esteira.terminal` (owner's decision, 26 Dec 2026): Revy's free shell, only in the owner's own message. The routine,
       // another person, the agent with chosen projects and the machine without a terminal stay read only.
       const terminal = Boolean(tarefas) && !rotina && !semShell && !restrito && ehDono(raiz, pessoa) && terminalDoChat(raiz, agente);
+      // With the tasks chat on, every turn of this agent without `terminal` only reads, also what is not the owner's speech (routine, presentation): otherwise
+      // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
+      // `doChat` also keeps the connections asking for the "yes" and `aprender` out, with the terminal or without, and what changes in a repo in a draft PR (`soPR`).
+      const doChat = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true, travado = doChat && !terminal;
       let p;
-      try { p = await ciclo.preparar({ conversa: id, repo, titulo, pr, restrito, terminal }); }
+      try { p = await ciclo.preparar({ conversa: id, repo, titulo, pr, restrito, terminal, soPR: doChat }); }
       catch (e) {
         if (!pr) throw e;
         avisoPR = `Não vou trabalhar na PR #${pr.numero}: ${e.message} Segui na branch da conversa.`;
         pr = null;
-        p = await ciclo.preparar({ conversa: id, repo, titulo, pr: null, restrito, terminal });
+        p = await ciclo.preparar({ conversa: id, repo, titulo, pr: null, restrito, terminal, soPR: doChat });
       }
       passo({ tipo: 'inicio' });
       // Every conversation writes (full access, owner's decision of 19 Dec 2026). Revy has a free shell, without sandbox
       // (request of 01 Dec 2026; read-only repo too). An agent that is not Revy writes, but never in free mode (whole
       // dashboard environment, with the Composio keys), except the tasks chat with `terminal`.
       const ehAgente = Boolean(agente && agente !== REVY);
-      // With the tasks chat on, every turn of this agent without `terminal` only reads, also what is not the owner's speech (routine, presentation): otherwise
-      // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
-      // `doChat` also keeps the connections asking for the "yes" and `aprender` out, with the terminal or without.
-      const doChat = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true, travado = doChat && !terminal;
       const livre = terminal || (!ehAgente && !semShell && !travado);
       // With the chat off, the agent this routine called would have no way to know the request came from it (delegation.mjs, vemDoChat): it does not call.
       const soLeSemChat = rotina?.soLe === true && !chatLigado(raiz, agente);
@@ -783,7 +785,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       const doAgente = ehAgente ? semReescreverOAgente(settingsDoTurno, pastaPropria) : settingsDoTurno;
       const settings = !restrito ? doAgente : configuracaoDoRestrito(doAgente, { cwd: p.cwd, pasta: pastaPropria, tmp: tmpDaCaixa, raiz, reposDir, caixa, lidas: pastasLidas, gitDoClone: repo ? join(reposDir, repo.nome, '.git') : null, extras: [nodeDaHome()] });
       // The Prospecting agent has no commit note: it writes in its folder and the commit is not its own.
-      const nota = ehProspeccao || travado ? (travado && p.terminalMudou ? NOTA_PERDEU_O_TERMINAL : null) : restrito ? NOTA_DO_RESTRITO(p.branch, { caixa, brain: !repo }) : semShell ? NOTA_SEM_SHELL(p.branch) : NOTA(p.cwd, p.branch, livre, !repo, env.BRAIN_SUPERVISOR === 'docker', !tarefas);
+      const nota = ehProspeccao || travado ? (travado && p.terminalMudou ? NOTA_PERDEU_O_TERMINAL : null) : restrito ? NOTA_DO_RESTRITO(p.branch, { caixa, brain: !repo }) : semShell ? NOTA_SEM_SHELL(p.branch) : NOTA(p.cwd, p.branch, livre, !repo, env.BRAIN_SUPERVISOR === 'docker', !tarefas, p.soPR);
       const avisos = [...((p.terminalMudou || (p.nota ?? p.primeira)) && nota ? [nota] : []), ...(p.aviso ? [`[Painel: ${p.aviso}]`] : []), ...(semNavegador ? [`[Painel: o navegador ${semNavegador} não respondeu; esta mensagem rodou sem navegador.]`] : [])];
       if (ciclo.consumirParado(id)) avisos.unshift(NOTA_PARADO);
       if (typeof notaDeFora === 'string' && notaDeFora) avisos.unshift(notaDeFora);
