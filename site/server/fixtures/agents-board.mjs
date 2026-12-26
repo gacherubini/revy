@@ -59,7 +59,7 @@ export async function subir(t, { chat = true } = {}) {
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true } }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const agente = (nome, esteira) => ({ nome, personagem: 'trabalho', faz: 'Do pedido à PR', instrucoes: '', modelo: 'claude', contas: [], criadoEm: '2026-12-03T00:00:00Z', esteira });
-  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: agente('Desenvolvedor', { chat, freios: { voltas: 5 } }), antigo: agente('Sem o chat', { freios: { voltas: 5 } }) } }));
+  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: agente('Desenvolvedor', { chat, freios: { voltas: 5 } }), antigo: agente('Sem o chat', { chat: false, freios: { voltas: 5 } }) } }));
   const s = criarServidor({ raiz, senha: 'x', agora: () => AGORA, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, banco: { consultar: async () => ({ rows: [] }) }, esteira: {} });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); t.after(() => new Promise((ok) => { s.closeAllConnections?.(); s.close(ok); }));
   const url = `http://127.0.0.1:${s.address().port}`;

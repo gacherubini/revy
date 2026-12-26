@@ -221,7 +221,7 @@ async function abrirCard(t, { ha = 0 } = {}) {
   const desde = Date.now() - ha, msgs = [{ role: 'user', texto: 'Fazer a mesa', quando: desde - 60_000 }], estado = { card: CARD() };
   const lote = [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'grill' }], andamento = [{ conversa: ID(7), texto: 'x', agente: COM_CARD, card: 7, etapa: 'grill', desde }];
   const r = await abrir(t, { andamento, caminho: `/conversa?agente=${COM_CARD}&abrir=${ID(7)}`, gravadas: [{ id: ID(7), titulo: 'Fazer a mesa', agente: COM_CARD, mensagens: msgs }], preparar: async (p) => {
-    await p.route('**/api/esteira/**', (x) => x.fulfill({ json: x.request().url().includes('/opcoes') ? { modelos: [], contas: [], padrao: {} } : estado.card }));
+    await p.route('**/api/esteira/**', (x) => x.fulfill({ json: x.request().url().includes('/opcoes') ? { modelos: [], contas: [], padrao: {} } : x.request().url().includes('/api/esteira/conversa') ? { deCard: true } : estado.card }));
     await p.route('**/api/agente/passos**', (x) => { const d = new URL(x.request().url()).searchParams.get('desde'), de = d === 'turno' ? 0 : d === '-1' ? lote.length : Number(d); return x.fulfill({ json: { pos: lote.length, eventos: lote.slice(de) } }); });
   } });
   return { ...r, msgs, estado, lote, andamento };

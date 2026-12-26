@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lerCliente } from "../common/client.mjs";
+import { comChat } from "./tasks-tools.mjs";
 
 const regras = { donosMain: ["gustavocardoso"], orgsBarradas: ["AcmeLabs"] };
 const status400 = (msg) => (e) => e.status === 400 && (!msg || e.message === msg);
@@ -21,11 +22,14 @@ test("old esteira.repos, any form, read and ignored without error", () => {
   }
   assert.deepEqual(validarEsteira({ repos: "lixo", freios: { voltas: 7 } }).freios.voltas, 7);
 });
-test("chat: off by default and outside block; on enters; non-boolean gives 400", () => {
-  for (const v of [{}, { chat: false }, undefined]) assert.equal("chat" in validarEsteira(v), false);
-  assert.deepEqual(validarEsteira({ chat: false }), ESTEIRA_PADRAO);
-  assert.equal(validarEsteira({ chat: true }).chat, true);
-  for (const chat of ["sim", 1, null]) assert.throws(() => validarEsteira({ chat }), status400());
+test("chat: on without the key; a written true stays; false or a strange value is off and does not take the block down", () => {
+  for (const v of [{}, undefined, { chat: undefined }]) { assert.equal("chat" in validarEsteira(v), false); assert.equal(comChat({ esteira: validarEsteira(v) }), true); }
+  assert.deepEqual(validarEsteira({ chat: true }), { ...ESTEIRA_PADRAO, chat: true }); assert.equal(comChat({ esteira: { chat: true } }), true);
+  for (const chat of [false, "sim", "false", 0, 1, null]) {
+    assert.deepEqual(validarEsteira({ chat }), { ...ESTEIRA_PADRAO, chat: false });
+    assert.equal(comChat({ esteira: validarEsteira({ chat }) }), false);
+  }
+  for (const ficha of [undefined, null, {}, { esteira: null }]) assert.equal(comChat(ficha), false, "only the Developer has the chat");
 });
 test("terminal: on without the key, so only the off is stored; a strange value is off and does not take the block down", () => {
   for (const terminal of [undefined, true]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true });

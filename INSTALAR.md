@@ -169,12 +169,23 @@ npm ci
 
 ## 4. Instalar
 
+**Antes, pergunte à pessoa** (só na primeira instalação). Diga com estas palavras e espere a resposta:
+
+> Quer usar o Desenvolvedor? Eu recomendo que sim. Com ele ligado, a Revy e o Desenvolvedor rodam comandos e leem e mudam arquivos neste
+> computador, sem pedir um sim para cada comando.
+
+- Ela disse sim: ponha `--desenvolvedor sim` no comando abaixo. Liga o Desenvolvedor, o chat de tarefas e o terminal dele.
+- Ela disse não: ponha `--desenvolvedor nao`.
+- Ela não respondeu: rode sem a opção. O Desenvolvedor fica desligado, e a última linha da instalação diz como ligar.
+- **Nunca responda por ela**, nem passe `sim` porque é o recomendado. Se a pergunta aparecer no seu terminal, não digite nada: pergunte à pessoa.
+
 ```bash
 node ops/operations/install.mjs
 ```
 
 - `--workspace <pasta>`: onde ficam os dados. Padrão: a da última vez neste motor, senão `~/brain`.
 - `--dono <nome>`: o usuário do painel. Padrão: o da última vez, senão o nome do git.
+- `--desenvolvedor sim` ou `nao`: a resposta da pessoa, acima. Só vale na primeira instalação: rodar de novo não pergunta nem muda.
 - Idioma: o workspace novo nasce em inglês. Para nascer em português, ponha `pt` na variável `REVY_IDIOMA` antes da primeira vez (`$env:REVY_IDIOMA="pt"` no PowerShell, `export REVY_IDIOMA=pt` no bash). Cada pessoa também escolhe o dela em Ajustes.
 - A pasta tem de estar vazia, não existir ainda, ou já ser o workspace desta instalação. Com outras coisas dentro (um repositório git, notas), o instalador sai com `2` e "Não mexi em nada"; o mesmo vale para o motor, a pasta pessoal ou uma pasta que contém um deles. Escolha outra pasta com `--workspace`; não ponha o brain dentro de uma pasta que já é de outra coisa.
 - No PowerShell o `~` não vale para o node: `--workspace "$HOME\meu-brain"`. No bash: `--workspace ~/meu-brain`.
@@ -184,7 +195,7 @@ para no código `11`, na senha: é o esperado.
 
 | Código | Quer dizer | O que você faz |
 |---|---|---|
-| `0` | Instalado. A última linha é `pronto: painel em http://127.0.0.1:<porta> (usuário <dono>)`. | Seções 6 e 7. |
+| `0` | Instalado. No fim saem `pronto: painel em http://127.0.0.1:<porta> (usuário <dono>)` e uma linha que diz se o Desenvolvedor está ligado. | Seções 6 e 7. |
 | `1` | Erro. A mensagem diz o que houve e, quase sempre, o que fazer. | Veja abaixo da tabela. |
 | `2` | Opção errada (`uso: ...`), pasta do `--workspace` recusada (`... Não mexi em nada. Escolha uma pasta vazia ...`) ou sem terminal (`sem terminal: ...`, no `senha` e no `--desinstalar --apagar-dados`). Leia a mensagem: ela diz qual. | Confira o comando, escolha outra pasta, ou peça à pessoa que rode no terminal dela. |
 | `10` | Falta pré-requisito: uma linha `falta <item>: <como>` para cada um. | Seção 2. Instale com o "pode" da pessoa e rode de novo. |
@@ -377,9 +388,14 @@ Para abrir um backup numa pasta vazia, a pessoa põe a chave na variável `BACKU
 
 Conte à pessoa antes de terminar:
 
-- **`terminal: true`** no `<workspace>/config/cliente.json` (workspace novo nasce com `false`) dá ao dono, pelo agente, um shell nesta máquina
-  sem pedir o "sim": o agente roda comandos e lê qualquer arquivo que o usuário lê. Para ligar, ponha
-  `"terminal": true` nesse arquivo (o Claude Code do chat também depende dele) e rode `node ops/operations/service.mjs reiniciar gateway painel --raiz "<workspace>"`.
+- **O Desenvolvedor**, se ela disse sim, vem com `terminal: true` no `<workspace>/config/cliente.json`: dá ao dono, pelo agente, um shell nesta
+  máquina sem pedir o "sim". O agente roda comandos e lê qualquer arquivo que o usuário lê. Sem isso, o Desenvolvedor e o Claude Code do chat não
+  funcionam. Para mudar depois, só quando ela pedir (`desligar` no lugar de `ligar` desliga); grava e reinicia o que precisa:
+
+```bash
+node ops/operations/terminal.mjs ligar
+```
+
 - **Gemini** (quando entrar): no plano grátis do AI Studio, o Google pode usar os dados para treinar os modelos dele.
 
 ## 12. Sem terminal: o app Revy Agents

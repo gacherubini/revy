@@ -1,5 +1,7 @@
 // Reads one line without echo, for password and key. Without a real terminal, refuses right away: whoever runs
 // through an agent has no TTY, and waiting for typing there would hang forever.
+import { createInterface } from "node:readline/promises";
+
 export const SAIDA_SEM_TERMINAL = 2;
 export const SAIDA_CANCELADO = 130;
 
@@ -29,4 +31,16 @@ export function lerEscondido(pergunta, { entrada = process.stdin, saida = proces
     entrada.on("end", acabou); entrada.on("close", acabou); entrada.on("error", acabou);
     entrada.on("data", ler);
   });
+}
+
+/** A question with echo. The text typed ("" is just Enter), or null when the input ended without an answer; Ctrl-C throws CANCELADO. */
+export async function perguntarNaTela(pergunta, { entrada = process.stdin, saida = process.stdout } = {}) {
+  const rl = createInterface({ input: entrada, output: saida });
+  try {
+    return await new Promise((ok, falha) => {
+      rl.once("SIGINT", () => falha(erroComCodigo("cancelado", "CANCELADO")));
+      rl.once("close", () => ok(null));
+      rl.question(pergunta).then(ok, () => ok(null));
+    });
+  } finally { rl.close(); }
 }

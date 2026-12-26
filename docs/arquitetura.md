@@ -27,7 +27,8 @@ Timer (rotinas) ──────► ops/operations/timer.mjs ──► gateway
   novo a cada subida em `estado/canal-interno.json`; `ops/channel/telegram-dashboard.mjs`). O painel (`site/server/telegram-dashboard.mjs`)
   toca o card pelas rotas da esteira quando a mensagem aponta um (`#N`, "novo pedido:", parar/retomar/aprovar e resposta à
   pergunta do card em foco, mensagem ao card em foco com etapa rodando; foco em `estado/telegram-cards.json`) ou roda o turno da
-  Prospecção no Claude Code, na conversa do dia "Telegram". O resto é conversa com o Dev no gateway: para pedido de trabalho ele
+  Prospecção no Claude Code, na conversa do dia "Telegram". O resto é conversa com o Dev no gateway, que lê, responde e cria as tarefas
+  com as ferramentas `tarefa_*`; o que só o dono confirma sai com botão (`ops/pipeline/tasks-tools.mjs`). Com `esteira.chat: false`, ele
   escreve um bloco `card`, o plugin o troca pela pergunta fixa e guarda a proposta, e só o "sim" do dono na mensagem seguinte
   abre o card (`ops/channel/card-proposal.mjs`, 30 min). Os avisos do card saem pelo bot do agente do card quando ele tem um
   (`ops/pipeline/notices.mjs`). Colaborador, outro agente ou o painel fora do ar: segue o gateway, como antes.
@@ -60,7 +61,7 @@ Timer (rotinas) ──────► ops/operations/timer.mjs ──► gateway
 | **Tetos** | Máximo de chamadas de tool por turno e de gasto por pessoa por dia, em `config/tetos.json`. | `ops/operations/spending.mjs` |
 | **Ajudantes** | Com o módulo `subagentes`, o ajudante é o mesmo agente (mesma entrada, mesmas tools): nem mais nem menos que quem chamou. Só no painel; não abre outro ajudante. Detalhe em "Ajudantes (subagentes)" abaixo. | `ops/agent/helpers.mjs` |
 | **Claude Code** | Só do dono. Toda conversa escreve desde a primeira mensagem e tem shell. No fim de cada mensagem o servidor commita e envia para a branch padrão do repo, ou abre PR rascunho quando não dá; nunca faz merge de PR. O `claude` não precisa empurrar, e no chat dos agentes o prompt pede que não o faça, mas nenhuma permissão o impede. | `ops/claude-code/` |
-| **Terminal** | `terminal: false` em `config/cliente.json` tira o shell do dono também: a Revy perde o `exec`, o Claude sai do chat e o Desenvolvedor para. É o padrão fora do Docker; no Docker nasce `true` (`revy terminal desligar` desliga). | `ops/common/client.mjs` |
+| **Terminal** | `terminal: false` em `config/cliente.json` tira o shell do dono também: a Revy perde o `exec`, o Claude sai do chat e o Desenvolvedor para. Fora do Docker o instalador pergunta uma vez, e sem resposta fica `false` (`ops/operations/terminal.mjs` liga e desliga); no Docker nasce `true` (`revy terminal desligar` desliga). | `ops/common/client.mjs` |
 
 ## Ligados desde o começo
 

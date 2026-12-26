@@ -98,6 +98,7 @@ async function conversa(t, idioma, card, { largura, altura }, chat = null) {
     }
     if (chat && caminho === '/api/esteira/card') return rota.fulfill({ status: 404, contentType: 'application/json', body: '{"erro":"Card não encontrado."}' });
     if (chat && caminho === '/api/esteira/conversa') return json({ agora: new Date(AGORA).toISOString(), tarefas: [estado.card], confirmacoes: [], avisos: [{ id: 'criada-7', numero: estado.card.numero, titulo: estado.card.titulo, tipo: 'criada', quando: new Date(AGORA - 60000).toISOString() }] });
+    if (caminho === '/api/esteira/conversa') return json({ deCard: true }); // what the server answers for a card's own conversation
     if (caminho === '/api/esteira/card') return json(detalhe(estado.card));
     if (caminho === '/api/esteira/contas') return json({ atual: estado.card.conta, contas: CONTAS });
     if (caminho === '/api/esteira/esperando') return json({ itens: [] });

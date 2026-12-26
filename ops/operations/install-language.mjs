@@ -2,17 +2,29 @@
 // time, REVY_IDIOMA (pt or en) and the model's (English). The code's Portuguese sentence is the key, as in Docker and the dashboard;
 // translation happens only on output, so whoever calls `instalar()` from code keeps receiving Portuguese.
 import { existsSync } from "node:fs";
-import { createInterface } from "node:readline/promises";
 import { join } from "node:path";
 import { lerCliente } from "../common/client.mjs";
 import { criarNoIdioma } from "../docker/language.mjs";
 import { MODELO_WORKSPACE } from "./install-workspace.mjs";
-import { lerEscondido } from "../common/terminal.mjs";
+import { lerEscondido, perguntarNaTela } from "../common/terminal.mjs";
 
 const MOTIVO_VALE = "Nothing was changed.";
 export const EN = {
   // andamento
   "requisitos: ok": "requirements: ok",
+  // the Developer question (install.mjs) and the terminal switch (terminal.mjs)
+  "Quer usar o Desenvolvedor? Recomendado. Com ele ligado, a Revy e o Desenvolvedor rodam comandos e leem e mudam arquivos neste computador, sem pedir um sim para cada comando. [S/n, Enter = sim] ": "Do you want to use the Developer? Recommended. With it on, Revy and the Developer run commands and read and change files on this computer, without asking for a yes for each command. [Y/n, Enter = yes] ",
+  "Desenvolvedor: ligado; a Revy e ele rodam comandos e leem e mudam arquivos neste computador": "Developer: on; Revy and the Developer run commands and read and change files on this computer",
+  "Desenvolvedor: desligado. Para ligar: node ops/operations/terminal.mjs ligar": "Developer: off. To turn it on: node ops/operations/terminal.mjs on",
+  "o --desenvolvedor só vale na primeira instalação: não mudei a escolha deste workspace": "--desenvolvedor only counts on the first installation: this workspace's choice did not change",
+  "uso: node ops/operations/terminal.mjs <ligar | desligar | on | off> [--raiz <pasta>]": "usage: node ops/operations/terminal.mjs <on | off> [--raiz <folder>]",
+  "não consegui ler {0}. Não mudei nada": "couldn't read {0}. Nothing was changed",
+  "no Docker, rode fora do container: docker compose exec revy revy terminal {0}": "on Docker, run this outside the container: docker compose exec revy revy terminal {0}",
+  "no app, use o Acesso completo, no ícone do Revy Agents perto do relógio": "in the app, use Full access, on the Revy Agents icon near the clock",
+  "terminal ligado: a Revy e o Desenvolvedor rodam comandos e leem e mudam arquivos neste computador": "terminal on: Revy and the Developer run commands and read and change files on this computer",
+  "terminal desligado: a Revy não roda comandos e o Desenvolvedor para": "terminal off: Revy runs no commands and the Developer stops",
+  "falta reiniciar para valer. Rode: {0}": "it needs a restart to apply. Run: {0}",
+  "gateway e painel reiniciados; leva até 1 minuto para valer": "gateway and dashboard restarted; it takes up to 1 minute to apply",
   "falta {0}: {1}": "missing {0}: {1}",
   "aviso: {0}": "warning: {0}",
   ".env: gerei {0}": ".env: generated {0}",
@@ -39,10 +51,10 @@ export const EN = {
   "falta a senha: rode `node ops/operations/install.mjs senha` no seu terminal e depois rode o instalar de novo": "the password is missing: run `node ops/operations/install.mjs senha` in your terminal and then run the installer again",
   "senha de {0} gravada; agora rode o instalar de novo": "password for {0} saved; now run the installer again",
   "sem terminal: rode `node ops/operations/install.mjs senha` no seu terminal; a senha é pedida sem eco": "no terminal: run `node ops/operations/install.mjs senha` in your terminal; the password is asked without showing it",
-  [`uso: node ops/operations/install.mjs [--workspace <pasta>] [--dono <nome>]
+  [`uso: node ops/operations/install.mjs [--workspace <pasta>] [--dono <nome>] [--desenvolvedor sim|nao]
      node ops/operations/install.mjs senha
      node ops/operations/install.mjs --atualizar
-     node ops/operations/install.mjs --desinstalar [--apagar-dados]`]: `usage: node ops/operations/install.mjs [--workspace <folder>] [--dono <owner name>]   install
+     node ops/operations/install.mjs --desinstalar [--apagar-dados]`]: `usage: node ops/operations/install.mjs [--workspace <folder>] [--dono <owner name>] [--desenvolvedor yes|no]   install
      node ops/operations/install.mjs senha                                          set the password
      node ops/operations/install.mjs --atualizar                                    update
      node ops/operations/install.mjs --desinstalar [--apagar-dados]                 uninstall [and delete the data]`,
@@ -248,9 +260,6 @@ export function terminalNoIdioma(idioma) {
     log: (linha) => console.log(t(linha)),
     erro: (linha) => console.error(t(linha)),
     ler: (texto) => lerEscondido(t(texto)),
-    perguntar: async (texto) => {
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
-      try { return await rl.question(t(texto)); } finally { rl.close(); }
-    },
+    perguntar: (texto) => perguntarNaTela(t(texto)),
   };
 }

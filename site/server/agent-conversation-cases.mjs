@@ -59,7 +59,7 @@ async function subir(t, { guardarSkill = false, comVoz = false, andamento = [], 
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: {
     financas: { ...base, nome: 'Finanças', faz: 'Fecha o mês e cobra o que falta', criadoEm: '2026-12-01T00:00:00Z' },
     codigo: { ...base, nome: 'Código', personagem: 'trabalho', faz: 'Revisa e escreve código', modelo: 'claude', criadoEm: '2026-12-02T00:00:00Z' },
-    'desenvolvedor-2': { ...base, nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', criadoEm: '2026-12-03T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } },
+    'desenvolvedor-2': { ...base, nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', criadoEm: '2026-12-03T00:00:00Z', esteira: { chat: false, etapas: { grill: true, produto: true, dev: true } } },
     desenvolvedor: { ...base, nome: 'Dev sem esteira', personagem: 'trabalho', faz: 'Só conversa', criadoEm: '2026-12-04T00:00:00Z' },
     ...maisAgentes,
   } }));
@@ -3641,7 +3641,7 @@ test('bloco v2: card do Desenvolvedor como no print do dono, sem cartão nem avi
 
 test('bloco v2: um agente novo, de id inventado, ganha o mesmo bloco (nada por nome de agente)', { ...sem, timeout: 90_000 }, async (t) => {
   const id = ID(41), agente = 'zq-inventado-41';
-  const maisAgentes = { [agente]: { personagem: 'financas', instrucoes: '', contas: [], nome: 'Zeca', faz: 'Testa coisas', criadoEm: '2026-12-19T00:00:00Z', esteira: { etapas: { grill: true, dev: true, qa: true } } } };
+  const maisAgentes = { [agente]: { personagem: 'financas', instrucoes: '', contas: [], nome: 'Zeca', faz: 'Testa coisas', criadoEm: '2026-12-19T00:00:00Z', esteira: { chat: false, etapas: { grill: true, dev: true, qa: true } } } };
   await conferirDoPrint(await abrirDoPrint(t, { agente, id, maisAgentes, extras: [{ id, titulo: 'O Trace do card terminado não abre', agente, mensagens: [{ role: 'user', texto: 'x' }] }] }));
 });
 
@@ -3880,7 +3880,7 @@ const fotoDaFila = async (p, nome) => {
 // A real image (a piece of the screen itself), for the thumbnail to appear in the screenshot.
 const pngDaFila = async (p) => ({ name: 'tela.png', mimeType: 'image/png', buffer: await p.screenshot({ clip: { x: 0, y: 0, width: 320, height: 200 } }) });
 const COMUM_INVENTADO = { 'zq-ajudante-4': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Ajudante', faz: 'Ajuda no que vier', criadoEm: '2026-12-06T00:00:00Z' } };
-const DEV_INVENTADO = { 'zq-obra-8': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra', faz: 'Do pedido à PR', criadoEm: '2026-12-06T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } } };
+const DEV_INVENTADO = { 'zq-obra-8': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra', faz: 'Do pedido à PR', criadoEm: '2026-12-06T00:00:00Z', esteira: { chat: false, etapas: { grill: true, produto: true, dev: true } } } };
 const CARD_INVENTADO = { id: ID(42), titulo: 'Trocar o botão', agente: 'zq-obra-8', mensagens: [{ role: 'user', texto: 'Trocar o botão' }] };
 
 test('fila igual (comum, agente inventado): clipe livre no turno, 2 itens com anexo, Editar devolve texto e anexo, Tirar tira, e o anexo vai quando o item roda', { ...sem, timeout: 90_000 }, async (t) => {
@@ -4813,7 +4813,7 @@ test('meio do turno (gateway, agente inventado): a mensagem vai a /api/agente/no
 // The route stays held and the screen is checked before releasing. The agents here have invented names (no agent list in the
 // code decides this), plus Revy and the Developer card.
 const INVENTADO = { 'quitanda-do-zeca': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Quitanda do Zeca', faz: 'Cuida da quitanda', criadoEm: '2026-12-06T00:00:00Z' } };
-const INVENTADO_COM_ESTEIRA = { 'obra-da-lu': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra da Lu', faz: 'Do pedido à PR', criadoEm: '2026-12-07T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } } };
+const INVENTADO_COM_ESTEIRA = { 'obra-da-lu': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra da Lu', faz: 'Do pedido à PR', criadoEm: '2026-12-07T00:00:00Z', esteira: { chat: false, etapas: { grill: true, produto: true, dev: true } } } };
 // Holds the route until `soltar()`; `chegou` resolves when the request reaches the browser. `responder` decides the response, once released.
 async function segurarRota(p, caminho, responder = (rota) => rota.continue()) {
   let soltar, chegou; const solta = new Promise((ok) => { soltar = ok; }), chegada = new Promise((ok) => { chegou = ok; });

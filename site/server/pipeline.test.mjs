@@ -731,13 +731,34 @@ test('ligarDespachante: hooks queue at once with same check as clock and unhooks
   assert.equal(tiques.length, depois);
 });
 
+test('without a terminal: the sentence is the one of each installation, in both languages, on opening and in the 409', async (t) => {
+  const raiz = await fixture(t), chamadas = [], daqui = JSON.stringify(raiz).slice(1, -1);
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ terminal: false, modulos: { desenvolvedor: true } }));
+  for (const [supervisor, pt, en] of [
+    ['desktop', /ícone do Revy Agents perto do relógio/, /icon near the clock/],
+    ['docker', /: docker compose exec revy revy terminal ligar; docker compose restart revy$/, /: docker compose exec revy revy terminal on; docker compose restart revy$/],
+    [undefined, /abra o terminal desse computador e rode: node "[^"]+terminal\.mjs"( --raiz "[^"]+")? ligar$/, /open that computer's terminal and run: node "[^"]+terminal\.mjs"( --raiz "[^"]+")? on$/],
+  ]) {
+    const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas), env: { ...(supervisor && { BRAIN_SUPERVISOR: supervisor }) } });
+    const dono = await entrar('gustavo', 'senha-do-gustavo-1');
+    for (const [idioma, diz] of [['pt', pt], ['en', en]]) {
+      const headers = { ...dono, cookie: `${dono.cookie}; painel_idioma=${idioma}` }, opcoes = await (await fetch(url + '/api/esteira/opcoes', { headers })).json();
+      assert.match(opcoes.semAcesso, diz); if (supervisor !== 'desktop') assert.doesNotMatch(opcoes.semAcesso, /relógio|clock|Acesso completo|Full access/);
+      if (!supervisor) assert.ok(opcoes.semAcesso.includes(daqui), 'another workspace than the one of this engine goes in the command');
+      const r = await post(url, '/api/esteira/criar', headers, opcoes.csrf, { agente: 'dev', pedido: 'oi' });
+      assert.equal(r.status, 409); assert.equal((await r.json()).erro, opcoes.semAcesso);
+    }
+  }
+  assert.deepEqual(chamadas, []);
+});
+
 test('without Full access (terminal: false): Developer shows, explains and does not run', async (t) => {
   const raiz = await fixture(t); const chamadas = [];
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ terminal: false, claudeSemTerminal: true, modulos: { desenvolvedor: true } }));
   const tiques = [];
   assert.equal(tiqueSeLigado({ tique: () => { tiques.push(1); return 1; } }, raiz), null);
   assert.deepEqual(tiques, []);
-  const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
+  const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas), env: { BRAIN_SUPERVISOR: 'desktop' } });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
   const opcoes = await (await fetch(url + '/api/esteira/opcoes', { headers: dono })).json();
   assert.match(opcoes.semAcesso, /Acesso completo/);
@@ -1376,14 +1397,14 @@ test('effort with real pipeline: owner ok, other owner 404, invalid 400, closed 
 });
 
 // ---- Board per agent and task popup ----
-test('/quadro: with agent tasks chat on comes board by agent; without, previous page', async (t) => {
+test('/quadro: board by agent with the tasks chat on, also without the key; with chat: false, previous page', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const { agentes } = JSON.parse(readFileSync(arquivoAgentes(raiz), 'utf8'));
-  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { ...agentes, novo: { ...agentes.dev, esteira: { ...agentes.dev.esteira, chat: true } } } }));
+  await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { ...agentes, novo: { ...agentes.dev, esteira: { ...agentes.dev.esteira, chat: true } }, antigo: { ...agentes.dev, esteira: { ...agentes.dev.esteira, chat: false } } } }));
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), abrir = async (q) => (await fetch(`${url}/quadro${q}`, { headers: dono })).text();
-  assert.match(await abrir('?agente=novo&tarefa=3'), /src="\/agents-board\.mjs/);
-  for (const q of ['', '?agente=dev', '?agente=ninguem']) { const html = await abrir(q); assert.match(html, /src="\/board\.js/, q); assert.doesNotMatch(html, /quadro-agentes|tarefa-popup/, q); }
+  for (const q of ['?agente=novo&tarefa=3', '?agente=dev']) assert.match(await abrir(q), /src="\/agents-board\.mjs/, q);
+  for (const q of ['', '?agente=antigo', '?agente=ninguem']) { const html = await abrir(q); assert.match(html, /src="\/board\.js/, q); assert.doesNotMatch(html, /quadro-agentes|tarefa-popup/, q); }
 });
 
 test('card by number brings roles, action and plan Approve counts for, with what screen hides; approve refuses other version', async (t) => {

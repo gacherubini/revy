@@ -956,7 +956,12 @@ function aplicarCron(raiz, proposta, { por, agora, direto = false }) {
   // Changing through the conversation does not turn back on a routine the owner turned off on screen.
   if (antiga >= 0 && lista[antiga].ligada === false) entrada.ligada = false;
   if (temGatilho && antiga >= 0 && lista[antiga].soLe === true) throw new Error(EVENTO_SO_LE);
-  if (proposta.soLe === true || (antiga >= 0 && lista[antiga].soLe === true)) entrada.soLe = true;
+  // The routine that wrote before the chat goes on writing only if the change is a new time or fewer actions. Another agent, request, project,
+  // destination, action or a trigger by event is a new routine: it only reads.
+  const de = antiga >= 0 ? lista[antiga] : null;
+  const mesmoTrabalho = de !== null && de.soLe !== true && !doEvento && !de.gatilho && (de.agente ?? undefined) === agente && de.pedido === pedido
+    && (de.projeto ?? null) === (projeto ?? null) && JSON.stringify(de.enviaPara ?? []) === JSON.stringify(enviaPara ?? []) && acoes.every((a) => (de.acoes ?? []).includes(a));
+  if ((proposta.soLe === true && !mesmoTrabalho) || (antiga >= 0 && lista[antiga].soLe === true)) entrada.soLe = true;
   if (antiga >= 0) lista[antiga] = entrada; else lista.push(entrada);
   mkdirSync(dirname(arquivo), { recursive: true });
   gravarAtomico(arquivo, JSON.stringify(lista, null, 2) + "\n");

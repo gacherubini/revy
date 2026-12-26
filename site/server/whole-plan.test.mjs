@@ -109,7 +109,7 @@ comBanco("Telegram: approve button is popup link; without dashboard address, mes
 comBanco("with chat off files route does not exist", async (t, banco) => {
   const p = await painelDoChat(t, banco), c = await comPlano(p, banco), arquivo = join(p.raiz, "config", "agentes.json"), ler = async () => (await fetch(`${p.url}/api/esteira/arquivos?numero=${c.numero}`, { headers: { cookie: p.cookie } })).status;
   assert.equal(await ler(), 200);
-  const d = JSON.parse(readFileSync(arquivo, "utf8")); delete d.agentes.dev.esteira.chat; writeFileSync(arquivo, JSON.stringify(d));
+  const d = JSON.parse(readFileSync(arquivo, "utf8")); d.agentes.dev.esteira.chat = false; writeFileSync(arquivo, JSON.stringify(d));
   assert.equal(await ler(), 404);
 });
 

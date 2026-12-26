@@ -163,7 +163,7 @@ function soTelegram({ enviarAoDono, enviarPeloAgente, cardDe, ligado, env, segre
     plano: (card) => nunca(async () => {
       if (!ligadoAoTelegram(card)) return { enviado: false };
       const link = await linkDe(card);
-      const como = !nasceuNoChat(card) ? tx`Responda "aprovar" para seguir, ou "#${card.numero}" e o que mudar.`
+      const como = !nasceuNoChat(card) ? tx`Responda "#${card.numero} aprovar" para seguir, ou "#${card.numero}" e o que mudar.`
         : link ? tx`Abra o plano para ler e aprovar, ou responda "#${card.numero}" e o que mudar.` : tx`Abra o painel para ler o plano e aprovar, ou responda "#${card.numero}" e o que mudar.`;
       const texto = `${tx`Card #${card.numero}: o plano de "${uma(card.titulo)}" está pronto para você aprovar.`}${link ? ` ${link}` : ""}\n\n${como}`;
       return { enviado: await peloAgente(card, mascarar(texto, segredos()), true) };

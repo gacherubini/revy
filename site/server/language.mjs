@@ -73,7 +73,7 @@ export function traduzirHtml(idioma, html) {
   return trocarTextosDoHtml(html, (s) => traduzirFrase(idioma, s)).replace('<html lang="pt-BR"', `<html lang="${LOCALES[idioma]}"`);
 }
 
-// An API response. The top `erro` and `aviso` are always the server's. In the rest, only the whole sentence the server writes
+// An API response. The top `erro`, `aviso` and `semAcesso` are always the server's. In the rest, only the whole sentence the server writes
 // (language-en.mjs): the person's data passes as is. In conversation and card only the ROTULOS fields: the screen reads the rest of their
 // text to find the step. From the card, also the `frase` of now and the mode reason, which only the screen reads. The PRONTAS lists are only for
 // reading: the card notice and conversation failure come translated.
@@ -99,6 +99,6 @@ export function traduzirResposta(idioma, caminho, valor) {
     return v;
   };
   const saida = dentro(valor);
-  const doTopo = ['erro', 'aviso', 'motivo'].filter((c) => typeof valor[c] === 'string');
+  const doTopo = ['erro', 'aviso', 'motivo', 'semAcesso'].filter((c) => typeof valor[c] === 'string');
   return doTopo.length ? { ...saida, ...Object.fromEntries(doTopo.map((c) => [c, doCard ? traduzirModo(idioma, valor[c]) : traduzirFrase(idioma, valor[c])])) } : saida;
 }

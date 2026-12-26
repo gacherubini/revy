@@ -143,7 +143,7 @@ test("esteira: the old processos 3 leaves the file on the next save; a cap writt
 test("esteira: new Developer is born with task chat; chat: false leaves it without, and common agent gets no pipeline", () => {
   const r = tmp(), dev = { ...ok, nome: "Dev Novo" };
   assert.equal(criarAgente(r, { ...dev, esteira: {} }).agente.esteira.chat, true);
-  assert.equal("chat" in criarAgente(r, { ...dev, esteira: { chat: false } }).agente.esteira, false);
+  assert.equal(criarAgente(r, { ...dev, esteira: { chat: false } }).agente.esteira.chat, false);
   assert.equal(criarAgente(r, dev).agente.esteira, undefined);
 });
 
@@ -153,7 +153,19 @@ test("esteira: chat on in file stays when screen saves without mentioning it, an
   salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false } } });
   assert.equal(lerAgentes(r)[id].esteira.chat, true);
   salvarAgente(r, id, { ...dev, esteira: { chat: false } });
-  assert.equal("chat" in lerAgentes(r)[id].esteira, false);
+  assert.equal(lerAgentes(r)[id].esteira.chat, false);
+  salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false } } });
+  salvarAgente(r, id, { ...dev, nome: "Dev2" });
+  assert.equal(lerAgentes(r)[id].esteira.chat, false, "no screen turns it back on");
+});
+test("esteira: a file without the chat key is read without it, and a hand-written off survives an invalid block", () => {
+  const r = tmp(); const { id } = criarAgente(r, { ...ok, nome: "Dev", esteira: {} }), f = join(r, "config", "agentes.json");
+  const gravar = (esteira) => { const d = JSON.parse(readFileSync(f, "utf8")); d.agentes[id].esteira = esteira; writeFileSync(f, JSON.stringify(d)); return lerAgentes(r)[id].esteira; };
+  assert.equal("chat" in gravar({}), false);
+  salvarAgente(r, id, { ...ok, nome: "Dev2" });
+  assert.equal("chat" in lerAgentes(r)[id].esteira, false, "saving the sheet does not write the key: its older routines go on (rotinaDeAntesDoChat)");
+  const lido = gravar({ chat: false, terminal: false, freios: { voltas: 0 } });
+  assert.deepEqual([lido.chat, lido.terminal, lido.freios.voltas > 0], [false, false, true]);
 });
 test("esteira: terminal turned off stays off when a screen saves without mentioning it, and true turns it back on", () => {
   const r = tmp(); const dev = { ...ok, nome: "Dev" };

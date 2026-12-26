@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arquivoAgentes, relativo } from "../common/paths.mjs";
-import { ESTEIRA_PADRAO, validarEsteira } from "../pipeline/config.mjs";
+import { ESTEIRA_PADRAO, desligados, validarEsteira } from "../pipeline/config.mjs";
 import { CONTA_DA_PROSPECCAO, PROSPECCAO_PADRAO, validarProspeccao } from "../prospecting/config.mjs";
 import { closedAgent, OPEN_SOURCE, validateOpenSource } from "../open-source/config.mjs";
 import { lerContas } from "../claude-code/accounts.mjs";
@@ -124,7 +124,7 @@ const lerArquivo = (raiz) => lerRaiz(raiz).agentes ?? {};
 function esteiraLida(id, bruto) {
   try { return validarEsteira(bruto); } catch (e) {
     console.warn(`config/agentes.json: esteira de ${id} inválida (${e.message}); vale o padrão`);
-    return structuredClone(ESTEIRA_PADRAO);
+    return { ...structuredClone(ESTEIRA_PADRAO), ...desligados(bruto) };
   }
 }
 const comEsteiraLida = (id, a) => (objeto(a) && a.esteira !== undefined ? { ...a, esteira: esteiraLida(id, a.esteira) } : a);
@@ -191,7 +191,7 @@ function idsUsados(raiz) {
 export function criarAgente(raiz, dados, agora = Date.now(), usados = []) {
   // `faltaSeApresentar`: only the agent created now introduces itself in the first conversation; Revy and existing ones have no mark.
   const agente = { ...validarAgente(dados), criadoEm: new Date(agora).toISOString(), ...(dados.openSource === undefined && { faltaSeApresentar: true }) };
-  // A new Developer is born with the task chat; an existing one only changes if the owner turns it on.
+  // The task chat is on without the key. A new Developer has it written: none of its routines is from before the chat (rotinaDeAntesDoChat, tasks-tools.mjs).
   if (agente.esteira && dados.esteira.chat === undefined) agente.esteira = { ...agente.esteira, chat: true };
   conferirContaDaProspeccao(raiz, agente.prospeccao, null);
   conferirContaDoOpenSource(raiz, agente.openSource, null);
@@ -214,7 +214,7 @@ export function salvarAgente(raiz, id, dados) {
   if (dados?.esteira === undefined && gravado[id]?.esteira !== undefined) novo.esteira = esteiraLida(id, gravado[id].esteira);
   // The dashboard does not edit the brakes and sends the pipeline without them: what is already saved stays, instead of going back to the default.
   if (dados?.esteira !== undefined && dados.esteira.freios === undefined && gravado[id]?.esteira?.freios !== undefined) novo.esteira = { ...novo.esteira, freios: esteiraLida(id, gravado[id].esteira).freios };
-  // Same for the pipeline chat and its terminal: the screen does not know them, so it neither turns the chat off nor the terminal back on.
+  // Same for the pipeline chat and its terminal: the screen does not know them, so it neither turns them off nor back on.
   for (const k of ["chat", "terminal"]) {
     const salvo = gravado[id]?.esteira === undefined ? undefined : esteiraLida(id, gravado[id].esteira)[k];
     if (dados?.esteira !== undefined && dados.esteira[k] === undefined && salvo !== undefined) novo.esteira = { ...novo.esteira, [k]: salvo };

@@ -1519,11 +1519,13 @@ test("production Revy: without agent number, WhatsApp and bindings come out equa
   assert.deepEqual(c.plugins.entries.whatsapp, { enabled: true });
 });
 
-test("task chat: on, only owner entry with that agent has the tools; off, config does not change", () => {
+test("task chat: on (without the key too), only owner entry with that agent has the tools; off or without the module, config does not change", () => {
   const outro = { nome: "Outro", personagem: "trabalho", faz: "", instrucoes: "", modelo: "claude", contas: [] };
-  const comChat = (chat) => comZapAg({ dono: DONO_PROD, bia: { ...bia, agentes: ["desenvolvedor"] } }, { ...REGISTRO_PROD, outro, desenvolvedor: { ...REGISTRO_PROD.desenvolvedor, esteira: chat === undefined ? {} : { chat } } });
-  assert.deepEqual(comChat(false), comChat(undefined));
-  assert.equal(JSON.stringify(comChat(undefined)).includes("tarefa_"), false);
+  const comChat = (chat, modulos = { desenvolvedor: true }) => comZapAg({ dono: DONO_PROD, bia: { ...bia, agentes: ["desenvolvedor"] } }, { ...REGISTRO_PROD, outro, desenvolvedor: { ...REGISTRO_PROD.desenvolvedor, esteira: chat === undefined ? {} : { chat } } }, modulos);
+  assert.deepEqual(comChat(undefined), comChat(true), "a missing key is on");
+  assert.equal(JSON.stringify(comChat(false)).includes("tarefa_"), false);
+  // Without the module there is no chat anywhere: the entry keeps writing to its own folder.
+  assert.deepEqual(comChat(true, {}), comChat(false, {}));
   const { entries } = comChat(true).agents, nega = (e, p) => entries[e].tools.deny.includes(`brain_${p}__tarefa_*`);
   assert.deepEqual(Object.keys(entries).filter((e) => /^(dono|bia)(--|$)/.test(e)).map((e) => [e, nega(e, e.split("--")[0])]).sort(),
     [["bia", true], ["bia--desenvolvedor", true], ["bia--revy", true], ["dono", true], ["dono--desenvolvedor", false], ["dono--outro", true], ["dono--revy", true]]);

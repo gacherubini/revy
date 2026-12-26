@@ -47,7 +47,7 @@ async function subir(t, { chat = true } = {}) {
   writeFileSync(join(raiz, '.env'), '');
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ nome: 'Loja', terminal: true, modulos: { desenvolvedor: true } }));
   writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true, nome: 'Ana' } }));
-  writeFileSync(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', instrucoes: '', contas: [], criadoEm: '2026-12-01T00:00:00Z', esteira: { etapas: {}, ...(chat && { chat: true }) } } } }));
+  writeFileSync(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Do pedido à PR', instrucoes: '', contas: [], criadoEm: '2026-12-01T00:00:00Z', esteira: { etapas: {}, chat } } } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const envios = [];
   const claudeCode = { estado: async () => ({ estado: 'logado', dica: '' }), contas: async () => [], escrita: () => false, navegador: () => 'nenhum', listarNavegadores: async () => [], andamento: () => [], cancelar: () => true, falhas: () => [], mensagemNoMeio: () => ({ entregue: false }), naFrente: () => ({ entregue: false }), enviar: async () => ({ mensagem: 'Certo.', modelo: 'claude-code' }) };
@@ -89,7 +89,7 @@ async function pagina(t, casa, mundo, { largura = 1440, altura = 900, tema = 'da
     if (rota === '/api/esteira/card' && u.searchParams.get('numero')) return json(mundo.card);
     if (rota === '/api/esteira/card' && c === DA_TAREFA) return json({ card: { ...tarefas[0], origem: CHAT, agente: 'dev' }, etapas: [], respostas: 1 });
     if (rota === '/api/esteira/card') return c === DO_CARD ? json({ card: { ...T(9, 'Um card antigo', { estado: 'feito' }), conversa: DO_CARD, agente: 'dev' }, etapas: [], respostas: 1 }) : json({ erro: 'Card não encontrado.' }, 404);
-    if (rota === '/api/esteira/opcoes') return json({ modelos: [] });
+    if (rota === '/api/esteira/opcoes') return json({ modelos: [], semAcesso: mundo.semAcesso ?? null });
     if (rota === '/api/conversas') return c ? json({ conversa: { id: c, agente: 'dev', ...(mundo.comTarefas !== false && { agora: new Date().toISOString(), ...daConversa() }) } }) : json({ conversas: mundo.semConversas ? [] : listar(u.searchParams.get('com')) });
     if (rota === '/api/esteira/esperando') return json({ itens: mundo.esperando ?? [] });
     return json({ ok: true });
@@ -211,6 +211,17 @@ test('opening makes no extra request; card conversation keeps its screen', sem, 
   m.gets.length = 0; await m.ir(''); await p.waitForSelector('#painel-chat.com-card'); await p.waitForTimeout(300);
   assert.deepEqual(contar(m), ['/api/esteira/card', '/api/esteira/cards']);
   assert.deepEqual(m.erros, []);
+});
+
+test('no terminal in the installation: the empty chat says how to turn it on, with the command to copy; the app, only the sentence', sem, async (t) => {
+  const casa = await subir(t), comando = 'node "/opt/revy-agents/ops/operations/terminal.mjs" ligar';
+  for (const [semAcesso, codigos] of [[`O Desenvolvedor está desligado nesta instalação. Para ligar, rode: ${comando}`, [comando]], ['Para ligar, clique no ícone do Revy Agents perto do relógio.', []]]) for (const [largura, altura] of [[1280, 800], [390, 844]]) {
+    const m = { comTarefas: false, semConversas: true, semAcesso }, p = await pagina(t, casa, m, { abrir: false, largura, altura });
+    await m.ir(null); await p.locator('#chat-erro').waitFor();
+    assert.deepEqual(await p.locator('#chat-erro code').allTextContents(), codigos); assert.equal(await p.locator('#chat-erro button').count(), codigos.length);
+    assert.equal((await p.locator('#chat-erro').textContent()).trim(), semAcesso);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, String(largura)); assert.deepEqual(m.erros, []);
+  }
 });
 
 test('chat off, or non-owner: page is as before', sem, async (t) => {

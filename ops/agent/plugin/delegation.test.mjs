@@ -95,7 +95,7 @@ test("question from task chat: called agent does not write; with chat off, or ot
   assert.deepEqual(barra(), Array(8).fill(false));
   const ligar = (id) => {
     writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ modulos: { desenvolvedor: true } }));
-    writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ agentes: { "zq-a": { nome: "ZQ-A", esteira: {} }, "zq-c": { nome: "ZQ-C" }, "zq-e": { nome: "ZQ-E", esteira: {} }, [id]: { nome: id, esteira: { chat: true } } } }));
+    writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ agentes: { "zq-a": { nome: "ZQ-A", esteira: { chat: false } }, "zq-c": { nome: "ZQ-C" }, "zq-e": { nome: "ZQ-E", esteira: { chat: false } }, [id]: { nome: id, esteira: {} } } }));
   };
   ligar("zq-a");
   assert.deepEqual(barra(), [true, true, true, true, true, false, false, false]);

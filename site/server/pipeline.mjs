@@ -32,6 +32,7 @@ import { limpo, soVisivel } from "../../ops/common/invisible.mjs";
 import { algumChatLigado, chatLigado } from "../../ops/pipeline/tasks-tools.mjs";
 import { entregasDoCard, tituloDaEntrega } from "../../ops/pipeline/deliveries.mjs";
 import { ESPERAS_SEM_HORA } from "../../ops/operations/deploy-state.mjs";
+import { comoLigarOTerminal } from "../../ops/operations/terminal.mjs";
 import { enxuto, nivelDo, podeTrocarNivel } from "../../ops/pipeline/level.mjs";
 import { contagemDosCards, modoDoCard, progressoDoCard, voltaAberta } from "../../ops/pipeline/progress.mjs";
 import { TIPOS_DA_VEZ, TIPOS_DO_HISTORICO, gastosSemEspera, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/pipeline/time.mjs";
@@ -172,8 +173,16 @@ function comTela(arquivo) {
 }
 
 // The dashboard clock calls this every minute: with the module turned off at runtime, nothing is dispatched.
-// Without shell (`terminal: false`, the desktop app without Full access) the Developer appears but does not run: the stages
-// use free Bash on this computer. New request shows the sentence and writing returns 409 with it.
+// Without shell (`terminal: false`: the desktop app without Full access, an installation by terminal where nobody said yes, or Docker where someone turned
+// it off) the Developer appears but does not run: the stages use free Bash on this computer. Opening the chat shows the sentence, with the way of this
+// installation, and writing returns 409 with it. The dashboard only says how: turning it on is the person's, on the computer.
+export function semAcesso(raiz, env = process.env) {
+  const { onde, comando } = comoLigarOTerminal({ raiz, env });
+  if (onde === "app") return SEM_ACESSO;
+  return onde === "docker"
+    ? `O Desenvolvedor está desligado, porque o terminal foi desligado neste Docker, e ele roda comandos, testes e git. Para ligar, rode na pasta do docker-compose.yml: ${comando}`
+    : `O Desenvolvedor está desligado nesta instalação: ele roda comandos, testes e git no computador do Revy Agents. Para ligar, abra o terminal desse computador e rode: ${comando}`;
+}
 export const SEM_ACESSO = "O Desenvolvedor precisa do Acesso completo: ele roda comandos, testes e git neste computador. Para ligar, clique no ícone do Revy Agents perto do relógio e escolha \"Acesso completo…\".";
 const comAcesso = (raiz) => lerCliente(raiz).terminal === true;
 
@@ -644,7 +653,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       if (caminho === "/api/esteira/vps") return vps(dono);
       if (caminho === "/api/esteira/opcoes") {
         const registro = lerContas(raiz);
-        return { modelos: modelosDaEsteira(env), contas: registro.contas.map((c) => c.nome), semAcesso: comAcesso(raiz) ? null : SEM_ACESSO, padrao: { conta: registro.padrao, modelo: CLAUDE_CODE.ref, esforco: CLAUDE_CODE.padrao } };
+        return { modelos: modelosDaEsteira(env), contas: registro.contas.map((c) => c.nome), semAcesso: comAcesso(raiz) ? null : semAcesso(raiz, env), padrao: { conta: registro.padrao, modelo: CLAUDE_CODE.ref, esforco: CLAUDE_CODE.padrao } };
       }
       return undefined;
     },
@@ -652,7 +661,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     // `pedinte`: where the request came from, for the app address (pipeline-apps.mjs).
     async escrever(caminho, d, { dono, doChat = null, pedinte = null }) {
       // Opening the app also runs a command on this computer; closing is always allowed.
-      if (!comAcesso(raiz) && caminho !== "/api/esteira/app/parar") throw erro(409, SEM_ACESSO);
+      if (!comAcesso(raiz) && caminho !== "/api/esteira/app/parar") throw erro(409, semAcesso(raiz, env));
       if (ROTAS_POST_DO_APP.includes(caminho)) return pedinte ? apps?.escrever(caminho, d, { dono, pedinte }) : undefined;
       switch (caminho) {
         case "/api/esteira/criar": return { card: await esteira.criarCard({ pessoa: dono, agente: d.agente, repo: d.repo ?? null, pedido: d.pedido, conta: d.conta ?? null, modelo: d.modelo ?? null, esforco: d.esforco ?? null, ...(doChat && { exigePlano: true, origem: doChat.origem ?? null, nivel: doChat.nivel ?? null, marca: doChat.marca ?? null }), ...comAnexos(dono, d.anexos) }) };

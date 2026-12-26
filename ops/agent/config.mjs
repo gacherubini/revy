@@ -38,7 +38,7 @@ import { TOOLS_DE_AJUDANTE, configOpenClaw } from "./helpers.mjs";
 import { donoDoWhatsapp, pessoasComConta } from "../connections/personal-whatsapp/common.mjs";
 import { itemNoOpenclaw, nomesDeServidorNoOpenclaw } from "./openclaw-names.mjs";
 import { fuso } from "../common/timezone.mjs";
-import { ESCRITAS_NO_BRAIN } from "../pipeline/tasks-tools.mjs";
+import { ESCRITAS_NO_BRAIN, comChat } from "../pipeline/tasks-tools.mjs";
 import { OPEN_SOURCE } from "../open-source/config.mjs";
 
 // Voice in the dashboard: Google's model and voice and the rules the voice follows. Generic, without client names.
@@ -305,9 +305,9 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   // owner granted). Each one's connections come from the single rule (conexoesDaEntrada, with the team member's two gates).
   // Without `__donas`/`__migrado` only the owner's Revy keeps Composio, live, as before.
   const registroAgentes = { [REVY]: { contas: "todas" }, ...doArquivo };
-  // The task tools only appear in the owner's MCP, and only with a Developer's chat on (esteira.chat): then every entry that is not
-  // the owner's denies them. With none on, the config is the usual one.
-  const chats = Object.keys(registroAgentes).filter((a) => registroAgentes[a]?.esteira?.chat === true);
+  // The task tools only appear in the owner's MCP, and only with a Developer's chat on (esteira.chat, on without the key): then every entry
+  // that is not the owner's denies them. With none on, the config is the usual one.
+  const chats = modulos?.desenvolvedor === true ? Object.keys(registroAgentes).filter((a) => comChat(registroAgentes[a])) : [];
   const doChat = (p, a) => pessoas[p].dono === true && chats.includes(a);
   // The owner's, in turn, only reads: it does not write to the folder or the brain (ESCRITAS_NO_BRAIN).
   const semTarefas = (p, a) => (!chats.length ? [] : doChat(p, a) ? ESCRITAS_NO_BRAIN.map((n) => `brain_${p}__${n}`) : [`brain_${p}__tarefa_*`]);

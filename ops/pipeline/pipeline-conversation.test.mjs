@@ -878,21 +878,22 @@ test("Developer Telegram: loose conversation goes to gateway; 'sim' to proposal 
   assert.equal(await falar("2"), `Respondi no card #${n}.`);
   await m.esteira.ocioso();
   assert.equal(ouvida.answers["Qual tela?"], "Cadastro (Recommended)", "o agente recebe o rótulo dele, inteiro");
-  // 3. The plan awaits approval: notice goes via bot and "aprovar" approves.
+  // 3. The plan awaits approval: notice goes via bot and says what to answer. With the tasks chat, only with the number: alone it is for the model.
   assert.equal((await lerCard(banco, n)).estado, "spec-para-aprovar");
-  await ate(() => tg.some((x) => /pronto para você aprovar/.test(x)));
-  assert.equal(await falar("aprovar"), `Aprovado. O card #${n} segue para o Dev.`);
+  await ate(() => tg.some((x) => /pronto para você aprovar/.test(x) && x.includes(`"#${n} aprovar"`)));
+  assert.deepEqual(await receber("aprovar"), { tratada: false });
+  assert.equal(await falar(`#${n} aprovar`), `Aprovado. O card #${n} segue para o Dev.`);
   // 4. Message during stage: approve already calls the tick (as on dashboard); enters Dev's live turn, and the answering talk returns by bot.
   await ate(() => voltasDoDev === 1 && m.esteira.vivo(n));
   assert.equal(await falar("usa azul"), `Mandei para o card #${n}. A resposta vem aqui.`);
   assert.match(await noMeio, /^usa azul/);
   await ate(() => tg.includes(`#${n}: Azul, então.`));
   // 5. Stop: card stops and waits, without cancelling anything and without the "Stuck" notice.
-  assert.equal(await falar("parar"), `Parei o card #${n}. Escreva "retomar" para seguir, ou "#${n}" e o que mudar.`);
+  assert.equal(await falar("parar"), `Parei o card #${n}. Escreva "#${n} retomar" para seguir, ou "#${n}" e o que mudar.`);
   const parado = await lerCard(banco, n);
   assert.deepEqual([parado.estado, parado.motivo], ["travou", PARADO_PELO_DONO]);
   // 6. Resume: back to queue and Dev goes on in same session to PR, announced by agent bot.
-  assert.equal(await falar("retomar"), `Retomei o card #${n}.`);
+  assert.equal(await falar(`#${n} retomar`), `Retomei o card #${n}.`);
   assert.equal((await lerCard(banco, n)).estado, "na-fila");
   await rodada(m); await rodada(m);
   assert.equal((await lerCard(banco, n)).estado, "pr-pronta");

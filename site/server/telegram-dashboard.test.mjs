@@ -30,7 +30,7 @@ function workspace(t, { modulos = { desenvolvedor: true, prospeccao: true } } = 
   writeFileSync(join(raiz, "config", "cliente.json"), JSON.stringify({ modulos }));
   const base = { personagem: "trabalho", faz: "x", instrucoes: "x", contas: [] };
   writeFileSync(join(raiz, "config", "agentes.json"), JSON.stringify({ agentes: {
-    oficina: { ...base, nome: "Oficina", esteira: {} },
+    oficina: { ...base, nome: "Oficina", esteira: { chat: false } }, // the older flow; the tasks chat has its own test
     vitrine: { ...base, nome: "Vitrine", prospeccao: {} },
   } }));
   return raiz;
@@ -317,9 +317,9 @@ test("Prospecting on Telegram: question too big for buttons goes as list once, q
   assert.deepEqual(saida.map((x) => x[1]), [`${opcoes.map((o, i) => `${i + 1}. ${o}`).join("\n")}\n\nQual cidade?`, "1. Sim, essa\n2. Não"]);
 });
 
-test("Developer with tasks chat: numberless 'aprovar' and 'retomar' go to model, which asks confirmation; with number count", comBanco, async (t) => {
+test("Developer with tasks chat (no key in the file): numberless 'aprovar' and 'retomar' go to model, which asks confirmation; with number count", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), raiz = workspace(t), f = join(raiz, "config", "agentes.json"), d = JSON.parse(readFileSync(f, "utf8"));
-  d.agentes.oficina.esteira.chat = true; writeFileSync(f, JSON.stringify(d));
+  delete d.agentes.oficina.esteira.chat; writeFileSync(f, JSON.stringify(d));
   const { pedidos, falar } = devNoTelegram(t, banco, raiz), c = await card(banco, { estado: "spec-para-aprovar" });
   for (const x of ["aprovar", "aprova o plano"]) assert.deepEqual(await falar(x), NAO_E_DAQUI, x);
   await mudar(banco, c.numero, { estado: "travou" });
