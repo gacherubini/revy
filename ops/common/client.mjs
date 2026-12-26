@@ -4,7 +4,8 @@
 // `ocultar` removes from the dashboard what the client does not use: screens listed in OCULTAVEIS leave the menu and the route returns 404; "telegram"
 // leaves the map and Health (a client that does not talk over Telegram).
 // `terminal: false` removes the owner's shell: no exec/process/Code Mode on the agent, files only in the private area and no
-// Claude Code in the Chat. For running outside a dedicated VPS (the client's PC), where the shell reads the whole disk.
+// Claude Code in the Chat. A value that is neither true nor false also removes it: whoever wrote the key wanted a choice, and the safe one applies.
+// For running outside a dedicated VPS (the client's PC), where the shell reads the whole disk.
 // `claudeSemTerminal: true` (desktop app) gives Claude Code back to the Chat even with `terminal: false`, without Bash and with
 // files only in the conversation's worktree and the agent's folder (claudeNoChat; the mode is set in site/server/claude-code.mjs).
 // `local: true` marks an installation on the client's PC (no VPS); `perfil` is the OpenClaw profile name (`~/.openclaw-<perfil>`),
@@ -109,7 +110,7 @@ const CONSEQUENCIA = {
   repos: "a trava dos repos só leitura está desligada",
   esteira: "as regras da esteira (o que vai direto na main, o que nunca vai, o que trava no QA) voltaram ao padrão",
   modulos: "as peças com erro ficaram desligadas",
-  terminal: "o terminal do dono voltou ao padrão (ligado)",
+  terminal: "o terminal do dono ficou desligado",
 };
 export const campoDeSeguranca = (campo) => campo === "arquivo" || campo === "repos";
 export function avisoDoCliente(campo) {
@@ -135,7 +136,10 @@ function analisarCliente(raiz) {
   for (const [campo, valido] of Object.entries(REGRAS)) {
     if (!(campo in dado)) continue;
     if (valido(dado[campo])) cliente[campo] = campo === "esteira" ? copiarEsteira(dado[campo]) : campo === "repos" ? copiarRepos(dado[campo]) : dado[campo];
-    else avisar(campo, `config/cliente.json: ${campo} inválido (${JSON.stringify(dado[campo])}); vale ${JSON.stringify(PADRAO_CLIENTE[campo])}`);
+    else {
+      if (campo === "terminal") cliente.terminal = false;
+      avisar(campo, `config/cliente.json: ${campo} inválido (${JSON.stringify(dado[campo])}); vale ${JSON.stringify(cliente[campo])}`);
+    }
   }
   cliente.modulos = lerModulos(dado.modulos, (frase) => avisar("modulos", frase));
   return { cliente, problemas };
