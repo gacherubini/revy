@@ -750,6 +750,20 @@ test('run: silencioMax cuts silent child; open question pauses clock', async (t)
   assert.equal(r.texto, 'fim');
 });
 
+test('run: waiting for the heavy turn stops the silence clock, which starts whole when the wait ends', async (t) => {
+  const dir = pasta(t), limite = 800;
+  let espera = true;
+  const abrir = (dorme, extra) => rodar(base({ cwd: dir, esteira: true, silencioMax: limite, esperando: () => espera, env: falso({ roteiro: [{ esperarStdin: 'user' }, { dormir: dorme }, { escrever: RES('fim') }] }), ...extra }));
+  setTimeout(() => { espera = false; }, 1500);
+  assert.equal((await abrir(1900)).texto, 'fim', 'quase o dobro do limite na fila, e mais um pedaço depois dela');
+  espera = true;
+  const inicio = Date.now();
+  let acabou = 0;
+  setTimeout(() => { espera = false; acabou = Date.now(); }, 1500);
+  await assert.rejects(abrir(6000), /ficou 30 min sem responder/, 'quem emudece depois da espera ainda é encerrado');
+  assert.ok(acabou - inicio >= 1400 && Date.now() - acabou >= limite - limite / 4, 'com o tempo inteiro contado do fim da espera');
+});
+
 // --- fix round 1: tree, close before error, tempoMax outside pipeline, send after end ---
 const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
