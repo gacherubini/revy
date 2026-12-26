@@ -409,13 +409,28 @@ export function sobrasDaPR(card, lidos, ligadas = ESTEIRA_PADRAO.etapas) {
   return total ? { commit, total, leves } : null;
 }
 
-// What the screen shows of the ready PR: { prCommit, testes: { estado, pode, desde }, conflito }, from the watcher's last read (`leitura-pr` event).
-// A read of another commit does not count for this one: until the next, nothing is known.
+// The relevant findings holding a stuck card: { discorda, itens }, or null if what stopped it was something else. `discorda`: Dev contests them
+// (each with its reason in `porque`) and the owner decides; otherwise the brake ended the rounds with them still open.
+export function achadosQueTravam(card, lidos) {
+  if (card.estado !== "travou" || card.motivo === PARADO_PELO_DONO) return null;
+  const abertas = discordanciasAbertas(lidos);
+  if (abertas.length) {
+    const daVolta = lidos.findLast((e) => e.tipo === "volta" && e.dados?.origem === "review")?.dados.itens ?? [];
+    return { discorda: true, itens: abertas.map((a) => ({ id: a.achado, texto: a.texto, dono: daVolta.find((i) => i.id === a.achado)?.dono, porque: a.motivo })) };
+  }
+  const volta = lidos.findLast((e) => e.tipo === "volta")?.dados;
+  if (volta?.origem !== "review" || lidos.findLast((e) => ["freio", "etapa", "retomado"].includes(e.tipo))?.tipo !== "freio") return null;
+  const itens = (volta.itens ?? []).filter((i) => i?.bloqueante !== false);
+  return itens.length ? { discorda: false, itens } : null;
+}
+
+// What the screen shows of the ready PR: { prCommit, lida, testes: { estado, pode, desde }, conflito }, from the watcher's last read (`leitura-pr` event).
+// A read of another commit does not count for this one: until the next (`lida` false), nothing is known.
 export function situacaoDaPR(card, lidos) {
-  if (card.estado !== "pr-pronta") return { prCommit: null, testes: null, conflito: null };
+  if (card.estado !== "pr-pronta") return { prCommit: null, lida: false, testes: null, conflito: null };
   const prCommit = commitDaPR(lidos), ultima = lidos.findLast((e) => e.tipo === "leitura-pr")?.dados;
   const vale = prCommit && ultima?.commit === prCommit ? ultima : null;
-  return { prCommit, testes: vale?.testes ?? { estado: "nao-sei", pode: false, desde: null }, conflito: vale?.conflito ?? "nao-sei" };
+  return { prCommit, lida: Boolean(vale), testes: vale?.testes ?? { estado: "nao-sei", pode: false, desde: null }, conflito: vale?.conflito ?? "nao-sei" };
 }
 
 // The snapshot of the last new start of the `etapa`, if since it there were only starts of this same stage (no Dev or other stage). Review and

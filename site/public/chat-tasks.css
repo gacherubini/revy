@@ -1,5 +1,6 @@
 /* The Developer tasks inside the conversation (chat-tasks.mjs). The chat stays neutral: the role color (--td, dev-team.css) only appears
    on the card side strip, beside the face. --p is the drawing's px at 100% text size: everything follows A− and A+. */
+@import url(/review-findings.css);
 .com-tarefas{--p:calc(var(--fs,17px)/17)}
 
 /* top: the face and name in place of the big header, and the Board with how many wait for them */
@@ -91,6 +92,11 @@
 .ch-pede h4{margin:calc(4*var(--p)) 0 calc(14*var(--p));color:var(--ink);font-size:calc(20*var(--p));font-weight:650;line-height:1.35;letter-spacing:-.015em;overflow-wrap:anywhere}
 .ch-cru{white-space:pre-wrap}
 .ch-pede p{margin:calc(-8*var(--p)) 0 calc(16*var(--p));color:var(--muted);overflow-wrap:anywhere}
+.ch-pede .ch-diz{margin:calc(-8*var(--p)) 0 0}.ch-diz b{color:var(--ink);font-weight:600}
+.ch-diz a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-forte);text-underline-offset:3px}.ch-diz a:hover{color:var(--ink)}
+.ch-pede .rf-achados{margin-top:calc(16*var(--p))}.ch-pede .rf-testes{margin:calc(12*var(--p)) 0 0}
+.ch-pede p:not(.rf-testes,.ch-diz)+.rf-testes{margin-top:calc(-4*var(--p))}
+:is(.rf-testes,.rf-trava)+.ch-acoes{margin-top:calc(16*var(--p))}
 .ch-pede ol{display:grid;gap:calc(5*var(--p));margin:calc(-4*var(--p)) 0 calc(18*var(--p));padding-left:calc(21*var(--p));list-style:decimal}
 .ch-pede ol li{padding-left:4px;overflow-wrap:anywhere}
 .ch-pede ol li::marker{color:var(--muted);font-variant-numeric:tabular-nums}

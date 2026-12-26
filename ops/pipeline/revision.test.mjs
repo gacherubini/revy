@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { evento } from "./cards.mjs";
-import { corpoDaPR } from "./pipeline.mjs";
+import { evento, eventos } from "./cards.mjs";
+import { achadosQueTravam, corpoDaPR } from "./pipeline.mjs";
 import { pastaDeTrabalho } from "./folder.mjs";
 import { criarVagas } from "../claude-code/slots.mjs";
 import { GB, NADA, S, achado, ate, comBanco, fala, montar, nunca, portao } from "../tests/pipeline-fixture.mjs";
@@ -432,4 +432,28 @@ comBanco("fix before with nothing open is refused", async (t, banco) => {
   const c = await m.card();
   await m.rodada();
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero, commit: (await m.tipos(c, "pr")).at(-1).commit }), { status: 409, message: "Não há mais achados em aberto." });
+});
+
+const travam = async (m, banco, c) => achadosQueTravam(await m.ler(c), await eventos(banco, c.numero));
+const PARA_O_DONO = "\n  For the owner [fix]: O total sai errado quando há devolução. | Quem confere o caixa se perde.";
+comBanco("relevant finding that never closes: card stops with the finding in the owner's words, and Resume clears it", async (t, banco) => {
+  const m = montar(t, banco, { etapas: { seguranca: false }, rodar: { review: () => fala(`${achado("R1").trim()}${PARA_O_DONO}\n${LEVE("R2")}`) } });
+  const c = await m.card();
+  await m.rodada();
+  assert.equal(await travam(m, banco, c), null, "corrigindo sozinho, nada trava");
+  await m.rodada(); await m.rodada();
+  assert.deepEqual([(await m.ler(c)).estado, (await m.ler(c)).motivo], ["travou", "a mesma falha 3 vezes"]);
+  const r = await travam(m, banco, c);
+  assert.deepEqual([r.discorda, r.itens.map((i) => [i.id, i.dono.texto])], [false, [["R1", "O total sai errado quando há devolução."]]], "só o relevante");
+  await m.esteira.retomar({ numero: c.numero });
+  assert.equal(await travam(m, banco, c), null);
+});
+
+comBanco("Dev disagrees with the review: the finding in the owner's words and the Dev's reason", async (t, banco) => {
+  const m = montar(t, banco, { etapas: { seguranca: false }, rodar: { dev: (o, n) => fala(n === 2 ? "Discordo de R1: o pedido inclui a devolução" : "feito"), review: () => fala(`${achado("R1").trim()}${PARA_O_DONO}`) } });
+  const c = await m.card();
+  await m.rodada(); await m.rodada();
+  assert.match(m.chamadas.filter((x) => x.etapa === "dev")[1].texto, /Discordo de <número[^\n]*o motivo vai na língua do dono/);
+  const r = await travam(m, banco, c);
+  assert.deepEqual([r.discorda, r.itens.map((i) => [i.dono.texto, i.porque])], [true, [["O total sai errado quando há devolução.", "o pedido inclui a devolução"]]]);
 });

@@ -125,16 +125,19 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - Relevante é o `blocking` do relatório: o que atrapalha no uso ou é grave, com ou sem critério de aceite (`RELEVANTE`, `stages.mjs`); na Segurança,
   só a falha com caminho concreto. Ele volta ao Dev sem perguntar, com os pequenos abertos junto, até passar ou bater nos freios. Só com pequenos, não há volta.
 - Achado pequeno que sobra na PR pronta (`sobrasDaPR`: os não bloqueantes do commit da PR, gravado no evento `pr`, menos os descartados)
-  pergunta ao dono: mandar assim (a ida para a main de sempre) ou arrumar antes (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
-  Arrumar é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
+  pergunta ao dono, com a lista e uma recomendação (`sobras.itens`): "Mandar na main" (a ida de sempre) ou "Resolver" (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
+  Resolver é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
   mesma PR. O que sobrar depois pergunta de novo; não há laço sozinho. O texto de achado da Segurança não vai para a PR (só para a de repo privado do dono).
+- Card parado num achado (freio ou discordância do Dev) diz qual é: `achadosQueTravam` lê os eventos inteiros e a tela recebe `travando` (`{ discorda, texto, falta }`), sem envio
+  nem pular. Correção sem pergunta chega em `sozinho`. O segredo é mascarado antes de sair (`site/server/pipeline.mjs`).
 - Segurança que não volta depois de uma correção: o Review recebe os achados abertos dela e diz quais valem em `## Security findings`, gravados em
   `daSeguranca` no fecho dele. Achado dela não depende do commit: só sai resolvido ali, numa volta dela ou descartado (`achadosDaSeguranca`). Sem a seção, ficam todos.
 - Cada achado traz a linha `For the owner [fix|skip]: <frase> | <motivo>`, lida no campo `dono`. Ela nunca entra no `texto`, que identifica o achado e casa
   com os descartes; fora do formato, some e a tela mostra o `texto`.
 - "Mandar na main" é `mandarNaMain({ numero, commit })`, a regra única de todo lugar que envia (`conferirEnvio`), lida na hora, nesta ordem: PR pronta e aberta no commit
   que o dono viu, nenhum relevante aberto, sem conflito com a main e testes verdes (ou repo sem testes). Recusa é 409 com a frase; conflito devolve o card. A tela usa a
-  última leitura do vigia (evento `leitura-pr`, `situacaoDaPR`), que só vale para aquele commit. O que não deu para ler nunca libera.
+  última leitura do vigia (evento `leitura-pr`, `situacaoDaPR`), que só vale para aquele commit. O que não deu para ler nunca libera: `lida`
+  é false sem leitura deste commit, e `aceitaMain` diz se o repo tem envio direto; com os dois a tela explica por que o botão não está ali.
 - Sem testes é o repo sem workflow ativo, ou nenhum run 10 min depois do envio do commit (`ESPERA_DOS_TESTES`). Só o GitHub Actions é lido.
 - Conflito com a main (`ciclo.conflitoComPadrao`, que só pergunta) é conferido antes de abrir ou atualizar a PR, a cada leitura do vigia e no toque, sempre antes dos testes.
   Havendo, o card volta sozinho ao Dev (`devolverConflito`), sem os achados abertos. Versão nova da main não conta nos freios nem os zera; o mesmo conflito que

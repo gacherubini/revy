@@ -380,6 +380,7 @@ test('conversation: each task says whether it can go to main and whether going; 
   const r = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
   assert.deepEqual(r.tarefas.map((x) => [x.numero, x.podeMandarNaMain, x.indoParaMain]), [[1, true, false], [2, false, false], [3, true, true], [4, false, false], [5, false, false], [6, false, false], [7, false, false], [8, false, false]]);
   assert.deepEqual(r.tarefas.map((x) => [x.prCommit, x.conflito, x.testes?.estado]), [...[1, 2, 3].map(() => ['c1', 'limpo', 'verdes']), [null, null, undefined], ['c1', 'limpo', 'rodando'], ['c1', 'nao-sei', 'verdes'], ['c1', 'nao-sei', 'nao-sei'], [null, 'nao-sei', 'nao-sei']]);
+  assert.deepEqual(r.tarefas.map((x) => [x.aceitaMain, x.lida]), [[true, true], [false, true], [true, true], [true, false], [true, true], [true, true], [true, false], [true, false]]);
   assert.deepEqual(r.avisos.filter((a) => a.tipo === 'na-main').map((a) => [a.numero, a.quando]), [[4, '2026-12-10T01:00:00Z']]);
 });
 
@@ -1450,6 +1451,33 @@ test('conversation: ready PR carries the leftover findings, worth fixing first, 
     { texto: r.tarefas[0].sobras.itens[0].texto, vale: true, motivo: 'É rápido.' }, { texto: 'sem linha', vale: null, motivo: null }, { texto: 'O nome confunde.', vale: false, motivo: 'Não muda o uso.' }] }], [5, null]]);
   assert.match(r.tarefas[0].sobras.itens[0].texto, /•••/);
   assert.ok(!JSON.stringify(r).includes(chave.slice(9)) && !JSON.stringify(r).includes(chave.slice(0, 9)));
+});
+
+test('conversation and card: stuck task says the finding and what is missing; the popup says what Dev solves alone; no secret', async (t) => {
+  const raiz = await fixture(t), chave = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  const linha = (numero, estado, extra = {}) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'dev', volta: 3, conversa: `00000000-0000-4000-8000-00000000000${numero}`, origem: UUID, atualizado: '2026-12-10T00:00:00Z', ...extra });
+  const item = (id, bloqueante = true) => ({ id, bloqueante, local: 'a.js:1', texto: `cru ${id}`, dono: { texto: `Frase ${id} aqui`, vale: true, motivo: 'Atrapalha.' } });
+  const cards = [linha(1, 'travou'), linha(2, 'travou'), linha(3, 'travou', { motivo: 'Parado por você.' }), linha(4, 'fazendo'), linha(5, 'fazendo')];
+  const doBanco = [
+    [1, 'volta', { origem: 'review', itens: [item('R1'), item('R2', false)] }], [1, 'freio', {}],
+    [2, 'volta', { origem: 'review', itens: [item('R1')] }], [2, 'etapa', { etapa: 'dev' }], [2, 'discordancia', { achados: [{ achado: 'R1', motivo: `o pedido inclui ${chave}`, texto: 'cru R1' }] }],
+    [4, 'review', { commit: 'c1', achados: [item('R7', false)] }], [4, 'pr', { commit: 'c1' }], [4, 'volta', { origem: 'conflito', itens: ['vendas/tela.js'] }],
+    [5, 'volta', { origem: 'review', itens: [item('R1'), item('R2', false)] }],
+  ].map(([card, tipo, dados], i) => ({ id: i + 1, card, quando: '2026-12-10T00:00:00Z', tipo, dados }));
+  const banco = { consultar: async (sql, v) => ({ rows: SO_EVENTOS(sql) ? doBanco.filter((e) => (Array.isArray(v[0]) ? v[0].map(Number).includes(e.card) && v[1].includes(e.tipo) : e.card === Number(v[0])))
+    : !/from esteira_cards/.test(sql) ? [] : /numero = \$1/.test(sql) ? cards.filter((c) => c.numero === Number(v[0])) : /origem/.test(sql) ? cards : [] }) };
+  const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: { fase: () => null, comentariosPendentes: async () => [] } });
+  const { tarefas } = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
+  const card = (n) => rotas.ler('/api/esteira/card', new URLSearchParams({ numero: String(n) }), { dono: 'gustavo' });
+  const [um, dois] = tarefas.map((x) => x.travando);
+  assert.deepEqual([um.discorda, um.falta], [false, null]); assert.match(um.texto, /^Frase R1 /); assert.doesNotMatch(um.texto, /R2/);
+  assert.equal(dois.discorda, true); assert.match(dois.texto, /^Frase R1 /); assert.equal(dois.falta, '•••', 'a linha com segredo sai inteira');
+  assert.deepEqual(tarefas.slice(2).map((x) => x.travando), [null, null, null]);
+  const lidos = await Promise.all([1, 2, 3, 4, 5].map(card));
+  assert.deepEqual(lidos.map((x) => x.travando), tarefas.map((x) => x.travando), 'a janela diz o mesmo que a conversa');
+  assert.deepEqual(lidos.slice(0, 4).map((x) => x.sozinho), [null, null, null, { origem: 'conflito', arquivos: ['vendas/tela.js'], sobras: 1 }]);
+  assert.deepEqual([lidos[4].sozinho.origem, lidos[4].sozinho.pedido, lidos[4].sozinho.itens.length], ['review', false, 1]);
+  assert.ok(!JSON.stringify([tarefas, lidos.map((x) => [x.travando, x.sozinho])]).includes(chave));
 });
 
 // Switching Claude account, with real pipeline and database: screen fields, menu with usage and who may.

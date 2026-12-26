@@ -294,47 +294,74 @@ test('review: disagreement, outside comment, findings and criteria; main with co
   const n = estado.posts.length; await p.getByRole('button', { name: 'Mandar na main' }).click(); assert.equal(estado.posts.length, n); await p.getByRole('button', { name: /Confirmar/ }).click(); await p.waitForTimeout(150); assert.equal(estado.posts.at(-1)[0], 'main');
 });
 
-test('PR with small findings: bottom strip, Fix first sends commit once and waits; Send as is two taps; no finding, usual foot', sem, async (t) => {
-  const pr = () => tarefa(40, 'pr-pronta', { titulo: 'CRM de vendas', etapa: 'pr', entregou: 'qa', pr: 'https://github.com/exemplo/crm-vendas/pull/1', esperandoVoce: true, acao: { tipo: 'pr' }, progresso: { pct: 100, corrigindo: false, frase: 'PR pronta' } });
-  const achados = Array.from({ length: 6 }, (_, i) => ({ id: `R${i + 1}`, bloqueante: false, texto: 'A busca não acha nome com hífen', local: 'src/busca.js:7' }));
-  const detalhe40 = { sobras: { commit: 'abc1234', total: 6 }, achados, arquivos: { decisoes: '', spec: PLANO, qa: 'x', review: 'x', seguranca: '' }, criterios: [{ titulo: 'Volta em 30 dias', passou: true }] };
-  for (const [largura, altura, tema] of [[1440, 900, 'dark'], [1440, 900, 'light'], [1280, 800, 'dark'], [1280, 800, 'light'], [390, 844, 'dark'], [390, 844, 'light']]) {
-    const { p, estado } = await abrir(t, { cards: [pr()], detalhes: { 40: detalhe40 }, largura, altura, tema });
-    await p.evaluate(() => import('/task-popup.mjs').then((m) => m.abrirTarefa(40)));
-    const faixa = p.locator('.ta-sobra'); await faixa.waitFor();
-    assert.equal(await faixa.locator('b').innerText(), 'Sobraram 6 achados pequenos da revisão');
-    assert.equal(await p.locator('#tarefa-aba-revisao').getAttribute('aria-selected'), 'true');
-    const [a, b] = await faixa.locator('button').evaluateAll((l) => l.map((x) => { const r = x.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
-    assert.ok(Math.abs(a.h - b.h) <= 1 && Math.abs(a.y - b.y) <= 1 && b.x + b.w <= largura, JSON.stringify([a, b]));
-    if (largura < 760) { assert.ok(Math.abs(a.w - b.w) <= 1); const frase = await faixa.locator('b').boundingBox(); assert.ok(a.y >= frase.y + frase.height, 'no celular os botões ficam embaixo da frase'); }
+const VALE = { texto: 'Num mês sem vendas, a planilha baixa só com os títulos.', vale: true, motivo: 'quem baixa pode achar que deu erro.' }, NAO_VALE = { texto: 'A conta do total está escrita em dois lugares.', vale: false, motivo: 'é só arrumação.' };
+const sobrasDe = (...itens) => ({ commit: 'abc1234', total: itens.length, itens }), VERDES = { prCommit: 'abc1234', lida: true, aceitaMain: true, conflito: 'limpo', testes: { estado: 'verdes', pode: true, desde: null } };
+const prPronta = () => tarefa(40, 'pr-pronta', { titulo: 'CRM de vendas', etapa: 'pr', entregou: 'qa', pr: 'https://github.com/exemplo/crm-vendas/pull/1', esperandoVoce: true, tempo: null, acao: { tipo: 'pr' }, progresso: { pct: 100, corrigindo: false, frase: 'PR pronta' } });
+const RELATORIOS = { arquivos: { decisoes: '', spec: PLANO, qa: 'x', review: 'x', seguranca: '' }, achados: [{ id: 'R1', bloqueante: false, texto: 'cru do revisor', local: 'src/busca.js:7' }], criterios: [{ titulo: 'Volta em 30 dias', passou: true }] };
+const abrirPopup = async (p, n = 40) => { await p.evaluate((x) => import('/task-popup.mjs').then((m) => m.abrirTarefa(x)), n); await p.locator('.ta-abas button').first().waitFor(); };
+const tudoNaTela = (p) => p.evaluate(() => { const d = document.querySelector('dialog.tarefa'), r = d.getBoundingClientRect(); return [...d.querySelectorAll('.ta-pe button, .ta-pe a')].every((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left && x.right <= r.right + 1 && x.bottom <= r.bottom + 1; }); });
+
+test('PR with small findings: the window lists them with advice; Fix sends commit once and waits; sending is two taps; no finding, usual foot', sem, async (t) => {
+  const sobras = sobrasDe(VALE, ...Array.from({ length: 7 }, () => NAO_VALE));
+  for (const [largura, altura, tema] of [[1280, 800, 'dark'], [390, 844, 'light']]) {
+    const { p, estado } = await abrir(t, { cards: [prPronta()], detalhes: { 40: { ...VERDES, ...RELATORIOS, sobras } }, largura, altura, tema });
+    await abrirPopup(p); const faixa = p.locator('.ta-sobra'); await faixa.waitFor();
+    assert.equal(await faixa.locator('b').innerText(), 'Sobraram 8 achados pequenos da revisão'); assert.equal(await p.locator('#tarefa-aba-revisao').getAttribute('aria-selected'), 'true');
+    assert.equal(await p.locator('.ta-quem b').innerText(), 'Reviewer');
+    assert.equal(await p.locator('.ta-aba .rf-achados li').count(), 8); assert.match(await p.locator('.ta-diz').innerText(), /Recomendo resolver antes\. 1 deles vale a pena/);
+    assert.doesNotMatch(await p.locator('.ta-aba').innerText(), /cru do revisor/, 'o mesmo achado não aparece em duas versões');
+    assert.deepEqual(await faixa.locator('button').allInnerTexts(), ['Resolver', 'Mandar na main']); assert.equal(await p.locator('.ta-pe .rf-testes').innerText(), 'Os testes passaram.');
     assert.equal(await p.locator('.ta-pe').getByRole('link', { name: 'Abrir a PR' }).getAttribute('href'), 'https://github.com/exemplo/crm-vendas/pull/1');
-    await p.waitForTimeout(250); await foto(p, `sobras-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}`);
-    assert.deepEqual(estado.erros, []);
+    assert.equal(await tudoNaTela(p), true); await p.waitForTimeout(250); await foto(p, `janela-sobras-${largura}`);
+    assert.equal(await p.evaluate(() => document.querySelector('.ta-aba .rf-achados li').getBoundingClientRect().bottom <= document.querySelector('.ta-pe').getBoundingClientRect().top), true, 'abre com o primeiro achado à vista');
+    assert.equal(await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 15px Manrope') && document.fonts.check('700 17px Sora') && [...document.fonts].some((f) => f.family === 'Manrope' && f.status === 'loaded'); }), true, 'a fonte do projeto carregou'); assert.deepEqual(estado.erros, []);
   }
-  const { p, estado } = await abrir(t, { cards: [pr()], detalhes: { 40: detalhe40 }, largura: 1280, altura: 800 });
-  await p.evaluate(() => import('/task-popup.mjs').then((m) => m.abrirTarefa(40))); const faixa = p.locator('.ta-sobra'); await faixa.waitFor();
-  await faixa.getByRole('button', { name: 'Mandar assim' }).click(); assert.equal(estado.posts.length, 0, 'o primeiro toque só pergunta');
-  await faixa.getByRole('button', { name: 'Confirmar: mandar na main?' }).waitFor(); await foto(p, 'sobras-confirmar');
-  await faixa.getByRole('button', { name: /Confirmar/ }).click(); await p.waitForTimeout(150); assert.deepEqual(estado.posts.at(-1), ['main', { numero: 40 }]);
+  const { p, estado } = await abrir(t, { cards: [prPronta()], detalhes: { 40: { ...VERDES, ...RELATORIOS, sobras: sobrasDe(NAO_VALE) } }, largura: 1280, altura: 800 });
+  await abrirPopup(p); const faixa = p.locator('.ta-sobra'); await faixa.waitFor(); assert.deepEqual(await faixa.locator('button').allInnerTexts(), ['Mandar na main', 'Resolver']);
+  await faixa.getByRole('button', { name: 'Mandar na main' }).click(); assert.equal(estado.posts.length, 0, 'o primeiro toque só pergunta');
+  await faixa.getByRole('button', { name: /Confirmar/ }).click(); await p.waitForTimeout(150); assert.deepEqual(estado.posts.at(-1), ['main', { numero: 40, commit: 'abc1234' }]);
   // Refused: reason stays at bottom and buttons return.
   estado.recusar.arrumar = { status: 409, erro: 'A PR mudou desde que você viu. Confira de novo.' };
-  await faixa.getByRole('button', { name: 'Arrumar antes' }).click(); await p.locator('.ta-erro').waitFor(); assert.match(await p.locator('.ta-erro').innerText(), /A PR mudou/);
+  await faixa.getByRole('button', { name: 'Resolver' }).click(); await p.locator('.ta-erro').waitFor(); assert.match(await p.locator('.ta-erro').innerText(), /A PR mudou/);
   await p.waitForFunction(() => !document.querySelector('.ta-sobra button:disabled'));
   delete estado.recusar.arrumar; estado.posts.length = 0; estado.espera = 700;
-  await faixa.getByRole('button', { name: 'Arrumar antes' }).dblclick();
-  await faixa.locator('[aria-busy=true] .anel').waitFor(); assert.equal(await faixa.locator('button:disabled').count(), 2); await foto(p, 'sobras-esperando');
-  await p.waitForTimeout(2500);
-  assert.deepEqual(estado.posts, [['arrumar', { numero: 40, commit: 'abc1234' }]], 'clique duplo manda uma vez');
-  assert.deepEqual(estado.erros, []);
-  // Without open finding, today's bottom.
-  const zero = await abrir(t, { cards: [pr()], detalhes: { 40: { ...detalhe40, sobras: null } }, largura: 1280, altura: 800 });
-  await zero.p.evaluate(() => import('/task-popup.mjs').then((m) => m.abrirTarefa(40))); await zero.p.locator('.ta-pe .ta-bt').first().waitFor();
-  assert.equal(await zero.p.locator('.ta-sobra').count(), 0);
+  await faixa.getByRole('button', { name: 'Resolver' }).dblclick();
+  await faixa.locator('[aria-busy=true] .anel').waitFor(); assert.equal(await faixa.locator('button:disabled').count(), 2); await p.waitForTimeout(2500);
+  assert.deepEqual(estado.posts, [['arrumar', { numero: 40, commit: 'abc1234' }]], 'clique duplo manda uma vez'); assert.deepEqual(estado.erros, []);
+  const zero = await abrir(t, { cards: [prPronta()], detalhes: { 40: { ...VERDES, ...RELATORIOS, sobras: null } }, largura: 1280, altura: 800 });
+  await abrirPopup(zero.p); assert.equal(await zero.p.locator('.ta-sobra').count(), 0);
   assert.deepEqual(await zero.p.locator('.ta-pe .ta-bt').allInnerTexts(), ['Abrir a PR', 'Pedir ajuste', 'Mandar na main', 'Falar no chat']);
-  // One only, in English.
-  const en = await abrir(t, { cards: [pr()], detalhes: { 40: { ...detalhe40, sobras: { commit: 'abc1234', total: 1 } } }, idioma: 'en', largura: 390, altura: 844 });
-  await en.p.evaluate(() => import('/task-popup.mjs').then((m) => m.abrirTarefa(40))); await en.p.locator('.ta-sobra').waitFor();
-  assert.match(await en.p.locator('.ta-sobra').innerText(), /1 small review finding is left[\s\S]*Fix them first[\s\S]*Send as is/);
+  const en = await abrir(t, { cards: [prPronta()], detalhes: { 40: { ...VERDES, ...RELATORIOS, sobras: sobrasDe(NAO_VALE) } }, idioma: 'en', largura: 390, altura: 844 });
+  await abrirPopup(en.p); assert.match(await en.p.locator('dialog.tarefa').innerText(), /I recommend sending as is[\s\S]*Not needed:[\s\S]*The tests passed\.[\s\S]*1 small review finding is left[\s\S]*Send to main[\s\S]*Fix/);
+});
+
+test('window: tests running, conflict not checked and repo without direct push hide Send to main and say why', sem, async (t) => {
+  const semMain = { ...VERDES, podeMandarNaMain: false }, desde = new Date(AGORA).toISOString();
+  const casos = [['testes', { ...semMain, testes: { estado: 'rodando', pode: false, desde } }, /Testes rodando há /, 'os testes'], ['nao-conferi', { ...semMain, conflito: 'nao-sei' }, /Não consegui conferir se há conflito/, 'conferir a main'],
+    ['sem-leitura', { ...semMain, conflito: 'nao-sei', lida: false, testes: { estado: 'nao-sei', pode: false, desde: null } }, /Ainda não conferi/, 'conferir a main'], ['so-pr', { ...semMain, aceitaMain: false }, /Os testes passaram/, 'o seu sim']];
+  for (const [nome, campos, frase, falta] of casos) {
+    const { p, estado } = await abrir(t, { cards: [prPronta()], detalhes: { 40: { ...campos, ...RELATORIOS, sobras: sobrasDe(NAO_VALE) } }, largura: 1280, altura: 800 });
+    await abrirPopup(p); const pe = await p.locator('.ta-pe').innerText(); assert.match(pe, frase, nome); assert.doesNotMatch(pe, /Mandar na main\n/, nome); assert.match(pe, /Resolver/, nome); assert.match(pe, /Abrir a PR/, nome);
+    assert.equal(await p.locator('.ta-nm').nth(1).locator('b').innerText(), falta, nome); await p.waitForTimeout(200); await foto(p, `janela-${nome}-1280`);
+    estado.detalhes[40] = { ...estado.detalhes[40], sobras: null }; await p.waitForFunction(() => !document.querySelector('.ta-sobra'), null, { timeout: 9000 });
+    assert.equal(await p.locator('.ta-pe').getByRole('button', { name: 'Mandar na main' }).count(), 0, nome); assert.match(await p.locator('.ta-pe').innerText(), frase, nome); assert.deepEqual(estado.erros, []);
+  }
+});
+
+test('window: Dev merging with main, fixing alone, and what is blocking', sem, async (t) => {
+  const andando = tarefa(40, 'fazendo', { titulo: 'CRM de vendas', papeis: [{ id: 'dev' }], pr: 'https://github.com/exemplo/crm-vendas/pull/1', progresso: { pct: 80, corrigindo: true, frase: 'Juntando com o que mudou na main' } });
+  const preso = tarefa(40, 'travou', { titulo: 'CRM de vendas', papeis: [{ id: 'dev' }], esperandoVoce: true, tempo: null, motivo: 'a mesma falha 3 vezes', acao: { tipo: 'retomar' } });
+  const casos = [
+    ['juntando', andando, { sozinho: { origem: 'conflito', arquivos: ['vendas/tela.js'], sobras: 2 } }, [/Juntando com o que mudou na main[\s\S]*Os 2 achados pequenos ficam para você[\s\S]*Arquivo em conflito\s+vendas\/tela\.js[\s\S]*Reviewer\s+revisa de novo depois[\s\S]*QA\s+testa de novo depois/]],
+    ['corrigindo', andando, { sozinho: { origem: 'review', pedido: false, itens: [VALE] } }, [/Sendo corrigido sem perguntar[\s\S]*Num mês sem vendas/]],
+    ['travou', preso, { travando: { discorda: false, texto: 'O total sai errado.', falta: null } }, [/O que está travando[\s\S]*O total sai errado\.[\s\S]*O Dev tentou e não conseguiu fechar/]],
+  ];
+  for (const [nome, card, campos, frases] of casos) for (const [largura, altura] of nome === 'juntando' ? [[1280, 800], [390, 844]] : [[1280, 800]]) {
+    const { p, estado } = await abrir(t, { cards: [card], detalhes: { 40: { ...RELATORIOS, ...campos } }, largura, altura });
+    await abrirPopup(p); assert.equal(await p.locator('#tarefa-aba-revisao').getAttribute('aria-selected'), 'true', nome);
+    const texto = await p.locator('.ta-aba').innerText(); for (const f of frases) assert.match(texto, f, nome);
+    assert.doesNotMatch(await p.locator('dialog.tarefa').innerText(), /mesma falha|Mandar na main|Escrevendo o código/, nome); await p.waitForTimeout(200); await foto(p, `janela-${nome}-${largura}`); assert.deepEqual(estado.erros, []);
+  }
 });
 
 // FOTOS_DO_QA=<folder with a card's images>: test photos come with them, instead of grey square.

@@ -480,7 +480,7 @@ export function pendentes(lidos) {
   return lidos.filter((e) => e.tipo === "mensagem" && e.dados?.id && typeof e.dados.texto === "string" && !respondidas.has(e.dados.id)).map((e) => ({ id: e.dados.id, texto: e.dados.texto }));
 }
 
-const DISCORDAR = "use a skill receiving-code-review; se discordar de um achado, não o corrija e termine com a linha `Discordo de <número do achado, como R1 ou S1>: <motivo>`";
+const DISCORDAR = "use a skill receiving-code-review; se discordar de um achado, não o corrija e termine com a linha `Discordo de <número do achado, como R1 ou S1>: <motivo>`; o motivo vai na língua do dono, em palavras simples, porque é ele quem decide";
 const CORRIGIR_OS_LEVES = "Corrija cada um, com teste quando mudar comportamento. Deixe de lado só o que for gosto, estiver errado ou pedir uma mudança maior que o card, e diga qual ficou e por quê, sem a linha `Discordo de`";
 const RESPONDER_ANTES = (L) => `Comece respondendo a ele ${L.simples}, antes de usar qualquer ferramenta. Se ele fez uma pergunta, a primeira coisa é a resposta direta a ela; se é um pedido, diga em uma ou duas frases o que entendeu e o que vai fazer.`;
 const NOMES_DAS_ETAPAS = { grill: "Grill", produto: "Produto", design: "Design", dev: "Dev", qa: "QA", review: "Review", seguranca: "Segurança" };

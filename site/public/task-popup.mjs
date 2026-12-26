@@ -21,6 +21,7 @@ import { createTimeStrip } from './task-time-strip.mjs';
 import { abrirContas, abrirMenu, chatDaTarefa, el, fecharMenu, icone, itensDaTarefa, itensDeModo, ler, mandar, menuAbertoEm, rosto, cssDaTarefa } from './task-actions.mjs';
 import { FECHADAS, agoraNaTrilha, colunaDaTarefa, decisoesEmLista, desdeQuando, faixaDeTempo, fotosDaTarefa, fraseDaTarefa, nomeDoModo, nomeDoPapel, nomesDosPapeis, papeisDaTarefa, perguntaCurta, prDaTarefa, tamanhoDaTarefa, tokensDaTarefa, trilhaDaTarefa } from './task-shape.mjs';
 import { classeDoPapel } from './dev-team.mjs';
+import { linhaDaRecomendacao, linhasDoEnvio, listaDeAchados, oQueTrava, recomendacao } from './review-findings.mjs';
 
 const PERIODO = 4000;
 const FALTA = locale.startsWith('en') ? 'Left' : 'Falta'; // the time left; in the dictionary, "Falta" is the part to do ("To do")
@@ -96,7 +97,7 @@ function verPlanoNovo() {
   pintar(); partes.aba.scrollTop = partes.meio.scrollTop = 0;
 }
 async function reler() {
-  const esta = t, vez = ++esta.vez;
+  const esta = t, vez = ++esta.vez, abrindo = !esta.completa;
   clearTimeout(esta.relogio);
   try {
     const r = await ler(`/api/esteira/card?numero=${encodeURIComponent(esta.numero)}`);
@@ -108,6 +109,8 @@ async function reler() {
     esta.falha = { sumiu: e.status === 404, texto: e.message };
   }
   pintar();
+  // With findings to read, a small screen opens at them; the numbers stay one scroll above.
+  if (abrindo && !esta.aba && (temSobras(esta.c) || esta.c.travando || esta.c.sozinho)) partes.meio.scrollTop = partes.abas.offsetTop - partes.meio.offsetTop;
   if (!esta.falha?.sumiu) esta.relogio = setTimeout(() => { if (t === esta && !document.hidden && !esta.enviando) reler(); }, PERIODO);
 }
 // One action at a time. Worked: screen rereads and the popup opener learns. Refused: the reason stays at foot, and screen rereads anyway.
@@ -186,12 +189,12 @@ const ossos = () => el('div', { class: 'ta-osso', 'aria-hidden': 'true' }, el('i
 const fechar = () => el('button', { class: 'ta-ico', 'data-k': 'fecha', 'aria-label': tx('Fechar'), title: tx('Fechar'), on: { click: fecharTarefa } }, icone('fecha'));
 
 function pintarTopo(c) {
-  const papeis = papeisDaTarefa(c), curta = perguntaCurta(c.acao), onde = ondeDoCard(c), frase = fraseDaTarefa(c);
-  const travou = c.estado === 'travou' && !c.parado && c.motivo;
+  const papeis = temSobras(c) || c.travando ? ['reviewer'] : papeisDaTarefa(c), curta = perguntaCurta(c.acao), onde = ondeDoCard(c), frase = c.travando ? (c.travando.discorda ? tx('Falta a sua decisão') : tx('Travou num problema da revisão')) : fraseDaTarefa(c);
+  const travou = c.estado === 'travou' && !c.parado && c.motivo; // with `travando`, the Review tab says it whole
   const esperaDaConta = c.estado === 'na-fila' && c.contaParada && c.podeTrocarConta;
-  const quem = el('span', { class: 'ta-quem' }, papeis[0] && rosto(papeis[0], 28), papeis.length > 0 && el('b', {}, nomesDosPapeis(papeis)), el('span', {}, travou || esperaDaConta ? c.progresso?.frase ?? '' : frase));
+  const quem = el('span', { class: 'ta-quem' }, papeis[0] && rosto(papeis[0], 28), papeis.length > 0 && el('b', {}, nomesDosPapeis(papeis)), el('span', {}, (travou && !c.travando) || esperaDaConta ? c.progresso?.frase ?? '' : frase));
   const mais = t.completa && el('button', { class: 'ta-ico', 'data-k': 'mais', 'aria-label': tx('Opções'), title: tx('Opções'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', on: { click: (e) => abrirMenu(e.currentTarget, itensDaTarefa(t.c, { agir, falar: falar(t.c) })) } }, icone('pontos'));
-  const pede = travou ? c.motivo : curta?.pergunta;
+  const pede = travou ? !c.travando && c.motivo : curta?.pergunta;
   trocar(partes.topo, [el('div', { class: 'ta-l1' }, quem, mais, fechar()), el('h2', { id: 'tarefa-titulo' }, c.titulo ?? ''),
     el('p', { class: 'ta-repo', title: onde.dica || null }, onde.texto && icone('github'), el('span', {}, onde.texto ?? tx('Onde: a escolher'))),
     pede && el('p', { class: 'ta-pede', tabindex: pede.length > 240 ? '0' : null }, pede),
@@ -233,9 +236,9 @@ function quadradinho(rotulo, valor, nota, { como = 'div', ...props } = {}) {
 function falta(c) {
   const trabalhou = c.gasto?.ms > 0 ? tempoEmPalavras(c.gasto.ms) : '';
   if (FECHADAS.includes(c.estado)) return quadradinho(tx('Levou'), trabalhou || '—', desdeQuando(c.atualizado));
-  const espera = { responder: tx('a sua resposta'), aprovar: tx('o seu sim'), decidir: tx('a sua decisão'), retomar: tx('você retomar'), conferir: tx('você conferir'), comentario: tx('a sua decisão'), pr: tx('o seu sim') }[c.acao?.tipo];
+  const espera = { responder: tx('a sua resposta'), aprovar: tx('o seu sim'), decidir: tx('a sua decisão'), retomar: tx('você retomar'), conferir: tx('você conferir'), comentario: tx('a sua decisão'), pr: tx('o seu sim') }[c.acao?.tipo], conferindo = c.acao?.tipo === 'pr' && c.testes && c.aceitaMain !== false && !c.podeMandarNaMain && (c.testes.pode || c.lida === false ? tx('conferir a main') : tx('os testes'));
   const nota = trabalhou ? tx`já trabalhou ${trabalhou}` : tamanhoDaTarefa(c.tempo) || tx('não começou');
-  return quadradinho(FALTA, faixaDeTempo(c.tempo) || espera || tx('sem previsão'), espera ? tx`com você ${desdeQuando(c.atualizado)}` : nota);
+  return quadradinho(FALTA, faixaDeTempo(c.tempo) || conferindo || espera || tx('sem previsão'), espera ? tx`com você ${desdeQuando(c.atualizado)}` : nota);
 }
 function numeros(c) {
   const pr = prDaTarefa(c.pr), tokens = tokensDaTarefa(c.gasto), nota = tecnicoLigado() && tokens?.relidos ? tx`tokens, mais ${tokens.relidos} relidos do cache` : 'tokens';
@@ -258,7 +261,7 @@ function pintarAbas(c) {
   const longa = c.acao?.tipo === 'responder' && !perguntaCurta(c.acao), decide = (c.discordancias?.length ?? 0) + (c.comentarios?.length ?? 0);
   const abas = [longa && ['duvida', tx('Dúvida'), c.acao.pergunta.perguntas.length > 1 ? c.acao.pergunta.perguntas.length : ''], ['plano', tx('Plano'), partesDaTarefa(c).length || ''], c.arquivos?.design && ['tela', tx('Tela'), ''], c.prints?.length > 0 && ['fotos', tx('Fotos'), c.prints.length],
     ['revisao', tx('Revisão'), decide || rodadas(c) || ''], ['arquivos', tx('Arquivos'), t.arquivos?.lista?.length || '']].filter(Boolean);
-  const primeira = longa ? 'duvida' : (decide && ['decidir', 'comentario'].includes(c.acao?.tipo)) || temSobras(c) ? 'revisao' : 'plano';
+  const primeira = longa ? 'duvida' : (decide && ['decidir', 'comentario'].includes(c.acao?.tipo)) || temSobras(c) || c.travando || c.sozinho ? 'revisao' : 'plano';
   // The asked tab only holds while it exists: question answered, back to that of what the task waits now.
   const aba = abas.some(([id]) => id === t.aba) ? t.aba : primeira, mudou = partes.aba.dataset.aba !== aba;
   trocar(partes.abas, abas.map(([id, nome, n]) => el('button', { role: 'tab', id: `tarefa-aba-${id}`, 'data-k': `aba-${id}`, 'aria-selected': String(id === aba), 'aria-controls': 'tarefa-aba', tabindex: id === aba ? '0' : '-1', on: { click: () => { t.aba = id; pintarAbas(t.c); } } }, nome, n !== '' && el('span', {}, String(n)))));
@@ -384,8 +387,8 @@ function doRevisor(c, etapa, papel) {
   const achados = (etapa === 'review' ? c.achados : c.achadosSeguranca) ?? [], agora = c.etapas?.some((e) => e.etapa === etapa && e.estado === 'agora') && c.estado === 'fazendo';
   if (agora && !c.arquivos?.[etapa]) return relatorio(papel, tx('Olhando agora'), 'agora');
   if (!c.arquivos?.[etapa]) return null;
-  const graves = achados.filter((a) => a.bloqueante), leves = achados.filter((a) => !a.bloqueante);
-  return relatorio(papel, semNome(fraseDosAchados(etapa, graves.length, leves.length)), graves.length ? 'volta' : 'ok', [...graves, ...leves].map((a) => el('li', {}, el('b', {}, a.bloqueante ? tx('Grave') : tx('Leve')), el('span', {}, a.texto ?? '', a.local && el('code', {}, a.local)))));
+  const graves = achados.filter((a) => a.bloqueante), leves = achados.filter((a) => !a.bloqueante), emCima = temSobras(c); // the owner's list, above, already tells the small ones
+  return relatorio(papel, semNome(fraseDosAchados(etapa, graves.length, leves.length)), graves.length ? 'volta' : 'ok', [...graves, ...(emCima ? [] : leves)].map((a) => el('li', {}, el('b', {}, a.bloqueante ? tx('Grave') : tx('Leve')), el('span', {}, a.texto ?? '', a.local && el('code', {}, a.local)))));
 }
 function doTeste(c) {
   const lista = (c.criterios ?? []).filter(Boolean), falhas = lista.filter((x) => !x.passou), agora = c.etapas?.some((e) => e.etapa === 'qa' && e.estado === 'agora') && c.estado === 'fazendo';
@@ -402,12 +405,25 @@ function abaRevisao(c) {
   });
   const comentarios = (c.comentarios ?? []).map((x) => el('div', { class: 'ta-caixa ta-decide' }, el('p', {}, el('b', {}, tx`Comentário de ${x.autor ?? ''}`), x.local && el('code', {}, x.local)), el('p', { class: 'ta-solto' }, x.texto ?? ''),
     el('div', { class: 'ta-acoes' }, botao(tx('Atender'), () => agir('comentario', { id: x.id, acao: 'atender' }), { k: `atender:${x.id}` }), botao(tx('Ignorar'), () => agir('comentario', { id: x.id, acao: 'ignorar' }), { k: `ignorar:${x.id}` }), /^https:\/\/github\.com\//.test(x.url ?? '') && link(tx('Ver no GitHub'), x.url))));
+  if (c.sozinho?.origem === 'conflito') return juntando(c);
   const feitos = [doRevisor(c, 'review', 'reviewer'), doRevisor(c, 'seguranca', 'seguranca'), doTeste(c)].filter(Boolean);
   const linhas = linhasDeAndamento(c.andamento, c.fase).slice(-8);
-  if (!discorda.length && !comentarios.length && !feitos.length && !linhas.length) return [vazio(tx('Começa quando o código ficar pronto.'))];
-  return [discorda.length > 0 && el('h3', {}, tx('O Dev discorda destes pontos')), discorda, comentarios.length > 0 && el('h3', {}, tx('Comentários no GitHub')), comentarios,
+  const antes = c.travando ? [el('h3', {}, tx('O que está travando')), oQueTrava(c.travando)]
+    : c.sozinho ? [el('h3', {}, c.sozinho.pedido ? tx('Sendo corrigido, como você pediu') : tx('Sendo corrigido sem perguntar')), listaDeAchados(c.sozinho.itens)]
+    : temSobras(c) ? [el('h3', {}, tx('Em aberto')), el('p', { class: 'ta-diz' }, linhaDaRecomendacao(c.sobras.itens)), listaDeAchados(c.sobras.itens)] : [];
+  if (!antes.length && !discorda.length && !comentarios.length && !feitos.length && !linhas.length) return [vazio(tx('Começa quando o código ficar pronto.'))];
+  return [antes, discorda.length > 0 && el('h3', {}, tx('O Dev discorda destes pontos')), discorda, comentarios.length > 0 && el('h3', {}, tx('Comentários no GitHub')), comentarios,
     feitos.length > 0 && el('h3', {}, tx('Revisão'), c.volta > 0 && el('span', {}, tx`volta ${c.volta} de ${c.voltas}`)), feitos,
     linhas.length > 0 && [el('h3', {}, tx('O que o painel fez')), el('ul', { class: 'ta-caixa ta-linhas' }, linhas.map((l) => el('li', {}, el('small', {}, l.hora), el('span', { class: 'ta-cresce' }, txDado(l.texto)), l.link && link(l.link.texto, l.link.href))))]];
+}
+
+// Main changed in the same place: what is happening, the files, and who looks again afterwards.
+function juntando(c) {
+  const { arquivos, sobras } = c.sozinho, depois = [['review', 'reviewer', tx('revisa de novo depois')], ['seguranca', 'seguranca', tx('confere de novo depois')], ['qa', 'qa', tx('testa de novo depois')]].filter(([id]) => c.etapas?.some((e) => e.etapa === id && e.estado !== 'pulada'));
+  return [el('h3', {}, tx('Juntando com o que mudou na main')),
+    el('p', { class: 'ta-diz' }, tx('A main mudou no mesmo lugar que esta tarefa. O Dev está juntando as duas partes sozinho.'), sobras > 0 && ` ${sobras === 1 ? tx('O achado pequeno fica para você decidir depois, se ainda valer.') : tx`Os ${sobras} achados pequenos ficam para você decidir depois, se ainda valerem.`}`),
+    el('h3', {}, arquivos.length === 1 ? tx('Arquivo em conflito') : tx('Arquivos em conflito')), el('ul', { class: 'ta-caixa' }, arquivos.map((a) => el('li', {}, el('span', { class: 'ta-cresce' }, a)))),
+    depois.length > 0 && el('ul', { class: 'ta-caixa' }, depois.map(([, papel, frase]) => el('li', {}, rosto(papel, 26), el('b', { class: 'ta-cresce' }, nomeDoPapel(papel)), el('small', {}, frase))))];
 }
 
 async function lerArquivos() {
@@ -454,7 +470,7 @@ function acoesDoPe(c) {
   if (tipo === 'pr' || tipo === 'comentario') return [irAPr, campo(tx('Pedir ajuste'), 'ajuste'), main];
   return c.estado === 'feito' && pr ? [link(tx('Abrir a PR'), pr.url, { class: 'ta-bt', 'data-k': 'abrir-pr' })] : [];
 }
-// PR ready with an open small finding: the owner chooses between fixing first or sending so. While the server does not answer, the
+// PR ready with an open small finding: the owner chooses between solving and sending. The advised button comes first. While the server does not answer, the
 // tapped button spins and both lock, until the reread brings the task as it became.
 function faixaDasSobras(c) {
   const esperar = async (qual, fazer) => {
@@ -469,10 +485,11 @@ function faixaDasSobras(c) {
     b.setAttribute('aria-busy', 'true'); b.prepend(anel.content.firstElementChild);
     return b;
   };
-  const { commit, total } = c.sobras;
-  const arrumar = botao(tx('Arrumar antes'), () => esperar('arrumar', () => agir('arrumar', { commit })), { cheio: true, k: 'arrumar' });
-  const assim = c.podeMandarNaMain && botaoConfirmado(tx('Mandar assim'), tx('Confirmar: mandar na main?'), () => esperar('main', () => agir('main', { commit: c.prCommit })));
-  return el('div', { class: 'ta-sobra' }, rosto('reviewer', 52), el('b', {}, fraseDasSobras(total)), el('div', {}, gira(arrumar, 'arrumar'), assim && gira(assim, 'main')));
+  const { commit, total, itens } = c.sobras, qual = recomendacao(itens);
+  const resolver = gira(botao(tx('Resolver'), () => esperar('arrumar', () => agir('arrumar', { commit })), { cheio: !c.podeMandarNaMain || (qual === 'resolver' && !t.armado), k: 'arrumar' }), 'arrumar');
+  const main = c.podeMandarNaMain && gira(botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => esperar('main', () => agir('main', { commit: c.prCommit }))), 'main');
+  if (main && qual === 'mandar') main.classList.add('verde');
+  return el('div', { class: 'ta-sobra' }, rosto('reviewer', 40), el('b', {}, fraseDasSobras(total)), el('div', {}, qual === 'mandar' ? [main, resolver] : [resolver, main]));
 }
 // The deploy waiting without set time (ops/operations/deploy-state.mjs).
 function notaDaEspera(fase) {
@@ -508,11 +525,11 @@ function pintarPe() {
     const pr = prDaTarefa(c.pr);
     const atalhos = [pr && link(tx('Abrir a PR'), pr.url, { 'data-k': 'abrir-pr' }), el('button', { class: 'ta-link', 'data-k': 'campo-ajuste', disabled: t.enviando, on: { click: () => abrirCampo('ajuste') } }, tx('Pedir ajuste')),
       f && (f.href ? el('a', { class: 'ta-link', 'data-k': 'falar', href: f.href }, tx('Falar no chat')) : el('button', { class: 'ta-link', 'data-k': 'falar', on: { click: f.fazer } }, tx('Falar no chat')))];
-    trocar(partes.pe, [erro, notas, faixaDasSobras(c), c.esperaAoVivo && el('div', { class: 'ta-acoes' }, botao(tx('Publicar agora'), () => agir('publicar'))), el('div', { class: 'ta-atalhos' }, atalhos)]);
+    trocar(partes.pe, [erro, notas, linhasDoEnvio(c), faixaDasSobras(c), c.esperaAoVivo && el('div', { class: 'ta-acoes' }, botao(tx('Publicar agora'), () => agir('publicar'))), el('div', { class: 'ta-atalhos' }, atalhos)]);
     return;
   }
   const noChat = f && (f.href ? el('a', { class: 'ta-bt quieto', 'data-k': 'falar', href: f.href }, icone('fala'), tx('Falar no chat')) : botao(tx('Falar no chat'), f.fazer, { k: 'falar', icone: 'fala' }));
   const lista = [acoesDoPe(c), c.esperaAoVivo && botao(tx('Publicar agora'), () => agir('publicar')), noChat].flat(Infinity).filter(Boolean);
-  trocar(partes.pe, [erro, notas, lista.length > 0 && el('div', { class: 'ta-acoes' }, lista)]);
+  trocar(partes.pe, [erro, notas, ['pr', 'comentario'].includes(c.acao?.tipo) && linhasDoEnvio(c), lista.length > 0 && el('div', { class: 'ta-acoes' }, lista)]);
   partes.pe.hidden = !partes.pe.childElementCount;
 }
