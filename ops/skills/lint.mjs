@@ -1,30 +1,30 @@
 #!/usr/bin/env node
-// Lint do workspace do brain. Só lê, só biblioteca padrão do Node.
+// Brain workspace lint. Read only, only the Node standard library.
 //
-// Uso:
-//   node ops/skills/lint.mjs          saída legível (o workspace vem de BRAIN_WORKSPACE, senão a pasta do motor)
-//   node ops/skills/lint.mjs --json   saída estruturada
+// Usage:
+//   node ops/skills/lint.mjs          readable output (the workspace comes from BRAIN_WORKSPACE, otherwise the engine folder)
+//   node ops/skills/lint.mjs --json   structured output
 //
-// Sai com código 1 quando há erro, para o cron saber sem ler o texto.
+// Exits with code 1 when there is an error, so cron knows without reading the text.
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { lerIntegracoesAtivas } from "../conexoes/integracoes.mjs";
+import { lerIntegracoesAtivas } from "../connections/integrations.mjs";
 import { scriptsDoCabecalho, validarCasos } from "./scripts.mjs";
 import { corpoDaSecao, MARCADOR_VAZIO, problemasDaSkill } from "./skills.mjs";
-import { lerContas } from "../claude-code/contas.mjs";
-import { moduloLigado } from "../comum/cliente.mjs";
-import { moduloDesligado, nomeDeSkillDoMotor, origemDaSkill, pastaSoComLog, SO_DO_WORKSPACE } from "./skills-do-motor.mjs";
-import { raizDoMotor, raizDoWorkspace } from "../comum/raizes.mjs";
-import { lerFato } from "../empresa/fatos.mjs";
-import { COM_INDICE, DATADO, citadosNoIndice, itensDoIndice } from "../empresa/indices.mjs";
+import { lerContas } from "../claude-code/accounts.mjs";
+import { moduloLigado } from "../common/client.mjs";
+import { moduloDesligado, nomeDeSkillDoMotor, origemDaSkill, pastaSoComLog, SO_DO_WORKSPACE } from "./engine-skills.mjs";
+import { raizDoMotor, raizDoWorkspace } from "../common/roots.mjs";
+import { lerFato } from "../company/facts.mjs";
+import { COM_INDICE, DATADO, citadosNoIndice, itensDoIndice } from "../company/indexes.mjs";
 import { pathToFileURL } from "node:url";
 
 const RAIZ = raizDoWorkspace();
 const IGNORAR = new Set([".git", "node_modules", ".superpowers", ".claude", "site", "privado", "fila"]);
 const PASTAS = [...COM_INDICE, "Skills"];
-// AGENTS.md mais o que ele manda ler. O esqueleto fica perto de 6 KB; o resto é folga
-// para o MEMORY.md crescer antes de o lint pedir que fato vire regra ou vá para o cliente.
-// 8,5 KB desde 2026-12-02: em 8 KB a entrada chegou a 8185 bytes e a tool da prospecção não cabia na TOOLS.md.
+// AGENTS.md plus what it tells to read. The skeleton is about 6 KB; the rest is slack
+// for MEMORY.md to grow before lint asks for a fact to become a rule or go to the client.
+// 8.5 KB since 2026-12-02: at 8 KB the entry reached 8185 bytes and the prospecting tool did not fit in TOOLS.md.
 export const LIMITE_ENTRADA = 8.5 * 1024;
 
 const FATO_COM_DATA = /^- \d{4}-\d{2}-\d{2}: \S/;
@@ -66,7 +66,7 @@ function frontmatter(texto) {
   return campos;
 }
 
-// Primeira coluna de uma tabela markdown, só o que está entre crases.
+// First column of a markdown table, only what is in backticks.
 function idsDaTabela(texto) {
   const ids = new Map();
   texto.split(/\r?\n/).forEach((linha, i) => {
@@ -76,7 +76,7 @@ function idsDaTabela(texto) {
   return ids;
 }
 
-// `motor`: caminho citado que só existe no código (ops/, site/) também vale.
+// `motor`: a cited path that only exists in the code (ops/, site/) also counts.
 export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
   const categorias = [];
   const rel = (caminho) => caminho.slice(raiz.length + 1).replaceAll("\\", "/");
@@ -86,20 +86,20 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     return (mensagem, arquivo = null, linha = null, mais = {}) => c.achados.push({ arquivo, linha, mensagem, ...mais });
   };
 
-  // 1. Caminhos citados entre crases que não existem
+  // 1. Paths cited in backticks that do not exist
   const caminho = cat("caminhos", "Caminhos citados que não existem");
   const ehCaminho = (tok) =>
     /\.(md|mjs|py|json|sh|ps1)$/.test(tok) ? tok.includes("/") : PASTAS.some((p) => tok === `${p}/`);
-  // Nota datada, docs/historico.md e o diário são registro do dia: citam o caminho de então e não se reescrevem.
+  // A dated note, docs/historico.md and the diary are records of the day: they cite the path of then and are not rewritten.
   const ehRegistro = (r) => DATADO.test(r.split("/").pop()) || r === "docs/historico.md" || r === "docs/superpowers/diario.md";
   for (const arquivo of arquivosMd(raiz)) {
     if (ehRegistro(rel(arquivo))) continue;
     ler(arquivo).split(/\r?\n/).forEach((linha, i) => {
       for (const [, bruto] of linha.matchAll(/`([^`\n]+)`/g)) {
         const tok = bruto.trim();
-        // estado/ é estado de execução, fora do git por desenho: só existe onde o brain roda (a worktree do Claude Code não o tem).
+        // estado/ is runtime state, outside git by design: only exists where the brain runs (the Claude Code worktree does not have it).
         if (/[<>*| ]/.test(tok) || /^(\.|~|https?:)/.test(tok) || tok.startsWith("estado/") || tok.includes("AAAA") || !ehCaminho(tok)) continue;
-        // `references/...` no Passos é conferido na categoria de qualidade, com a mensagem da skill.
+        // `references/...` in Passos is checked in the quality category, with the skill message.
         if (/^Skills\/[^/]+\/SKILL\.md$/.test(rel(arquivo)) && tok.startsWith("references/")) continue;
         if (!existsSync(join(raiz, tok)) && !existsSync(join(motor, tok))) caminho(`\`${tok}\` não existe`, rel(arquivo), i + 1);
       }
@@ -107,13 +107,13 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
   }
 
 
-  // 1b. Nomes de ferramenta da Composio que a conta não tem: o agente chamava e ouvia "não existe".
-  // Nome = 3+ partes em maiúsculas com o prefixo de um app ligado (GMAIL_, GITHUB_...), com ou sem `composio...__` na frente.
-  // Fora ficam as variáveis do .env.example do motor e do workspace. Sem config/integracoes.json, nada a conferir.
+  // 1b. Composio tool names the account does not have: the agent called and heard "does not exist".
+  // Name = 3+ uppercase parts with the prefix of a connected app (GMAIL_, GITHUB_...), with or without `composio...__` in front.
+  // Excluded are the variables of the engine and workspace .env.example. Without config/integracoes.json, nothing to check.
   const nomesTool = cat("tools", "Ferramentas citadas que não existem");
   const conhecidas = (() => {
     try {
-      // Lista ativa (config + catálogo descoberto); se o arquivo não validar, cai para a leitura crua e tolerante de antes.
+      // Active list (config + discovered catalog); if the file does not validate, falls back to the raw, tolerant read of before.
       let c;
       try { c = lerIntegracoesAtivas(raiz).composio; } catch { c = JSON.parse(ler(join(raiz, "config", "integracoes.json"))).composio; }
       if (!c) return null;
@@ -125,10 +125,10 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
   if (conhecidas) {
     const variaveis = new Set();
     for (const base of new Set([raiz, motor])) {
-      try { for (const l of ler(join(base, ".env.example")).split(/\r?\n/)) { const m = l.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/); if (m) variaveis.add(m[1]); } } catch { /* sem .env.example */ }
+      try { for (const l of ler(join(base, ".env.example")).split(/\r?\n/)) { const m = l.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/); if (m) variaveis.add(m[1]); } } catch { /* without .env.example */ }
     }
     const alvos = [join(raiz, "TOOLS.md")];
-    try { for (const n of readdirSync(join(raiz, "Skills")).sort()) alvos.push(join(raiz, "Skills", n, "SKILL.md")); } catch { /* sem Skills */ }
+    try { for (const n of readdirSync(join(raiz, "Skills")).sort()) alvos.push(join(raiz, "Skills", n, "SKILL.md")); } catch { /* without Skills */ }
     for (const arquivo of alvos) {
       if (!existsSync(arquivo)) continue;
       ler(arquivo).split(/\r?\n/).forEach((linha, i) => {
@@ -142,8 +142,8 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     }
   }
 
-  // 2. Índices: toda pasta tem `_indice.md`, uma linha por item. `semIndice` e `foraDoIndice` dizem o caminho do que o servidor sabe pôr no
-  // índice sozinho (ops/empresa/indices.mjs).
+  // 2. Indexes: every folder has `_indice.md`, one line per item. `semIndice` and `foraDoIndice` say the path of what the server can put in
+  // the index by itself (ops/company/indexes.mjs).
   const indice = cat("indices", "Índices desatualizados");
   for (const topo of COM_INDICE) {
     if (!ehPasta(join(raiz, topo))) {
@@ -166,12 +166,12 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     }
   }
 
-  // 3. Skills/ e o índice SKILLS.md
+  // 3. Skills/ and the SKILLS.md index
   const skill = cat("skills", "Skills fora de padrão");
   const vazio = cat("aprendizados", "Aprendizados vazios", "info");
   const tool = cat("tools", "Tools declaradas que não existem no TOOLS.md");
   const pastaSkills = join(raiz, "Skills");
-  // Symlink em Skills/ aponta para skill externa do Claude Code (kit de skills do dono), não é skill do agente.
+  // A symlink in Skills/ points to an external Claude Code skill (the owner's skill kit), not an agent skill.
   const nomes = ehPasta(pastaSkills) ? readdirSync(pastaSkills).filter((n) => ehPasta(join(pastaSkills, n)) && !lstatSync(join(pastaSkills, n)).isSymbolicLink()).sort() : [];
   const listadas = existsSync(join(raiz, "SKILLS.md")) ? idsDaTabela(ler(join(raiz, "SKILLS.md"))) : new Map();
   const tools = existsSync(join(raiz, "TOOLS.md")) ? idsDaTabela(ler(join(raiz, "TOOLS.md"))) : new Map();
@@ -206,8 +206,8 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     if (!corpo || MARCADOR_VAZIO.test(corpo)) vazio("Aprendizados vazio", rel(arq));
   }
 
-  // 3a. Contrato de qualidade: o contrato é a fonte única; o lint só acrescenta
-  // o que depende do disco (tools, references/ e o tamanho do SKILL.md).
+  // 3a. Quality contract: the contract is the single source; lint only adds
+  // what depends on disk (tools, references/ and the SKILL.md size).
   const qualidade = cat("skills-qualidade", "Skills fora do contrato de qualidade");
   const qualidadeInfo = cat("skills-qualidade-info", "Avisos de qualidade das skills", "info");
   for (const nome of nomes) {
@@ -226,10 +226,10 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
         qualidade(`casos.json inválido: ${e.message}`, rel(arqCasos));
       }
     }
-    // Só com as contas ligadas: desligado, o campo fica parado no arquivo e não vale nada.
+    // Only with accounts connected: off, the field sits in the file and is worth nothing.
     const contrato = problemasDaSkill({ nome, conteudo: texto, casos, ...(moduloLigado("contasClaude", raiz) && { contas: lerContas(raiz) }) });
     for (const erro of contrato.erros) qualidade(erro, /^(caso|casos|nenhum caso)/.test(erro) ? rel(arqCasos) : rel(arq));
-    // O aviso de tamanho é do lint, que sabe se existe `references/`; o do contrato repetiria.
+    // The size warning belongs to lint, which knows whether `references/` exists; the contract's would repeat.
     for (const aviso of contrato.avisos.filter((a) => !/150 linhas/.test(a))) qualidadeInfo(aviso, /^(caso|casos|nenhum caso)/.test(aviso) ? rel(arqCasos) : rel(arq));
 
     const passos = texto.match(/^## Passos\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m);
@@ -242,7 +242,7 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     }
   }
 
-  // 3b. Scripts declarados no cabeçalho: cada um com .mjs e .casos.json válido; nada solto em scripts/
+  // 3b. Scripts declared in the header: each with .mjs and a valid .casos.json; nothing loose in scripts/
   const scripts = cat("scripts", "Scripts de skill fora do contrato");
   for (const nome of nomes) {
     const arq = join(pastaSkills, nome, "SKILL.md");
@@ -267,7 +267,7 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     }
   }
 
-  // 4. Memória: um fato por linha, com data
+  // 4. Memory: one fact per line, with date
   const memoria = cat("memoria", "Fatos sem data na memória");
   for (const arquivo of arquivosMd(raiz)) {
     const r = rel(arquivo);
@@ -279,7 +279,7 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
     });
   }
 
-  // 5. Entrada: CLAUDE.md → AGENTS.md → o que ele manda ler
+  // 5. Entry: CLAUDE.md → AGENTS.md → what it tells to read
   const entrada = cat("entrada", "Arquivos de entrada");
   let entradaBytes = 0;
   const claude = join(raiz, "CLAUDE.md");
@@ -310,12 +310,12 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
   return { raiz, categorias, entradaBytes, contagem: { erros: soma(true), infos: soma(false) } };
 }
 
-// Os erros, sem os avisos, numa lista. A `chave` acha o mesmo erro noutra rodada: sem o número da linha, que muda quando alguém escreve
-// acima dela, e sem o tamanho da entrada, que muda a cada fato.
+// The errors, without warnings, in one list. The `chave` finds the same error in another run: without the line number, which changes when someone writes
+// above it, and without the entry size, which changes with each fact.
 export const errosDo = (r) => r.categorias.filter((c) => c.nivel === "erro").flatMap((c) => c.achados.map((a) => ({
   ...a, regra: c.id, chave: `${c.id}|${a.arquivo ?? ""}|${c.id === "entrada" ? a.mensagem.replace(/\d+(?:\.\d+)?/g, "#") : a.mensagem}`,
 })));
-/** Os erros de `depois` que não estavam em `antes`. O mesmo erro duas vezes no arquivo, onde antes havia um, conta um novo. */
+/** The errors of `depois` that were not in `antes`. The same error twice in the file, where there was one before, counts as a new one. */
 export function errosNovos(depois, antes) {
   const havia = new Map();
   for (const { chave } of antes) havia.set(chave, (havia.get(chave) ?? 0) + 1);
@@ -341,5 +341,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const r = lint();
   if (process.argv.includes("--json")) console.log(JSON.stringify(r, null, 2));
   else imprimir(r);
-  process.exitCode = r.contagem.erros ? 1 : 0; // sem process.exit: ele corta a saída que ainda está indo pelo pipe
+  process.exitCode = r.contagem.erros ? 1 : 0; // no process.exit: it cuts the output still going through the pipe
 }

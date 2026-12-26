@@ -1,0 +1,43 @@
+// Every sentence person reads in app has English: screens, menus, notices and errors. Portuguese stays equal.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import "./pages/texts.js";
+import { conferirPrimeiraAbertura } from "./local/local-logic.mjs";
+
+const aqui = dirname(fileURLToPath(import.meta.url)), { EN, idiomaDe, usar, traduzir } = globalThis.RevyTextos;
+const ler = (...p) => readFileSync(join(aqui, ...p), "utf8");
+const IGUAIS = new Set(["English", "Português", "Revy Agents", "Revy", "github.com/signup", "…", "0", "%", "."]);
+
+test("computer language, for who used app: Portuguese on pt, English otherwise", () => {
+  assert.deepEqual(["pt-BR", "pt-PT", "pt", "en-US", "es-ES", "", undefined].map(idiomaDe), ["pt", "pt", "pt", "en", "en", "en", "en"]);
+});
+
+test("each screen text has English, screen loads dictionary before own script", () => {
+  for (const nome of readdirSync(join(aqui, "pages")).filter((f) => f.endsWith(".html"))) {
+    const html = ler("pages", nome), corpo = html.slice(html.indexOf("<body"));
+    const textos = [...corpo.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/>([^<]+)</g), ...corpo.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1].trim()).filter((x) => x && !IGUAIS.has(x));
+    for (const x of textos) assert.ok(Object.hasOwn(EN, x), `${nome}: ${x}`);
+    assert.match(corpo, /<script src="texts\.js"><\/script>\r?\n<script/, nome);
+  }
+});
+
+test("menus, notices and progress have English; in Portuguese sentence unchanged", () => {
+  const main = ler("main.mjs"), rotulos = [...main.matchAll(/(?:label|title|content|erro): (?:tx\()?"([^"]+)"/g)].map((m) => m[1]);
+  const andamento = ["local/local-mode.mjs", "local/task.mjs"].flatMap((f) => [...ler(f).matchAll(/texto(?:: | = (?:\w+ \? )?)"([^"]+)"/g)].map((m) => m[1]).filter(Boolean));
+  assert.ok(rotulos.length > 20 && andamento.length > 5);
+  for (const x of [...rotulos, ...andamento]) if (!IGUAIS.has(x)) assert.ok(Object.hasOwn(EN, x), x);
+  usar("pt"); assert.equal(traduzir("Sair"), "Sair");
+  usar("en"); assert.equal(traduzir("Sair"), "Quit");
+});
+
+test("sentences with value: value returns same, cause also translated", () => {
+  usar("en");
+  assert.equal(traduzir("Reiniciar para atualizar (1.2.3)"), "Restart to update (1.2.3)");
+  assert.equal(traduzir("Não deu para entrar: o login do GitHub não terminou"), "Couldn't sign in: the GitHub sign-in didn't finish");
+  assert.equal(traduzir("Não deu para entrar: ECONNRESET"), "Couldn't sign in: ECONNRESET");
+  for (const frase of Object.values(conferirPrimeiraAbertura().erros)) assert.notEqual(traduzir(frase), frase, frase);
+  usar("pt");
+});

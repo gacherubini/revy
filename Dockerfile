@@ -1,6 +1,6 @@
-# O Revy Agents num container. Guia: docs/docker.md
-# O binário da imagem oficial traz uma permissão de arquivo (abrir porta baixa) que um container sem privilégio se recusa a
-# executar, e de que o Docker não precisa. Copiar a tira.
+# Revy Agents in a container. Guide: docs/docker.md
+# The official image binary carries a file permission (open low port) that an unprivileged container refuses to
+# execute, and Docker does not need. Copying strips it.
 FROM caddy:2.11.9-alpine AS caddy
 RUN cp /usr/bin/caddy /caddy
 
@@ -8,7 +8,7 @@ FROM cloudflare/cloudflared:2026.12.2 AS cloudflared
 
 FROM node:24-bookworm-slim
 
-# O pg_dump tem de ser da versão do servidor (16), e o Debian 12 só traz a 15.
+# pg_dump must be of the server version (16), and Debian 12 only brings 15.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && curl -fsSL -o /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
@@ -20,7 +20,7 @@ RUN apt-get update \
  && mkdir -p -m 1777 /tmp/.X11-unix \
  && rm -rf /var/lib/apt/lists/*
 
-# Os volumes nascem com o dono destas pastas. O motor é do usuário porque o OpenClaw e as logos gravam dentro dele.
+# Volumes are born with these folders' owner. The engine belongs to the user because OpenClaw and logos write inside it.
 RUN usermod --login revy --home /home/revy --move-home node \
  && groupmod --new-name revy node \
  && mkdir -p /app /segredos /backups /ms-playwright \
@@ -39,17 +39,17 @@ USER root
 RUN node node_modules/playwright-core/cli.js install --with-deps chromium && rm -rf /var/lib/apt/lists/* /tmp/*
 USER revy
 
-# Só o que o instalador do OpenClaw importa: mexer no resto do motor não o baixa de novo.
-COPY --chown=revy:revy ops/comum ops/comum
-COPY --chown=revy:revy ops/operacao/instalar-runtime.mjs ops/operacao/
-RUN npm_config_cache=/tmp/npm node -e "import('/app/ops/operacao/instalar-runtime.mjs').then((m) => console.log(m.instalarRuntime()))" && rm -rf /tmp/npm
+# Only what the OpenClaw installer imports: touching the rest of the engine does not download it again.
+COPY --chown=revy:revy ops/common ops/common
+COPY --chown=revy:revy ops/operations/install-runtime.mjs ops/operations/
+RUN npm_config_cache=/tmp/npm node -e "import('/app/ops/operations/install-runtime.mjs').then((m) => console.log(m.instalarRuntime()))" && rm -rf /tmp/npm
 
 COPY --chown=revy:revy . .
-# --chmod: um commit feito no Windows perde a permissão de executar, e sem ela o container não sobe.
+# --chmod: a commit made on Windows loses execute permission, and without it the container does not start.
 COPY --chmod=755 ops/docker/revy ops/docker/chromium-revy /usr/local/bin/
 COPY ops/docker/Caddyfile /etc/caddy/Caddyfile
-# Sem --chown: esta pasta é do root, e é ele estar nela que prova o bilhete ao painel (site/servidor/bilhete.mjs).
-COPY ops/docker/entrar.mjs /var/lib/revy/
+# No --chown: this folder is root's, and its being in it proves the ticket to the dashboard (site/server/ticket.mjs).
+COPY ops/docker/signin.mjs /var/lib/revy/
 
 ENV NODE_ENV=production \
     BRAIN_MOTOR=/app \

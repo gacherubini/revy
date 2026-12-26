@@ -1,0 +1,57 @@
+# Mac local mode end to end: builds dmg, copies app to folder with space, creates account on screen, writes an
+# agent and conversation, closes, reopens and checks data and that no process remained (desktop/mac-end-to-end.mjs).
+# By hand, before releasing a version touching local mode; a macOS minute costs ten times a Linux one. Publishes nothing.
+name: mac-local-teste
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-local]
+permissions:
+  contents: read
+# The two Mac types: macos-15-intel is the last with Intel on GitHub.
+concurrency:
+  group: mac-local-teste-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, maquina: macos-latest }
+          - { arch: x64, maquina: macos-15-intel }
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Dependências (sem o Postgres do Windows)
+        run: |
+          npm pkg delete "devDependencies.@embedded-postgres/windows-x64"
+          npm install --no-audit --no-fund
+      - run: npm run recursos
+      - run: npm run mac -- --publish never # ready recursos/ only rebuilds the engine
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - run: ls -l dist/*.dmg dist/*.zip && cat dist/latest-mac.yml && du -sm recursos/* dist/mac*/Revy.app
+      - run: node mac-end-to-end.mjs dist/Revy-*-${{ matrix.arch }}-mac.dmg
+      # Only after end-to-end proof: dmg stays in the run, to download and test on a real Mac. Not a release.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Revy-mac-${{ matrix.arch }}
+          path: desktop/dist/Revy-*-${{ matrix.arch }}-mac.dmg
+          retention-days: 14
+      - run: npm test
+        if: ${{ !cancelled() }} # last: a failure here does not hide the app's
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-local-${{ matrix.arch }}
+          path: desktop/dist/teste-mac
+          if-no-files-found: ignore
+          retention-days: 3

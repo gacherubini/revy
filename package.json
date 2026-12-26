@@ -6,14 +6,15 @@
     "node": ">=24.16 <25"
   },
   "scripts": {
+    "postinstall": "node -e \"import('./ops/operations/handover.mjs').then((m) => m.trazerNaAtualizacao()).catch(() => {})\"",
     "test": "node --test",
-    "teste": "node ops/testes/rodar.mjs",
+    "teste": "node ops/tests/run.mjs",
     "skills:lint": "node ops/skills/lint.mjs",
-    "skills:teste": "node ops/skills/skills-qualidade.mjs --estatico",
-    "skills:teste:comportamental": "node ops/skills/skills-qualidade.mjs --comportamental",
-    "navegador:pc": "node --env-file=.env ops/operacao/navegador-pc.mjs",
-    "painel": "node --env-file=.env site/servidor/server.mjs",
-    "diagnostico": "node ops/operacao/diagnostico.mjs"
+    "skills:teste": "node ops/skills/skills-quality.mjs --estatico",
+    "skills:teste:comportamental": "node ops/skills/skills-quality.mjs --comportamental",
+    "navegador:pc": "node --env-file=.env ops/operations/browser-pc.mjs",
+    "painel": "node --env-file=.env site/server/server.mjs",
+    "diagnostico": "node ops/operations/diagnostics.mjs"
   },
   "dependencies": {
     "@playwright/mcp": "0.0.83",

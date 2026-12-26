@@ -11,7 +11,7 @@ escolheu outra). Rode tudo de dentro de `<motor>`.
 ## Antes de começar: regras
 
 - Nunca digite, leia, peça na conversa nem imprima uma senha, uma chave ou um token.
-- Nunca edite o `.env` do workspace e nunca mostre o conteúdo dele. Quem escreve nele são o instalador e o `modelos.mjs chave`.
+- Nunca edite o `.env` do workspace e nunca mostre o conteúdo dele. Quem escreve nele são o instalador e o `models.mjs chave`.
 - Nunca rode `sudo` você mesmo: ele pede a senha do sistema. Todo comando com `sudo` vai para o terminal da pessoa.
 - Como administrador, só o instalador de um pré-requisito (seção 2) que a pessoa aprovou.
 - Nunca mexa em `~/.openclaw` (o OpenClaw padrão), em outra pasta `~/.openclaw-*` nem num `openclaw` instalado no sistema.
@@ -23,9 +23,9 @@ escolheu outra). Rode tudo de dentro de `<motor>`.
 
 Estes pedem senha, chave, login ou confirmação digitada, sem eco:
 - `gh auth login` (seção 3);
-- `node ops/operacao/instalar.mjs senha` (seção 5);
-- `node ops/agente/modelos.mjs chave ...` (seção 6);
-- `node ops/operacao/instalar.mjs --desinstalar --apagar-dados` (seção 9);
+- `node ops/operations/install.mjs senha` (seção 5);
+- `node ops/agent/models.mjs chave ...` (seção 6);
+- `node ops/operations/install.mjs --desinstalar --apagar-dados` (seção 9);
 - todo comando com `sudo` (seção 2).
 
 Para esses, peça à pessoa para abrir um terminal dela (PowerShell ou Windows Terminal no Windows; Terminal no macOS e no
@@ -57,9 +57,9 @@ Get-ChildItem Env:BRAIN_* | Select-Object -ExpandProperty Name
 env | cut -d= -f1 | grep '^BRAIN_'
 ```
 
-O instalador as ignora; `servico.mjs`, `diagnostico.mjs` e `modelos.mjs`, não. Por isso:
-- passe sempre `--raiz "<workspace>"` ao `servico.mjs` e ao `diagnostico.mjs`;
-- se apareceu `BRAIN_WORKSPACE` ou `BRAIN_RAIZ`, a pessoa tira as duas no terminal dela antes do `modelos.mjs chave`:
+O instalador as ignora; `service.mjs`, `diagnostics.mjs` e `models.mjs`, não. Por isso:
+- passe sempre `--raiz "<workspace>"` ao `service.mjs` e ao `diagnostics.mjs`;
+- se apareceu `BRAIN_WORKSPACE` ou `BRAIN_RAIZ`, a pessoa tira as duas no terminal dela antes do `models.mjs chave`:
   `Remove-Item Env:BRAIN_WORKSPACE, Env:BRAIN_RAIZ -ErrorAction SilentlyContinue` no PowerShell,
   `unset BRAIN_WORKSPACE BRAIN_RAIZ` no bash. Vale só para aquele terminal.
 
@@ -164,13 +164,13 @@ npm ci
 - `--detach does not take a path argument 'estavel'` ou `pathspec 'estavel' did not match`: falta a tag da versão estável. Rode
   `git fetch origin tag estavel` e repita. Se continuar (`couldn't find remote ref`), o repositório ainda não tem versão
   estável: pare e avise a pessoa. Não siga pela `main`: o `--atualizar` só anda até essa tag.
-- Depois do checkout não existe `ops/operacao/instalar.mjs`: a versão estável é de antes do instalador. Pare: a pessoa
+- Depois do checkout não existe `ops/operations/install.mjs`: a versão estável é de antes do instalador. Pare: a pessoa
   pede a quem a convidou uma versão estável nova.
 
 ## 4. Instalar
 
 ```bash
-node ops/operacao/instalar.mjs
+node ops/operations/install.mjs
 ```
 
 - `--workspace <pasta>`: onde ficam os dados. Padrão: a da última vez neste motor, senão `~/brain`.
@@ -204,11 +204,11 @@ continue, não pare por elas.
 `banco` está na lista, confira o Docker. Para ver o que falta, estes dois, que não imprimem valores:
 
 ```bash
-node ops/operacao/servico.mjs estado --raiz "<workspace>"
-node ops/operacao/diagnostico.mjs --raiz "<workspace>"
+node ops/operations/service.mjs estado --raiz "<workspace>"
+node ops/operations/diagnostics.mjs --raiz "<workspace>"
 ```
 
-O `diagnostico.mjs` numa instalação local lê o `.env` do workspace e mostra só nomes, nunca valores, e não cobra nada
+O `diagnostics.mjs` numa instalação local lê o `.env` do workspace e mostra só nomes, nunca valores, e não cobra nada
 da VPS (Telegram, backup, alerta, DeepSeek, Groq). Sem modelo conectado sai `aviso: modelo: Conecte um modelo...`: é
 normal até a seção 6, e não impede o `pronto`. `pendente` ou `erro` em `OPENCLAW_GATEWAY_TOKEN`, `BRAIN_DB_URL`,
 `openclaw-runtime` ou `banco` é real: rode o instalador de novo. Não peça à pessoa chave de Telegram, DeepSeek ou Groq.
@@ -223,7 +223,7 @@ o conteúdo na conversa: ela conta o que viu, ou manda a quem a convidou.
 - `já existe um banco revy-banco, de uma instalação anterior, e este workspace não tem a senha dele`: pare. A pessoa
   decide: ou ela mesma põe a senha antiga no `.env`, ou apaga os dados antigos com os comandos `docker` da mensagem.
   Apagar não tem volta.
-- `o OpenClaw deste motor está ... rode node ops/operacao/instalar.mjs --atualizar`: os serviços rodam com outra versão.
+- `o OpenClaw deste motor está ... rode node ops/operations/install.mjs --atualizar`: os serviços rodam com outra versão.
   Conte à pessoa e, com o "pode", siga a seção 8.
 
 Docker fechado, rede ou antivírus segurando a pasta `runtime`: a mensagem diz; resolva e rode de novo. Qualquer outra
@@ -237,7 +237,7 @@ ou um OpenClaw seu em `~/.openclaw-revy`:
 
 1. Antes de instalar nele, crie `<workspace>/config/cliente.json` com este conteúdo inteiro.
 2. Troque `ana` e `Ana` por um nome da pessoa: letras minúsculas, números e hífen, começando por letra.
-3. Rode `node ops/operacao/instalar.mjs --workspace "<workspace>"`.
+3. Rode `node ops/operations/install.mjs --workspace "<workspace>"`.
 
 ```json
 {
@@ -254,7 +254,7 @@ ou um OpenClaw seu em `~/.openclaw-revy`:
   "terminal": false,
   "ocultar": ["tela", "whatsapp", "telegram"],
   "esteira": { "donosMain": [], "orgsBarradas": [], "qaBarrado": [] },
-  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true }
+  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true }
 }
 ```
 
@@ -268,7 +268,7 @@ ou um OpenClaw seu em `~/.openclaw-revy`:
 Com o código `11`, pare. A pessoa roda, no terminal dela:
 
 ```bash
-node ops/operacao/instalar.mjs senha
+node ops/operations/install.mjs senha
 ```
 
 - Pede `Senha nova de <dono> (mínimo 10 caracteres):` e `De novo:`. Nada aparece na tela.
@@ -277,7 +277,7 @@ node ops/operacao/instalar.mjs senha
   de novo.
 - `sem terminal: ...` (código 2): rodou pelo `!` ou por pipe. Nada foi gravado.
 
-Quando ela avisar, rode o instalador de novo (`node ops/operacao/instalar.mjs`). Agora ele registra os serviços, espera o
+Quando ela avisar, rode o instalador de novo (`node ops/operations/install.mjs`). Agora ele registra os serviços, espera o
 gateway e termina com `pronto: painel em ...` e uma linha "Conecte um modelo".
 
 ## 6. Conectar um modelo
@@ -286,15 +286,15 @@ Sem modelo, o painel abre, mas o agente não responde. A pessoa roda um destes, 
 `chave deepseek`, para a chave direta do DeepSeek):
 
 ```bash
-node ops/agente/modelos.mjs chave opencode-go    # DeepSeek pelo OpenCode Go (assinatura no opencode.ai)
-node ops/agente/modelos.mjs chave anthropic      # Claude pela chave da API da Anthropic (console.anthropic.com)
+node ops/agent/models.mjs chave opencode-go    # DeepSeek pelo OpenCode Go (assinatura no opencode.ai)
+node ops/agent/models.mjs chave anthropic      # Claude pela chave da API da Anthropic (console.anthropic.com)
 ```
 
 - Pede a chave, que não aparece na tela.
 - Deu certo: `chave gravada no .env (<VARIAVEL>); modelo padrão: <modelo>; gateway e painel reiniciados`. O gateway leva até uns 30 segundos para responder depois dessa linha: não reinicie de novo; confira com os comandos do código `13` (seção 4).
 - `a chave tem caracteres que não esperava; confira e cole de novo`: ela copia de novo, sem espaço nem aspas.
 - `a chave está salva, mas não reiniciou: <nomes>. Rode: ...`: você roda
-  `node ops/operacao/servico.mjs reiniciar <nomes> --raiz "<workspace>"`.
+  `node ops/operations/service.mjs reiniciar <nomes> --raiz "<workspace>"`.
 - `sem terminal: ...` (código 2) ou `cancelado` (código 130): como na seção 5.
 
 ## 7. Abrir o painel
@@ -307,7 +307,7 @@ com esse usuário e a senha dela. Você não entra por ela. Para conferir depois
 Só quando a pessoa pedir.
 
 ```bash
-node ops/operacao/instalar.mjs --atualizar
+node ops/operations/install.mjs --atualizar
 ```
 
 Busca a tag `estavel`, roda `git checkout --detach estavel` no motor (nunca `git pull`), `npm ci`, o OpenClaw da versão
@@ -320,11 +320,11 @@ fica fora do ar uns minutos) e os religa no fim, dando certo ou não. Sai com 0 
 | `não atualizei: sem-remoto` ou `não atualizei: pausado` | Pare e conte à pessoa. |
 | `não atualizei: espera-o-git-sync` | Um arquivo do motor foi editado. Rode `git status` e mostre à pessoa. Não descarte a mudança sem ela. |
 | `... a atualização parou: <motivo>. ...` | Resolva o motivo e rode `--atualizar` de novo. |
-| `... Rode: node ops/operacao/servico.mjs ...` | Rode o comando da mensagem com `--raiz "<workspace>"`. |
+| `... Rode: node ops/operations/service.mjs ...` | Rode o comando da mensagem com `--raiz "<workspace>"`. |
 | `esta instalação foi desinstalada ...` ou `serviços: nenhum registrado, ...` | Rode o instalador (seção 4). |
 
 **Se o terminal fechou no meio** (janela fechada, processo morto, computador desligado): rode
-`node ops/operacao/instalar.mjs --atualizar` de novo. Ele sabe que parou no meio, termina a troca e religa os serviços,
+`node ops/operations/install.mjs --atualizar` de novo. Ele sabe que parou no meio, termina a troca e religa os serviços,
 mesmo sem internet. Até lá os serviços podem estar parados. Não apague à mão `runtime`, `runtime.novo`, `runtime.velho`
 nem `estado/` dentro do motor.
 
@@ -333,7 +333,7 @@ nem `estado/` dentro do motor.
 Só quando a pessoa pedir.
 
 ```bash
-node ops/operacao/instalar.mjs --desinstalar
+node ops/operations/install.mjs --desinstalar
 ```
 
 Tira os cinco serviços, apaga `~/.openclaw-revy` e para o banco. Isso apaga as sessões do gateway e, quando o ChatGPT
@@ -343,7 +343,7 @@ no Postgres e não se perdem. Para voltar a usar, rode o instalador.
 Para apagar os dados também, a pessoa roda, no terminal dela:
 
 ```bash
-node ops/operacao/instalar.mjs --desinstalar --apagar-dados
+node ops/operations/install.mjs --desinstalar --apagar-dados
 ```
 
 Ele lista o que vai sumir e só apaga se ela digitar `apagar`. Sem terminal sai com `2`; com Ctrl-C, `130`; nos dois nada foi apagado. Some o workspace, o volume do banco (todas as conversas do
@@ -364,12 +364,12 @@ lugar (pendrive, pasta de nuvem), ponha `BACKUP_DESTINO=<pasta que já existe>` 
 Conte à pessoa duas coisas: os backups estão no mesmo disco, então ela precisa copiar os `.gbb` para fora de vez em quando; e eles
 só abrem com a `BACKUP_CHAVE` do `.env`, que ela guarda em outro lugar. Você não lê nem mostra essa chave.
 
-Um agora, sem esperar (troca o de hoje, se já existe): `node ops/operacao/servico.mjs rodar backup --raiz "<workspace>"`.
+Um agora, sem esperar (troca o de hoje, se já existe): `node ops/operations/service.mjs rodar backup --raiz "<workspace>"`.
 O resultado fica em `<workspace>/.git/brain-servico-backup.log`.
 
 Para abrir um backup numa pasta vazia, a pessoa põe a chave na variável `BACKUP_CHAVE` do terminal dela e roda
-`node ops/operacao/backup.mjs restaurar <arquivo.gbb> <pasta vazia>`. Saem ali o workspace, o perfil do OpenClaw e
-`brain-banco.dump`. Não copie por cima de uma instalação de pé: o começo de `ops/operacao/backup.mjs` diz a ordem.
+`node ops/operations/backup.mjs restaurar <arquivo.gbb> <pasta vazia>`. Saem ali o workspace, o perfil do OpenClaw e
+`brain-banco.dump`. Não copie por cima de uma instalação de pé: o começo de `ops/operations/backup.mjs` diz a ordem.
 
 ## 11. Avisos
 
@@ -377,7 +377,7 @@ Conte à pessoa antes de terminar:
 
 - **`terminal: true`** no `<workspace>/config/cliente.json` (workspace novo nasce com `false`) dá ao dono, pelo agente, um shell nesta máquina
   sem pedir o "sim": o agente roda comandos e lê qualquer arquivo que o usuário lê. Para ligar, ponha
-  `"terminal": true` nesse arquivo (o Claude Code do chat também depende dele) e rode `node ops/operacao/servico.mjs reiniciar gateway painel --raiz "<workspace>"`.
+  `"terminal": true` nesse arquivo (o Claude Code do chat também depende dele) e rode `node ops/operations/service.mjs reiniciar gateway painel --raiz "<workspace>"`.
 - **Gemini** (quando entrar): no plano grátis do AI Studio, o Google pode usar os dados para treinar os modelos dele.
 
 ## 12. Sem terminal: o app Revy Agents

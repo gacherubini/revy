@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTINUE_O_TRABALHO, NADA_A_FAZER, OUVIU_NO_MEIO_GATEWAY, paraContinuar, soNadaAFazer } from './midturn.mjs';
+
+test('paraContinuar: only those read after last tool, once each', () => {
+  // Production, 21 Dec 2026: skipped tool, read one, text-only answer and end.
+  const itens = [{ tipo: 'passo', id: 'p1' }, { tipo: 'lida', id: 'a' }, { tipo: 'texto', texto: 'Nada ainda.' }];
+  assert.deepEqual(paraContinuar(itens), ['a']);
+  assert.deepEqual(paraContinuar(itens, new Set(['a'])), [], 'a continuação dessa já rodou');
+  assert.deepEqual(paraContinuar([{ tipo: 'lida', id: 'a' }, { tipo: 'texto', texto: 'Li 0.' }, { tipo: 'passo', id: 'p2' }]), [], 'seguiu sozinho: chamou ferramenta depois de ler');
+  assert.deepEqual(paraContinuar([{ tipo: 'passo' }]), []);
+  assert.deepEqual(paraContinuar(null), []);
+  assert.deepEqual(paraContinuar([{ tipo: 'lida', id: 'a' }, { tipo: 'passo' }, { tipo: 'lida', id: 'b' }, { tipo: 'lida', id: 'c' }]), ['b', 'c']);
+});
+
+test('soNadaAFazer: marker with punctuation or bold; any other answer no', () => {
+  for (const x of [NADA_A_FAZER, '(nada a fazer).', ' **(Nada a fazer)** ', '`(nada a fazer)`', '(nada a fazer)!']) assert.equal(soNadaAFazer(x), true, x);
+  for (const x of ['', null, 'nada', 'Li os sete. (nada a fazer)', '(nada a fazer) — já li tudo']) assert.equal(soNadaAFazer(x), false, String(x));
+});
+
+test('notes: continuation says marker; gateway one asks answer and tool in same output', () => {
+  assert.ok(CONTINUE_O_TRABALHO.startsWith('[Painel: você respondeu ao dono. Agora siga o trabalho que ele tinha pedido antes'));
+  assert.ok(CONTINUE_O_TRABALHO.includes(`responda só: ${NADA_A_FAZER}.]`));
+  assert.match(OUVIU_NO_MEIO_GATEWAY, /Na mesma saída, logo depois desse texto, já chame a próxima ferramenta/);
+});

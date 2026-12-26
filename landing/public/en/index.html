@@ -26,7 +26,7 @@
 
 <div class="palco">
   <header class="topo">
-    <a class="marca" href="#inicio" aria-label="Revy Agents, home"><img src="../assets/logo/revy-logo-preto.svg" alt="" width="88" height="32"><b>agents</b></a>
+    <a class="marca" href="#inicio" aria-label="Revy Agents, home"><img src="../assets/logo/revy-logo-black.svg" alt="" width="88" height="32"><b>agents</b></a>
     <nav aria-label="Sections">
       <a href="#demo">Demo</a><a href="#empresas">Business</a><a href="#fabrica">Software factory</a><a href="#faz">Features</a><a href="#comparar">Compare</a><a href="#perguntas">FAQ</a>
     </nav>
@@ -88,7 +88,7 @@
         <div class="liberados" id="liberados"></div>
         <dl id="regras" aria-live="polite"></dl>
       </div>
-      <div class="mais"><p>And a face for every other area. Pick the character and say what it does.</p><ul><li class="cor-saude"><img src="../assets/turma/saude.webp" alt="" loading="lazy" width="320" height="320">Nutrition</li><li class="cor-medico"><img src="../assets/turma/medico.webp" alt="" loading="lazy" width="320" height="320">Clinic</li><li class="cor-advogado"><img src="../assets/turma/advogado.webp" alt="" loading="lazy" width="320" height="320">Legal</li><li class="cor-professor"><img src="../assets/turma/professor.webp" alt="" loading="lazy" width="320" height="320">Classes</li><li class="cor-chef"><img src="../assets/turma/chef.webp" alt="" loading="lazy" width="320" height="320">Kitchen</li><li class="cor-designer"><img src="../assets/turma/designer.webp" alt="" loading="lazy" width="320" height="320">Design</li><li class="cor-viagem"><img src="../assets/turma/viagem.webp" alt="" loading="lazy" width="320" height="320">Travel</li><li class="cor-dados"><img src="../assets/turma/dados.webp" alt="" loading="lazy" width="320" height="320">Data</li><li class="cor-economias"><img src="../assets/turma/economias.webp" alt="" loading="lazy" width="320" height="320">Costs</li></ul></div>
+      <div class="mais"><p>And a face for every other area. Pick the character and say what it does.</p><ul><li class="cor-saude"><img src="../assets/team/saude.webp" alt="" loading="lazy" width="320" height="320">Nutrition</li><li class="cor-medico"><img src="../assets/team/medico.webp" alt="" loading="lazy" width="320" height="320">Clinic</li><li class="cor-advogado"><img src="../assets/team/advogado.webp" alt="" loading="lazy" width="320" height="320">Legal</li><li class="cor-professor"><img src="../assets/team/professor.webp" alt="" loading="lazy" width="320" height="320">Classes</li><li class="cor-chef"><img src="../assets/team/chef.webp" alt="" loading="lazy" width="320" height="320">Kitchen</li><li class="cor-designer"><img src="../assets/team/designer.webp" alt="" loading="lazy" width="320" height="320">Design</li><li class="cor-viagem"><img src="../assets/team/viagem.webp" alt="" loading="lazy" width="320" height="320">Travel</li><li class="cor-dados"><img src="../assets/team/dados.webp" alt="" loading="lazy" width="320" height="320">Data</li><li class="cor-economias"><img src="../assets/team/economias.webp" alt="" loading="lazy" width="320" height="320">Costs</li></ul></div>
       <ul>
         <li><b>Separate by person</b>One person's chats and memory don't show up for anyone else.</li>
         <li><b>Personal stays personal</b>An account marked “Only mine” never reaches the team, not even through an agent.</li>
@@ -102,11 +102,21 @@
     <div class="oficina">
       <div class="dizer">
         <h2>Your software factory</h2>
-        <p>One agent orchestrates and a team takes your request to a PR. You approve the plan and decide on the merge.</p>
+        <p>One agent orchestrates and a team takes your request to a PR.</p>
       </div>
-      <p class="encomenda" id="encomenda"></p>
-      <div class="linha" id="linha" role="group" aria-label="Steps"></div>
-      <div class="peca" id="peca"></div>
+      <div class="cartaz">
+        <ol>
+          <li class="sua"><b>You ask</b><q>I want a new look on every screen</q></li>
+          <li class="azul"><b>PM plans</b><img src="../assets/team/carreira.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="mostarda"><b>Designer draws</b><img src="../assets/team/ideias.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="sua"><b>You approve</b><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>Approve</span></li>
+          <li class="laranja"><b>Dev builds</b><img src="../assets/team/trabalho.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="roxo"><b>Reviewer checks</b><img src="../assets/team/prospeccao.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="verde"><b>QA tests</b><img src="../assets/team/vendas.webp" alt="" loading="lazy" width="512" height="512"></li>
+          <li class="sua"><b>You merge</b><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>Merge</span></li>
+        </ol>
+        <p class="volta"><svg viewBox="0 0 1000 24" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><path d="M999 12H2M7 4 2 12l5 8"/></svg>Found a problem? Back to Dev</p>
+      </div>
       <div class="obra">
         <div><h3>Every task on the board</h3><p>See who has it, what’s left and what is waiting for you.</p></div>
         <div class="colunas" id="colunas" role="group" aria-label="Task board"></div>
@@ -118,11 +128,10 @@
       </figure>
       <figure class="caso">
         <figcaption><h3>A sales CRM, from request to use</h3><p>Staged in the Revy Agents interface, with sample data and the waits sped up. The CRM at the end is the one the Developer built.</p></figcaption>
-        <div class="tela-caso"><video id="caso" src="../assets/caso-crm-v2-en.mp4" poster="../assets/caso-crm-v2-en.webp" data-cel="../assets/caso-crm-v2-en-cel" width="1280" height="800" muted loop playsinline preload="none" aria-label="A sales CRM requested in the Developer chat, the task going through the team and the CRM in use"></video><button type="button" class="ouvir" id="caso-som" aria-pressed="false" hidden></button><button type="button" class="ver" id="caso-ver" hidden></button></div>
+        <div class="tela-caso"><video id="caso" src="../assets/case-crm-v2-en.mp4" poster="../assets/case-crm-v2-en.webp" data-cel="../assets/case-crm-v2-en-phone" width="1280" height="800" muted loop playsinline preload="none" aria-label="A sales CRM requested in the Developer chat, the task going through the team and the CRM in use"></video><button type="button" class="ouvir" id="caso-som" aria-pressed="false" hidden></button><button type="button" class="ver" id="caso-ver" hidden></button></div>
         <div class="capitulos" id="caso-capitulos" role="group" aria-label="Jump to"><button type="button" data-t="0">You ask</button><button type="button" data-t="4">The plan</button><button type="button" data-t="10">The team works</button><button type="button" data-t="28">Open the app</button></div>
       </figure>
       <ul>
-        <li><b>Didn’t pass? It goes back</b>What testing or review finds goes back to the Dev to fix, before it reaches you.</li>
         <li><b>In your repository</b>It works on a branch of any GitHub repository you can write to.</li>
         <li><b>On the plan you already pay for</b>It uses your Claude Pro or Max, on your computer or server.</li>
       </ul>
@@ -136,11 +145,11 @@
       <article class="bloco sim cor-revy">
         <div><h3>They do it, you follow along</h3><p>Routines and software run on their own. In chat, turn on “Acts on its own” for the agents you trust. It all stays on record.</p></div>
         <ol class="feitos" id="feitos"></ol>
-        <img src="../assets/turma/revy.webp" alt="" loading="lazy" width="512" height="512">
+        <img src="../assets/team/revy.webp" alt="" loading="lazy" width="512" height="512">
       </article>
       <article class="bloco juntos cor-prospeccao">
         <h3>Agents call on each other</h3><p>Each has its own job, accounts and memory. When they need to, they ask each other for help.</p>
-        <div class="dupla"><img src="../assets/turma/prospeccao.webp" alt="" loading="lazy" width="512" height="512"><p class="fala">I found 12 shops. Can you write to them?</p><p class="fala dir">On it.</p><img src="../assets/turma/atendimento.webp" alt="" loading="lazy" width="512" height="512"></div>
+        <div class="dupla"><img src="../assets/team/prospeccao.webp" alt="" loading="lazy" width="512" height="512"><p class="fala">I found 12 shops. Can you write to them?</p><p class="fala dir">On it.</p><img src="../assets/team/atendimento.webp" alt="" loading="lazy" width="512" height="512"></div>
       </article>
       <article class="bloco rotinas cor-agenda">
         <h3>Works while you sleep</h3><p>“Every day at 8, sum up my email.” You write it just like that.</p>
@@ -171,10 +180,10 @@ No customer replies on Sundays.</pre>
     <div class="grade3">
       <article class="cor-atendimento"><svg viewBox="2 1.8 20.5 20.5" aria-hidden="true"><path d="M2 4.6 10.6 3.4v8.1H2zM11.7 3.2 22 1.8v9.7H11.7zM2 12.6h8.6v8.1L2 19.5zM11.7 12.6H22v9.7l-10.3-1.4z"/></svg>
         <h3>Windows</h3><p>Windows 10 or newer, 64-bit. Everything runs on your computer.</p>
-        <a class="botao" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.0/Revy-0.4.0-instalador.exe">Download for Windows</a></article>
+        <a class="botao" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.1/Revy-0.4.1-instalador.exe">Download for Windows</a></article>
       <article class="cor-prospeccao"><svg viewBox="3.9 2.8 18.9 18.9" aria-hidden="true"><path d="M16.6 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.8 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.1 1.2 9.5.8 1.1 1.7 2.4 3 2.4 1.200 0 1.700-.8 3.100-.8 1.500 0 1.900.8 3.200.8s2.100-1.200 2.900-2.300c.9-1.300 1.300-2.600 1.300-2.700 0 0-2.800-1-2.800-4zM14.300 5.800c.6-.8 1.100-1.900 1-3-.9 0-2.100.6-2.800 1.400-.6.7-1.100 1.800-1 2.900 1.100.1 2.100-.5 2.800-1.300z"/></svg>
         <h3>Mac</h3><p>Apple chip or Intel. Everything runs on your computer.</p>
-        <div class="dois"><a class="botao" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.0/Revy-0.4.0-arm64-mac.dmg">Apple silicon</a><a class="botao claro" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.0/Revy-0.4.0-x64-mac.dmg">Intel</a></div></article>
+        <div class="dois"><a class="botao" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.1/Revy-0.4.1-arm64-mac.dmg">Apple silicon</a><a class="botao claro" href="https://github.com/gacherubini/revy-releases/releases/download/v0.4.1/Revy-0.4.1-x64-mac.dmg">Intel</a></div></article>
       <article class="cor-financas"><svg viewBox="3 3 18 18" aria-hidden="true"><path d="M3 3h18v7H3zm0 11h18v7H3zM6 5.700v1.600h2V5.700zm0 11v1.600h2v-1.600zM11 5.700v1.600h7V5.700zm0 11v1.600h7v-1.600z" fill-rule="evenodd"/></svg>
         <h3>Server or Linux</h3><p>With Docker, on any machine. Opens in the browser on your computer or phone.</p>
         <button class="botao" id="copiar" type="button">Copy the command</button></article>
@@ -201,7 +210,7 @@ No customer replies on Sundays.</pre>
   <div class="turma" id="turma" aria-hidden="true"></div>
 </section>
 <footer>
-  <img src="../assets/logo/revy-logo-preto.svg" alt="Revy Agents" width="77" height="28">
+  <img src="../assets/logo/revy-logo-black.svg" alt="Revy Agents" width="77" height="28">
   <nav aria-label="Footer"><a href="https://github.com/gacherubini/revy-agents">GitHub</a><a href="https://github.com/gacherubini/revy-agents/discussions">Discussions</a><a href="https://x.com/revyagents">X</a><a href="https://github.com/gacherubini/revy-releases/releases">Releases</a><a href="#empresas">Business</a><a href="#comparar">Compare</a><a href="https://github.com/gacherubini/revy-agents/blob/main/PRIVACY.md">Privacy</a><a href="/" hreflang="pt-BR" lang="pt-BR">Português</a></nav>
 </footer>
 <script type="module" src="../js/site.js"></script>

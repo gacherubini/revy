@@ -1,0 +1,45 @@
+// App ticket, end to end: app opens real dashboard as on person computer (supervisor → service.mjs →
+// dashboard, with a process in middle) and enters only with what comes from own memory. Who talks to dashboard over HTTP, reads workspace or
+// sees process command lines finds nothing to enter with.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { definirVariavel } from "../../ops/common/env-file.mjs";
+import { primeiraLivre } from "../../ops/common/ports.mjs";
+import { abrirServico, matarArvore, novoBilhete, rodarTarefa } from "./local-mode.mjs";
+import { ambienteDosServicos } from "./local-logic.mjs";
+import { entrarComBilhete } from "./session.mjs";
+import { criarSupervisor } from "./supervisor.mjs";
+
+const MOTOR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+test("app enters with ticket, no password; again with same, or without, nobody enters", { skip: process.platform !== "win32" && "o modo local do app é do Windows", timeout: 120_000 }, async (t) => {
+  const casa = mkdtempSync(join(tmpdir(), "revy-bilhete-")), ws = join(casa, "Revy"), porta = await primeiraLivre(42000 + Math.floor(Math.random() * 8000));
+  const env = { ...ambienteDosServicos({ ...process.env, HOME: casa, USERPROFILE: casa }, { node: process.execPath, motor: MOTOR, workspace: ws, mingit: join(casa, "mingit"), runtime: join(casa, "runtime"), claude: "", bin: casa }), BRAIN_BASH: "bash" };
+  await rodarTarefa("workspace", { motor: MOTOR, workspace: ws, nome: "Ana Souza", email: "ana@exemplo.com" }, { node: process.execPath, env });
+  definirVariavel(ws, "PAINEL_PORT", String(porta));
+  const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }], iniciar: (nome) => abrirServico(nome, { node: process.execPath, motor: MOTOR, workspace: ws, env }), matar: matarArvore });
+  t.after(async () => { await s.desligar(); rmSync(casa, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
+  s.ligar();
+  const origem = `http://127.0.0.1:${porta}`, noAr = async () => { for (let i = 0; i < 200; i++) { try { if ((await fetch(`${origem}/saude`)).ok) return; } catch { /* subindo */ } await new Promise((r) => setTimeout(r, 200)); } throw new Error(readFileSync(join(ws, ".git", "brain-servico-painel.log"), "utf8").slice(-800)); };
+  await noAr();
+
+  const bilhete = novoBilhete(s), cookies = await entrarComBilhete(origem, bilhete), cookie = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+  const perfil = await (await fetch(`${origem}/api/perfil`, { headers: { cookie } })).json();
+  assert.equal(perfil.id, "ana-souza"); assert.equal(perfil.semSenha, true);
+  await assert.rejects(entrarComBilhete(origem, bilhete, { vezes: 2, pausaMs: 10 }), /respondeu 401/);
+  // A ticket invented by someone on same machine.
+  await assert.rejects(entrarComBilhete(origem, novoBilhete(null), { vezes: 2, pausaMs: 10 }), /respondeu 401/);
+  assert.equal((await fetch(`${origem}/api/perfil`)).status, 401);
+  // Unused ticket is in no workspace file nor dashboard log.
+  const solto = novoBilhete(s);
+  for (const e of readdirSync(ws, { recursive: true, withFileTypes: true })) if (e.isFile() && !e.parentPath.includes("objects")) assert.ok(!readFileSync(join(e.parentPath, e.name), "latin1").includes(solto), e.name);
+  // Entering again removes old session; dashboard falling and returning keeps receiving.
+  const nova = await entrarComBilhete(origem, solto, { cookie }); assert.ok(nova.length);
+  assert.equal((await fetch(`${origem}/api/perfil`, { headers: { cookie } })).status, 401);
+  await s.reiniciar("painel"); await new Promise((r) => setTimeout(r, 300)); await noAr();
+  assert.ok((await entrarComBilhete(origem, novoBilhete(s))).length);
+});

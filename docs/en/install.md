@@ -9,12 +9,12 @@ The easiest way to try Revy is Docker: see [docker.md](docker.md). This guide in
 In the commands, `<motor>` is the folder of the clone (`revy-agents`) and `<workspace>` is the data folder (`~/brain`, if
 nobody chose another). Run everything from inside `<motor>`. The installer prints in the installation's
 language, English unless `REVY_IDIOMA=pt`; the messages quoted here are the English ones. Commands and options keep their
-Portuguese names (`senha` is password, `atualizar` is update), and so does the output of `diagnostico.mjs`.
+Portuguese names (`senha` is password, `atualizar` is update), and so does the output of `diagnostics.mjs`.
 
 ## Before you start: rules
 
 - Never type, read, ask for in the chat or print a password, a key or a token.
-- Never edit the workspace's `.env` and never show what is in it. Only the installer and `modelos.mjs chave` write to it.
+- Never edit the workspace's `.env` and never show what is in it. Only the installer and `models.mjs chave` write to it.
 - Never run `sudo` yourself: it asks for the system password. Every `sudo` command goes to the person's own terminal.
 - As administrator, only the installer of a prerequisite (section 2) that the person approved.
 - Never touch `~/.openclaw` (the default OpenClaw), another `~/.openclaw-*` folder or an `openclaw` installed on the system.
@@ -26,9 +26,9 @@ Portuguese names (`senha` is password, `atualizar` is update), and so does the o
 
 These ask for a password, a key, a login or a typed confirmation, without showing it:
 - `gh auth login` (section 3);
-- `node ops/operacao/instalar.mjs senha` (section 5);
-- `node ops/agente/modelos.mjs chave ...` (section 6);
-- `node ops/operacao/instalar.mjs --desinstalar --apagar-dados` (section 9);
+- `node ops/operations/install.mjs senha` (section 5);
+- `node ops/agent/models.mjs chave ...` (section 6);
+- `node ops/operations/install.mjs --desinstalar --apagar-dados` (section 9);
 - every command with `sudo` (section 2).
 
 For these, ask the person to open a terminal of their own (PowerShell or Windows Terminal on Windows; Terminal on macOS and
@@ -60,9 +60,9 @@ Get-ChildItem Env:BRAIN_* | Select-Object -ExpandProperty Name
 env | cut -d= -f1 | grep '^BRAIN_'
 ```
 
-The installer ignores them; `servico.mjs`, `diagnostico.mjs` and `modelos.mjs` don't. So:
-- always pass `--raiz "<workspace>"` to `servico.mjs` and `diagnostico.mjs`;
-- if `BRAIN_WORKSPACE` or `BRAIN_RAIZ` showed up, the person removes both in their terminal before `modelos.mjs chave`:
+The installer ignores them; `service.mjs`, `diagnostics.mjs` and `models.mjs` don't. So:
+- always pass `--raiz "<workspace>"` to `service.mjs` and `diagnostics.mjs`;
+- if `BRAIN_WORKSPACE` or `BRAIN_RAIZ` showed up, the person removes both in their terminal before `models.mjs chave`:
   `Remove-Item Env:BRAIN_WORKSPACE, Env:BRAIN_RAIZ -ErrorAction SilentlyContinue` in PowerShell,
   `unset BRAIN_WORKSPACE BRAIN_RAIZ` in bash. It only affects that terminal.
 
@@ -78,7 +78,7 @@ Revy is an AI agent that knows its owner, reads their systems and asks for a yes
 | OpenClaw's `revy` profile (the gateway's sessions) | `~/.openclaw-revy` |
 | The Postgres database, in Docker | container `revy-banco-banco-1`, volume `revy-banco_dados`, port 5434 or the next free one |
 | Services `revy-gateway`, `revy-painel`, `revy-timer`, `revy-timer-lento`, `revy-vigia` | Task Scheduler on Windows, launchd on macOS, the user's systemd on Linux |
-| Service `revy-whatsapp-pessoal`, registered but stopped | Only starts when the person connects their own WhatsApp in Connections ([whatsapp-pessoal.md](whatsapp-pessoal.md)) |
+| Service `revy-whatsapp-pessoal`, registered but stopped | Only starts when the person connects their own WhatsApp in Connections ([personal-whatsapp.md](personal-whatsapp.md)) |
 | The dashboard | `http://127.0.0.1:<port>` (8787 or the next free one), on this machine only |
 | The apps the Developer builds, when you press **Open the app** | the dashboard's port + 1, on this machine only; if it is taken, `PAINEL_APPS_PORT` in the workspace's `.env` |
 
@@ -168,13 +168,13 @@ npm ci
 - `--detach does not take a path argument 'estavel'` or `pathspec 'estavel' did not match`: the tag of the stable version is
   missing. Run `git fetch origin tag estavel` and repeat. If it goes on (`couldn't find remote ref`), the repository has no
   stable version yet: stop and tell the person. Don't go on from `main`: `--atualizar` only moves up to that tag.
-- After the checkout there is no `ops/operacao/instalar.mjs`: that stable version is older than the installer. Stop and tell
+- After the checkout there is no `ops/operations/install.mjs`: that stable version is older than the installer. Stop and tell
   the person.
 
 ## 4. Install
 
 ```bash
-node ops/operacao/instalar.mjs
+node ops/operations/install.mjs
 ```
 
 - `--workspace <folder>`: where the data lives. Default: the last one used with this engine, otherwise `~/brain`.
@@ -211,11 +211,11 @@ sentence and continue.
 database) is on the list, check Docker. To see what is missing, these two, which don't print values:
 
 ```bash
-node ops/operacao/servico.mjs estado --raiz "<workspace>"
-node ops/operacao/diagnostico.mjs --raiz "<workspace>"
+node ops/operations/service.mjs estado --raiz "<workspace>"
+node ops/operations/diagnostics.mjs --raiz "<workspace>"
 ```
 
-On a local installation `diagnostico.mjs` reads the workspace's `.env`, shows only names, never values, and doesn't ask for
+On a local installation `diagnostics.mjs` reads the workspace's `.env`, shows only names, never values, and doesn't ask for
 anything a server would need (Telegram, backup, alerts, DeepSeek, Groq). With no model connected it prints
 `aviso: modelo: Conecte um modelo...`: that's normal until section 6. `pendente` or `erro` on `OPENCLAW_GATEWAY_TOKEN`,
 `BRAIN_DB_URL`, `openclaw-runtime` or `banco` is real: run the installer again. Don't ask the person for Telegram, DeepSeek or
@@ -231,7 +231,7 @@ paste it in the chat: they tell you what they saw.
 - `there is already a database revy-banco, from an earlier installation, and this workspace does not have its password` (from
   an earlier installation and this workspace doesn't have its password): stop. The person decides: either they put the old
   password in `.env` themselves, or erase the old data with the `docker` commands in the message. Erasing can't be undone.
-- `this engine's OpenClaw is ... run node ops/operacao/instalar.mjs --atualizar`: the services run another version. Tell the
+- `this engine's OpenClaw is ... run node ops/operations/install.mjs --atualizar`: the services run another version. Tell the
   person and, with their go-ahead, follow section 8.
 
 Docker closed, network trouble or an antivirus holding the `runtime` folder: the message says so; fix it and run again. Any
@@ -245,7 +245,7 @@ person already has something of theirs in `~/.openclaw-revy`:
 
 1. Before installing, create `<workspace>/config/cliente.json` with this whole content.
 2. Replace `ana` and `Ana` with a name of theirs: lowercase letters, numbers and hyphens, starting with a letter.
-3. Run `node ops/operacao/instalar.mjs --workspace "<workspace>"`.
+3. Run `node ops/operations/install.mjs --workspace "<workspace>"`.
 
 ```json
 {
@@ -262,7 +262,7 @@ person already has something of theirs in `~/.openclaw-revy`:
   "terminal": false,
   "ocultar": ["tela", "whatsapp", "telegram"],
   "esteira": { "donosMain": [], "orgsBarradas": [], "qaBarrado": [] },
-  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true }
+  "modulos": { "pessoas": true, "memoriaProjetos": true, "entrevista": true, "promocaoMemoria": true, "contasClaude": true, "desenvolvedor": true, "rotinas": true, "telegramAgentes": true, "subagentes": true }
 }
 ```
 
@@ -276,7 +276,7 @@ person already has something of theirs in `~/.openclaw-revy`:
 At code `11`, stop. The person runs, in their terminal:
 
 ```bash
-node ops/operacao/instalar.mjs senha
+node ops/operations/install.mjs senha
 ```
 
 - It asks `New password for <owner> (at least 10 characters):` and `Again:`.
@@ -286,7 +286,7 @@ node ops/operacao/instalar.mjs senha
   `cancelled` (code 130): they run it again.
 - `no terminal: ...` (code 2): it was run through `!` or a pipe. Nothing was saved.
 
-When they tell you, run the installer again (`node ops/operacao/instalar.mjs`). Now it registers the services, waits for the
+When they tell you, run the installer again (`node ops/operations/install.mjs`). Now it registers the services, waits for the
 gateway and ends with `ready: dashboard at ...` and a "Connect a model" line.
 
 ## 6. Connect a model
@@ -295,8 +295,8 @@ Without a model, the dashboard opens but the agent doesn't answer. The person ru
 also `chave deepseek`, for a direct DeepSeek key):
 
 ```bash
-node ops/agente/modelos.mjs chave opencode-go    # DeepSeek through OpenCode Go (a subscription at opencode.ai)
-node ops/agente/modelos.mjs chave anthropic      # Claude through Anthropic's API key (console.anthropic.com)
+node ops/agent/models.mjs chave opencode-go    # DeepSeek through OpenCode Go (a subscription at opencode.ai)
+node ops/agent/models.mjs chave anthropic      # Claude through Anthropic's API key (console.anthropic.com)
 ```
 
 - It asks for the key, which doesn't show on the screen.
@@ -305,7 +305,7 @@ node ops/agente/modelos.mjs chave anthropic      # Claude through Anthropic's AP
 - `the key has unexpected characters; check it and paste it again`: they copy it again, with no spaces
   or quotes.
 - `the key is saved, but these didn't restart: <names>. Run: ...`: you run
-  `node ops/operacao/servico.mjs reiniciar <names> --raiz "<workspace>"`.
+  `node ops/operations/service.mjs reiniciar <names> --raiz "<workspace>"`.
 - `no terminal: ...` (code 2) or `cancelled` (code 130): as in section 5.
 
 ## 7. Open the dashboard
@@ -318,7 +318,7 @@ signs in with that user and their password. You don't sign in for them. To check
 Only when the person asks.
 
 ```bash
-node ops/operacao/instalar.mjs --atualizar
+node ops/operations/install.mjs --atualizar
 ```
 
 It fetches the `estavel` tag, runs `git checkout --detach estavel` on the engine (never `git pull`), `npm ci`, the fixed
@@ -332,11 +332,11 @@ with 0 or 1.
 | `not updated: sem-remoto` (no remote) or `not updated: pausado` (paused) | Stop and tell the person. |
 | `not updated: espera-o-git-sync` | An engine file was edited. Run `git status` and show the person. Don't discard the change without them. |
 | `... the update stopped: <reason>. ...` | Fix the reason and run `--atualizar` again. |
-| `... Run: node ops/operacao/servico.mjs ...` | Run the command in the message with `--raiz "<workspace>"`. |
+| `... Run: node ops/operations/service.mjs ...` | Run the command in the message with `--raiz "<workspace>"`. |
 | `this installation was uninstalled ...` or `services: none registered, ...` | Run the installer (section 4). |
 
 **If the terminal closed halfway** (window closed, process killed, computer off): run
-`node ops/operacao/instalar.mjs --atualizar` again. It knows it stopped halfway, finishes the switch and turns the services
+`node ops/operations/install.mjs --atualizar` again. It knows it stopped halfway, finishes the switch and turns the services
 back on, even offline. Until then the services may be stopped. Don't erase `runtime`, `runtime.novo`, `runtime.velho` or
 `estado/` inside the engine by hand.
 
@@ -345,7 +345,7 @@ back on, even offline. Until then the services may be stopped. Don't erase `runt
 Only when the person asks.
 
 ```bash
-node ops/operacao/instalar.mjs --desinstalar
+node ops/operations/install.mjs --desinstalar
 ```
 
 It removes the five services, erases `~/.openclaw-revy` and stops the database. That erases the gateway's sessions. The
@@ -355,7 +355,7 @@ lost. To use it again, run the installer.
 To erase the data too, the person runs, in their terminal:
 
 ```bash
-node ops/operacao/instalar.mjs --desinstalar --apagar-dados
+node ops/operations/install.mjs --desinstalar --apagar-dados
 ```
 
 It lists what will go and only erases if they type `apagar`. With no terminal it exits with `2`; with Ctrl-C, `130`; either way
@@ -378,12 +378,12 @@ cloud folder), set `BACKUP_DESTINO=<a folder that already exists>` in the worksp
 Tell the person two things: the backups are on the same disk, so they need to copy the `.gbb` files elsewhere now and then; and
 they only open with the `BACKUP_CHAVE` in `.env`, which they should keep somewhere else. Don't read or show that key.
 
-One right now (it replaces today's, if there is one): `node ops/operacao/servico.mjs rodar backup --raiz "<workspace>"`. The
+One right now (it replaces today's, if there is one): `node ops/operations/service.mjs rodar backup --raiz "<workspace>"`. The
 result is in `<workspace>/.git/brain-servico-backup.log`.
 
 To open a backup in an empty folder, the person puts the key in the `BACKUP_CHAVE` variable of their own terminal and runs
-`node ops/operacao/backup.mjs restaurar <file.gbb> <empty folder>`. Out come the workspace, the OpenClaw profile and
-`brain-banco.dump`. Don't copy them over a running installation: the top of `ops/operacao/backup.mjs` has the order.
+`node ops/operations/backup.mjs restaurar <file.gbb> <empty folder>`. Out come the workspace, the OpenClaw profile and
+`brain-banco.dump`. Don't copy them over a running installation: the top of `ops/operations/backup.mjs` has the order.
 
 ## 11. Heads-up
 
@@ -392,7 +392,7 @@ Tell the person before you finish:
 - **`terminal: true`** in `<workspace>/config/cliente.json` (a new workspace starts with `false`) gives the owner, through the
   agent, a shell on this machine without asking for a yes: the agent runs commands and reads any file the user can read. To turn
   it on, set `"terminal": true` in that file (Claude Code in the chat also depends on it) and run
-  `node ops/operacao/servico.mjs reiniciar gateway painel --raiz "<workspace>"`.
+  `node ops/operations/service.mjs reiniciar gateway painel --raiz "<workspace>"`.
 
 ## 12. No terminal: the Revy Agents app
 

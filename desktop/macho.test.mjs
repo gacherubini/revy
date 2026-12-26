@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { binariosEm, bibliotecasDe, lerMachO } from "./macho.mjs";
-import { assinarBinarios } from "./assinar-mac.mjs";
+import { assinarBinarios } from "./sign-mac.mjs";
 
-// Um Mach-O só com cabeçalho e as bibliotecas pedidas.
+// A Mach-O with header only and requested libraries.
 function machO(arch, dylibs = []) {
   const comandos = dylibs.map((d) => {
     const nome = Buffer.from(`${d}\0`), b = Buffer.alloc(24 + Math.ceil(nome.length / 8) * 8);
@@ -25,7 +25,7 @@ function fat(...fatias) {
   return Buffer.concat([c, ...fatias]);
 }
 
-test("lê a arquitetura e as bibliotecas, de uma fatia só ou de duas; o que não é Mach-O dá null", () => {
+test("reads architecture and libraries, one slice or two; non Mach-O gives null", () => {
   assert.deepEqual(lerMachO(machO("arm64", ["@rpath/liba.dylib", "/usr/lib/libSystem.B.dylib"])), [{ arch: "arm64", dylibs: ["@rpath/liba.dylib", "/usr/lib/libSystem.B.dylib"] }]);
   assert.deepEqual(lerMachO(fat(machO("x64"), machO("arm64"))).map((f) => f.arch), ["x64", "arm64"]);
   assert.equal(lerMachO(Buffer.from("#!/bin/sh\nexec outra coisa bem comprida aqui\n")), null);
@@ -33,7 +33,7 @@ test("lê a arquitetura e as bibliotecas, de uma fatia só ou de duas; o que nã
   assert.equal(lerMachO(java), null, "um .class do Java começa igual ao fat");
 });
 
-test("bibliotecas do Postgres: as diretas e as das bibliotecas, sem as do sistema; a que falta para a montagem", () => {
+test("Postgres libraries: direct and library ones, without system; missing one stops build", () => {
   const disco = { [join("bin", "postgres")]: machO("arm64", ["@rpath/libb.dylib", "/usr/lib/libpam.dylib"]), [join("lib", "libb.dylib")]: machO("arm64", ["@loader_path/liba.dylib"]), [join("lib", "liba.dylib")]: machO("arm64", ["@rpath/libb.dylib"]) };
   const ler = (p) => { if (!disco[p]) throw new Error("ENOENT"); return disco[p]; };
   assert.deepEqual(bibliotecasDe([join("bin", "postgres")], "lib", { ler }), ["liba.dylib", "libb.dylib"]);
@@ -41,7 +41,7 @@ test("bibliotecas do Postgres: as diretas e as das bibliotecas, sem as do sistem
   assert.throws(() => bibliotecasDe([join("bin", "postgres")], "lib", { ler }), /libb\.dylib precisa de liba\.dylib/);
 });
 
-test("assina só o binário sem assinatura válida, e o codesign que falha para a montagem", (t) => {
+test("signs only binary without valid signature, failing codesign stops build", (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "macho-"));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(pasta, "sub"));

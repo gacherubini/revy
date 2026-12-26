@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prazoDoPedido, rotulosDoPedido } from './request-labels.mjs';
+
+test('rotulosDoPedido: review request asks Send and Discard; others stay Accept and Refuse', () => {
+  assert.deepEqual(rotulosDoPedido({ tipo: 'review' }), { sim: 'Enviar', nao: 'Descartar' });
+  assert.deepEqual(rotulosDoPedido({ tipo: 'atrasados' }), { sim: 'Aceitar', nao: 'Recusar' });
+  assert.deepEqual(rotulosDoPedido({ tipo: null }), { sim: 'Aceitar', nao: 'Recusar' });
+  assert.deepEqual(rotulosDoPedido({}), { sim: 'Aceitar', nao: 'Recusar' });
+  assert.deepEqual(rotulosDoPedido(), { sim: 'Aceitar', nao: 'Recusar' });
+});
+
+test('prazoDoPedido: above 48 h in days, above 90 min in hours, rest in minutes', () => {
+  const agora = Date.UTC(2026, 11, 15, 12, 0);
+  assert.equal(prazoDoPedido(agora + 6 * 864e5 + 1, agora), 'vence em 6 dias');
+  assert.equal(prazoDoPedido(agora + 7 * 864e5, agora), 'vence em 7 dias');
+  assert.equal(prazoDoPedido(agora + 2 * 864e5 + 60000, agora), 'vence em 2 dias');
+  assert.equal(prazoDoPedido(agora + 48 * 3600e3, agora), 'vence em 48 h');
+  assert.equal(prazoDoPedido(agora + 91 * 60e3, agora), 'vence em 2 h');
+  assert.equal(prazoDoPedido(agora + 90 * 60e3, agora), 'vence em 90 min');
+  assert.equal(prazoDoPedido(agora + 59e3, agora), 'vence em 1 min');
+  assert.equal(prazoDoPedido(agora - 1, agora), 'vence em 0 min');
+});

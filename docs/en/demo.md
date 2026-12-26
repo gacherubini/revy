@@ -17,10 +17,10 @@ refuses and says what to change.
 
 ```sh
 npm ci
-node ops/operacao/instalar.mjs --workspace "$HOME/revy-demo" --dono marina   # stops at the code that asks for the password
-node ops/operacao/instalar.mjs senha                                         # the dashboard password, in your terminal
-node ops/operacao/demo.mjs --workspace "$HOME/revy-demo"                     # the story
-node ops/operacao/instalar.mjs                                               # starts the services and prints the address
+node ops/operations/install.mjs --workspace "$HOME/revy-demo" --dono marina   # stops at the code that asks for the password
+node ops/operations/install.mjs senha                                         # the dashboard password, in your terminal
+node ops/operations/demo.mjs --workspace "$HOME/revy-demo"                     # the story
+node ops/operations/install.mjs                                               # starts the services and prints the address
 ```
 
 Sign in to the dashboard as `marina`. For the chat to answer, connect a model in Setup.
@@ -36,7 +36,7 @@ Sign in to the dashboard as `marina`. For the chat to answer, connect a model in
 
 ## Change the story
 
-The text is in `modelos/demo-en/` (`modelos/demo/` for Portuguese): `demo.json`, `skills/` and `arquivos/`. Dates are relative (`diasAtras`, with
+The text is in `templates/demo-en/` (`templates/demo/` for Portuguese): `demo.json`, `skills/` and `files/`. Dates are relative (`diasAtras`, with
 `hora` in chats, `emDias` in deadlines), so the demo never looks old on the day it is created.
 
 ## Start over
@@ -44,5 +44,5 @@ The text is in `modelos/demo-en/` (`modelos/demo/` for Portuguese): `demo.json`,
 The command refuses to run twice on the same workspace. To redo it, delete this installation and repeat the steps:
 
 ```sh
-node ops/operacao/instalar.mjs --desinstalar --apagar-dados   # deletes the demo's workspace and database
+node ops/operations/install.mjs --desinstalar --apagar-dados   # deletes the demo's workspace and database
 ```

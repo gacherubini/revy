@@ -1,0 +1,125 @@
+// Lost message (21 Dec 2026): Conversation opened without conversation list on bar and send vanished with message.
+// Page came from service worker cache, from before a deploy: HTML cited /rail.js with old `?v=` and new
+// conversation.js imported current one. Browser ran two rail.js; one not knowing open agent rebuilt
+// agent list and took conversation list box (#cv-hist), and renderHist of opening and send broke.
+// Real server, fake agent; old HTML simulated swapping rail.js `?v=` in page response.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { encontrarChrome } from '../../ops/files/files.mjs';
+import { arquivoPessoas } from '../../ops/common/paths.mjs';
+import { definirSenha } from '../../ops/people/password.mjs';
+import { criarServidor } from './server.mjs';
+
+const CHROME = encontrarChrome();
+const sem = { skip: !CHROME, timeout: 60_000 };
+const T = Date.parse('2026-12-21T17:00:00Z');
+const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const msg = (texto) => [{ role: 'user', texto }, { role: 'assistant', texto: `re: ${texto}` }];
+const BANCO = [
+  { id: ID(1), titulo: 'Conversa da Revy', agente: null, mensagens: msg('revy') },
+  { id: ID(2), titulo: 'Outra da Revy', agente: null, mensagens: msg('antiga') },
+  { id: ID(3), titulo: 'Card X', agente: 'desenvolvedor', mensagens: [{ role: 'user', texto: 'Fazer a tela X' }] },
+];
+
+let navegador;
+test.after(async () => { await navegador?.close(); });
+
+async function abrir(t, { velho = false } = {}) {
+  const raiz = await mkdtemp(join(tmpdir(), 'pagina-velha-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
+  await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
+  await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { desenvolvedor: { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Desenvolvedor', faz: 'Do pedido à PR', criadoEm: '2026-12-03T00:00:00Z' } } }));
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
+  definirSenha(raiz, 'ana', 'senha-da-ana-123');
+  const envios = [];
+  const agente = { estado: () => ({ dono: 'ana', disponivel: true }), andamento: () => [], falhas: () => [], cancelar: () => true,
+    enviar: async (a) => { envios.push(a); return { mensagem: 'feito', custo: null, modelo: a.escolha?.modelo, uso: null }; } };
+  const conversas = { ocultar: async () => ({}), renomear: async () => ({}), donaDe: async () => 'ana', registrar: async () => ({}),
+    daPessoa: async (id) => { const g = BANCO.find((x) => x.id === id); return g ? { id: g.id, agente: g.agente } : null; },
+    salvar: async (q, c) => ({ id: c.id, quando: new Date(T).toISOString() }),
+    listar: async (q, o = {}) => BANCO.filter((c) => c.agente === (o.agente && o.agente !== 'revy' ? o.agente : null)).map((c) => ({ ...c, quando: new Date(T).toISOString() })) };
+  const s = criarServidor({ raiz, senha: 'x', agora: () => T, env: { OPENCODE_API_KEY: 'k' }, agente, conversas, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, uso: { listar: async () => [] }, push: { avisar: async () => ({}), chavePublica: () => 'k' } });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  t.after(() => new Promise((ok) => { s.closeAllConnections?.(); s.close(ok); }));
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const e = await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
+  const [nome, valor] = e.headers.get('set-cookie').split(';')[0].split('=');
+  navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
+  // Without service worker: route below needs to see page (request worker answers Playwright does not intercept).
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', serviceWorkers: 'block' });
+  t.after(() => ctx.close());
+  await ctx.addCookies([{ name: nome, value: valor, url }]);
+  const p = await ctx.newPage();
+  const erros = [], posts = [];
+  p.on('pageerror', (x) => erros.push(x.message));
+  p.on('request', (r) => { if (r.method() === 'POST') posts.push({ url: new URL(r.url()).pathname, corpo: JSON.parse(r.postData() || '{}') }); });
+  // Page stored from before deploy: HTML cites another version rail.js; conversation.js imports current.
+  if (velho) await p.route((u) => u.pathname === '/conversa', async (r) => {
+    const resp = await r.fetch();
+    await r.fulfill({ response: resp, body: (await resp.text()).replace(/\/rail\.js\?v=[0-9a-f]+/, '/rail.js?v=000000000000') });
+  });
+  return { p, url, erros, posts, envios };
+}
+const pronta = (p) => p.locator('#workspace:not(.carregando)').waitFor();
+
+test('old page (two rail.js): conversation list stays in bar, under Revy, and open does not break', sem, async (t) => {
+  const r = await abrir(t, { velho: true });
+  await r.p.goto(r.url + '/conversa?agente=desenvolvedor');
+  await pronta(r.p);
+  await r.p.goto(r.url + '/conversa?agente=revy');
+  await pronta(r.p);
+  // Both bar reads (one per rail.js) already back; "Loading" already gone.
+  await r.p.waitForFunction(() => document.querySelectorAll('#sb-lista > .sb-ag').length === 2 && !document.querySelector('#sb-lista .sb-ag:not([data-id])'));
+  await r.p.waitForTimeout(300);
+  assert.equal(await r.p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/rail\.js\?/.test(e.name)).length), 2, 'a página carregou os dois rail.js');
+  assert.deepEqual(r.erros, []);
+  assert.equal(await r.p.locator('#sb-lista .sb-ag[data-id="revy"] #cv-hist #historico').count(), 1, 'a lista mora embaixo da Revy');
+  assert.deepEqual(await r.p.locator('#historico .hist-titulo').allTextContents(), ['Conversa da Revy', 'Outra da Revy']);
+  // And one can talk: message goes to screen conversation and returns answered.
+  await r.p.locator(`#historico li[data-id="${ID(2)}"] .hist-abrir`).click();
+  await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).waitFor();
+  await r.p.fill('#pedido', 'oi depois do deploy');
+  await r.p.press('#pedido', 'Enter');
+  await r.p.locator('.cv-msg.assistant', { hasText: 'feito' }).last().waitFor();
+  const envio = r.posts.find((x) => x.url === '/api/agente/mensagem');
+  assert.equal(envio?.corpo.texto, 'oi depois do deploy');
+  assert.equal(envio.corpo.conversa, ID(2));
+  assert.equal(await r.p.evaluate(() => document.querySelector('#historico .hist-abrir[aria-current="true"]')?.closest('li').dataset.id), ID(2));
+  assert.deepEqual(r.erros, []);
+});
+
+test('conversation list breaking on send does not lose message: it goes, shows and returns answered', sem, async (t) => {
+  const r = await abrir(t);
+  await r.p.goto(r.url + '/conversa');
+  await pronta(r.p);
+  await r.p.locator(`#historico li[data-id="${ID(2)}"] .hist-abrir`).click();
+  await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).waitFor();
+  await r.p.evaluate(() => { document.getElementById('historico').replaceChildren = () => { throw new Error('lista quebrada'); }; });
+  await r.p.fill('#pedido', 'não pode sumir');
+  await r.p.press('#pedido', 'Enter');
+  await r.p.locator('.cv-msg.user', { hasText: 'não pode sumir' }).waitFor();
+  await r.p.locator('.cv-msg.assistant', { hasText: 'feito' }).last().waitFor();
+  const envio = r.posts.find((x) => x.url === '/api/agente/mensagem');
+  assert.equal(envio?.corpo.texto, 'não pode sumir');
+  // Send conversation is screen's, not another stored; server got message.
+  assert.equal(envio.corpo.conversa, ID(2));
+  assert.equal(r.envios.length, 1);
+  assert.equal(await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).count(), 1, 'a tela segue na conversa do envio');
+});
+
+test('open breaking midway: Enter does not send to conversation not on screen; message stays in field with reason', sem, async (t) => {
+  const r = await abrir(t);
+  // A crooked progress answer breaks opening after agent already read (field stays enabled).
+  await r.p.route((u) => u.pathname === '/api/agente/andamento', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: '{"andamento":null}' }));
+  await r.p.goto(r.url + '/conversa');
+  await pronta(r.p);
+  await r.p.fill('#pedido', 'guarda isso');
+  await r.p.press('#pedido', 'Enter');
+  await r.p.locator('#chat-erro:not([hidden])').waitFor();
+  assert.match(await r.p.locator('#chat-erro').innerText(), /não foi enviada/);
+  assert.equal(await r.p.inputValue('#pedido'), 'guarda isso');
+  assert.equal(r.posts.filter((x) => x.url === '/api/agente/mensagem' || x.url === '/api/conversas/salvar').length, 0, 'nada foi a conversa nenhuma');
+});

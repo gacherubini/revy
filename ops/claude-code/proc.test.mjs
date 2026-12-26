@@ -4,7 +4,7 @@ import { executar } from "./proc.mjs";
 
 const escrever = (n) => ["-e", `process.stdout.write("a".repeat(${n}) + "FIM")`];
 
-test("executar: saída acima do teto de 4 MB volta marcada como cortada; abaixo dele, não", async () => {
+test("executar: output above 4 MB cap returns marked cut; below it, no", async () => {
   const grande = await executar(process.execPath, escrever(5_000_000));
   assert.equal(grande.status, 0);
   assert.equal(grande.cortado, true);
@@ -14,15 +14,15 @@ test("executar: saída acima do teto de 4 MB volta marcada como cortada; abaixo 
   assert.equal(pequena.stdout, "a".repeat(10) + "FIM");
 });
 
-test("executar com `fim`: guarda só os últimos caracteres da saída", async () => {
+test("executar with `fim`: keeps only last output characters", async () => {
   const r = await executar(process.execPath, escrever(5_000_000), { fim: 100 });
   assert.equal(r.stdout.length, 100);
   assert.ok(r.stdout.endsWith("aFIM"));
   assert.equal(r.cortado, undefined);
 });
 
-// 21 dez 2026: o Parar do dono mata o comando e os filhos dele (os testes do brain sobem outros node).
-test("executar com `sinal`: o abort mata a árvore do comando e volta abortado", async () => {
+// 21 Dec 2026: the owner's Stop kills the command and its children (the brain tests start other nodes).
+test("executar with `sinal`: abort kills command tree and returns aborted", async () => {
   const parar = new AbortController();
   const neto = `require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); setTimeout(() => {}, 60000); console.log("subiu")`;
   const inicio = Date.now();

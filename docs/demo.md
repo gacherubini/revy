@@ -16,10 +16,10 @@ recusa e diz o que trocar.
 
 ```sh
 npm ci
-node ops/operacao/instalar.mjs --workspace "$HOME/revy-demo" --dono marina   # para no código que pede a senha
-node ops/operacao/instalar.mjs senha                                         # a senha do painel, no seu terminal
-node ops/operacao/demo.mjs --workspace "$HOME/revy-demo"                     # a história
-node ops/operacao/instalar.mjs                                               # sobe os serviços e diz o endereço do painel
+node ops/operations/install.mjs --workspace "$HOME/revy-demo" --dono marina   # para no código que pede a senha
+node ops/operations/install.mjs senha                                         # a senha do painel, no seu terminal
+node ops/operations/demo.mjs --workspace "$HOME/revy-demo"                     # a história
+node ops/operations/install.mjs                                               # sobe os serviços e diz o endereço do painel
 ```
 
 Entre no painel com o usuário `marina`. Para o chat responder, conecte um modelo em Configuração.
@@ -35,7 +35,7 @@ Entre no painel com o usuário `marina`. Para o chat responder, conecte um model
 
 ## Mudar a história
 
-O texto mora em `modelos/demo/` (`modelos/demo-en/`, o da instalação em inglês): `demo.json`, `skills/` e `arquivos/`. As datas são relativas (`diasAtras`, com a `hora`
+O texto mora em `templates/demo/` (`templates/demo-en/`, o da instalação em inglês): `demo.json`, `skills/` e `files/`. As datas são relativas (`diasAtras`, com a `hora`
 da instalação nas conversas, `emDias` nos prazos), então a demo nunca parece velha no dia em que é criada.
 
 ## Começar de novo
@@ -43,5 +43,5 @@ da instalação nas conversas, `emDias` nos prazos), então a demo nunca parece 
 O comando recusa rodar duas vezes no mesmo workspace. Para refazer, apague esta instalação e repita os passos:
 
 ```sh
-node ops/operacao/instalar.mjs --desinstalar --apagar-dados   # apaga o workspace e o banco da demo
+node ops/operations/install.mjs --desinstalar --apagar-dados   # apaga o workspace e o banco da demo
 ```

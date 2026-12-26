@@ -1,8 +1,8 @@
-// O lugar do Agendador de Tarefas no modo B: o app abre os serviços como filhos, vigia e fecha.
-// Os sempre de pé (painel, gateway) voltam quando caem, com espera que dobra a cada queda seguida. Os periódicos
-// (timer, timer lento, vigia) rodam uma rodada por vez, como a tarefa agendada com "ignorar a nova", e a rodada
-// travada morre no limite. Os sob demanda (WhatsApp pessoal) só sobem quando o motor pede (servico.mjs `subir`, que no
-// app deixa um arquivo em estado/servicos-pedidos/) e só voltam se caírem com erro, como o Restart=on-failure da VPS.
+// The Task Scheduler's place in mode B: the app opens services as children, watches and closes.
+// Always-up ones (dashboard, gateway) return when they crash, with wait doubling per consecutive crash. Periodic ones
+// (timer, slow timer, watchdog) run one round at a time, like a scheduled task with "ignore new", and a stuck
+// round dies at limit. On-demand ones (personal WhatsApp) only start when engine asks (service.mjs `subir`, which in
+// app leaves a file in estado/servicos-pedidos/) and only return if they crash with error, like the VPS Restart=on-failure.
 const MINUTO = 60_000;
 
 export const SERVICOS_DO_APP = Object.freeze([
@@ -10,7 +10,7 @@ export const SERVICOS_DO_APP = Object.freeze([
   { nome: "gateway", sempre: true },
   { nome: "timer", aCadaMs: MINUTO, atrasoMs: MINUTO, limiteMs: 70 * MINUTO },
   { nome: "timer-lento", aCadaMs: 15 * MINUTO, atrasoMs: 2 * MINUTO, limiteMs: 60 * MINUTO },
-  // O gateway leva de 1 a 2 minutos para ficar pronto: a primeira conferência espera.
+  // Gateway takes 1 to 2 minutes to be ready: first check waits.
   { nome: "vigia", aCadaMs: 5 * MINUTO, atrasoMs: 5 * MINUTO, limiteMs: 10 * MINUTO },
   { nome: "whatsapp-pessoal", sobDemanda: true },
 ]);
@@ -18,7 +18,7 @@ export const SERVICOS_DO_APP = Object.freeze([
 export const esperaParaVoltar = (quedasSeguidas) => Math.min(1000 * 2 ** quedasSeguidas, MINUTO);
 const DE_PE_ZERA_MS = MINUTO;
 
-// `iniciar(nome)` devolve um processo (pid, evento "exit"); `matar(processo)` resolve quando pediu a morte da árvore.
+// `iniciar(name)` returns a process (pid, "exit" event); `matar(process)` resolves when it asked the tree's death.
 export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, relogio = globalThis, log = () => {} }) {
   const agora = () => (relogio.agora ? relogio.agora() : Date.now());
   const estado = Object.fromEntries(servicos.map((s) => [s.nome, { def: s, processo: null, quedas: 0, desde: 0, relogio: null, limite: null, reiniciando: false }]));
@@ -30,7 +30,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
   };
 
   function abrir(e) {
-    if (!ligado) return; // parado: nada sobe, nem de um relógio que escapou
+    if (!ligado) return; // stopped: nothing starts, not even from an escaped clock
     const { nome } = e.def;
     let p;
     try {
@@ -59,7 +59,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
     e.processo = null;
     if (!ligado) return;
     if (e.def.sobDemanda && codigo === 0) return log(`${nome}: saiu sem erro; fica parado até o próximo pedido`);
-    if (!e.def.sempre && !e.def.sobDemanda) return; // o periódico já tem a próxima rodada na agenda
+    if (!e.def.sempre && !e.def.sobDemanda) return; // the periodic already has next round on agenda
     if (e.reiniciando) {
       e.reiniciando = false;
       e.quedas = 0;
@@ -71,7 +71,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
     agendar(e, espera, () => ligado && abrir(e));
   }
 
-  // Condição de um periódico (o backup do container só roda se falta o de hoje). Erro nela conta como não.
+  // A periodic's condition (container backup only runs if today's is missing). Error in it counts as no.
   function querRodar({ nome, se }) {
     try { return se(); } catch (err) { log(`${nome}: não conferi se é hora: ${err.message}`); return false; }
   }
@@ -79,7 +79,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
   function rodada(e) {
     if (!ligado) return;
     agendar(e, e.def.aCadaMs, () => rodada(e));
-    if (e.processo) return; // a anterior ainda roda
+    if (e.processo) return; // the previous still runs
     if (e.def.se && !querRodar(e.def)) return;
     abrir(e);
   }
@@ -93,7 +93,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
         else if (!e.def.sobDemanda) agendar(e, e.def.atrasoMs ?? 0, () => rodada(e));
       }
     },
-    // Mata e espera todos saírem (até `prazoMs`). Nada sobe depois.
+    // Kills and waits all to leave (up to `prazoMs`). Nothing starts after.
     async desligar({ prazoMs = 15_000 } = {}) {
       ligado = false;
       const vivos = [];
@@ -113,7 +113,7 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
       await Promise.race([Promise.all(vivos), prazo]);
       clearTimeout(relogioDoPrazo);
     },
-    // Mata o processo de um sempre de pé; ele volta na hora, sem contar como queda.
+    // Kills an always-up process; it returns at once, without counting as crash.
     async reiniciar(nome) {
       const e = estado[nome];
       if (!e?.def.sempre || !ligado) return;
@@ -121,14 +121,14 @@ export function criarSupervisor({ servicos = SERVICOS_DO_APP, iniciar, matar, re
       e.reiniciando = true;
       await matar(e.processo);
     },
-    // Sobe um sob demanda que não está de pé. true = está ou ficou de pé; false = desligado ou nome desconhecido.
+    // Starts an on-demand not up. true = is or became up; false = off or unknown name.
     subir(nome) {
       const e = estado[nome];
       if (!ligado || !e?.def.sobDemanda) return false;
       if (!e.processo) { relogio.clearTimeout(e.relogio); e.quedas = 0; abrir(e); }
       return true;
     },
-    // Uma linha na entrada padrão de um serviço de pé. Os agentes não alcançam esse cano. false = não havia quem ouvisse.
+    // A line on stdin of a running service. Agents do not reach that pipe. false = nobody listening.
     enviar(nome, linha) {
       const entrada = estado[nome]?.processo?.stdin;
       if (!entrada?.writable) return false;

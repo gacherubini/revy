@@ -1,6 +1,6 @@
 # Onde instalar o Revy Agents
 
-*[In English](en/instalar.md)*
+*[In English](en/where-to-install.md)*
 
 | Onde | Preço | O que você faz | Precisa de |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Use um servidor novo, só para isto. Na criação, escolha **Ubuntu 24.04**. Dep
 navegador) e cole:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gacherubini/revy-agents/main/ops/instalar-vps.sh | sudo bash -s -- --idioma pt
+curl -fsSL https://raw.githubusercontent.com/gacherubini/revy-agents/main/ops/install-vps.sh | sudo bash -s -- --idioma pt
 ```
 
 Uns 10 minutos depois, ele mostra o endereço para criar a sua conta.
@@ -38,7 +38,7 @@ Sem abrir terminal para instalar. Na DigitalOcean, em **Create Droplet**, escolh
 
 ```sh
 #!/bin/bash
-curl -fsSL https://raw.githubusercontent.com/gacherubini/revy-agents/main/ops/instalar-vps.sh | bash -s -- --idioma pt
+curl -fsSL https://raw.githubusercontent.com/gacherubini/revy-agents/main/ops/install-vps.sh | bash -s -- --idioma pt
 ```
 
 Uns 10 minutos depois de o servidor ligar, clique em **Console** na página dele: o endereço para criar a conta aparece na
@@ -61,7 +61,7 @@ depois; rodar de novo só troca o endereço. Para o botão **Abrir o app** do De
 
 ## O que o instalador faz
 
-O arquivo é o [`ops/instalar-vps.sh`](../ops/instalar-vps.sh). Ele instala o Docker do repositório oficial, abre no firewall só as portas
+O arquivo é o [`ops/install-vps.sh`](../ops/install-vps.sh). Ele instala o Docker do repositório oficial, abre no firewall só as portas
 80, 443 e a do SSH (22), liga as atualizações de segurança do Ubuntu e sobe o Revy Agents em `/opt/revy`, com HTTPS. Não pede
 senha nem chave.
 
@@ -71,7 +71,7 @@ Num servidor, quem entra na sua conta tem um terminal e as contas que você cone
 
 ```sh
 cd /opt/revy
-sudo ops/docker/atualizar.sh                             # atualiza, com backup antes
+sudo ops/docker/update.sh                             # atualiza, com backup antes
 sudo docker compose exec revy revy chave                 # a chave que abre os backups: guarde fora do servidor
 sudo docker compose exec revy revy senha                 # esqueceu a senha
 ```

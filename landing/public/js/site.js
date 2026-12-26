@@ -1,15 +1,15 @@
-import * as emPortugues from "./conversas.js";
-import * as emIngles from "./conversas.en.js";
-import { EN, T } from "./textos.js";
-import { ICONES } from "./icones.js";
-import { acordar, som, tocar } from "./sons.js";
+import * as emPortugues from "./conversations.js";
+import * as emIngles from "./conversations.en.js";
+import { EN, T } from "./texts.js";
+import { ICONES } from "./icons.js";
+import { acordar, som, tocar } from "./sounds.js";
 
-const { AGENTES, FABRICA, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
-// Os caminhos partem deste arquivo, porque a página em inglês fica em /en/.
+const { AGENTES, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
+// Paths start from this file, because the English page lives at /en/.
 const ASSETS = new URL("../assets/", import.meta.url).pathname;
 const $ = (id) => document.getElementById(id), ids = Object.keys(AGENTES);
 const el = (tag, classe, html) => { const e = document.createElement(tag); if (classe) e.className = classe; if (html !== undefined) e.innerHTML = html; return e; };
-const rosto = (id) => `<img class="rosto cor-${id}" src="${ASSETS}turma/${id}-rosto.webp" alt="" width="128" height="128">`;
+const rosto = (id) => `<img class="rosto cor-${id}" src="${ASSETS}team/${id}-face.webp" alt="" width="128" height="128">`;
 const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const espera = (ms) => new Promise((ok) => setTimeout(ok, calmo ? Math.min(ms, 120) : ms));
 for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, acordar, { capture: true });
@@ -21,7 +21,7 @@ let atual = "revy", vista = "conversa";
 const tela = $("tela");
 const noFim = () => { tela.scrollTop = tela.scrollHeight; };
 
-const botaoDe = (id) => { const b = el("button", "", `<img src="${ASSETS}turma/${id}.webp" alt="" width="512" height="512">`); b.type = "button"; b.dataset.id = id; b.setAttribute("aria-label", `${AGENTES[id].nome}, ${AGENTES[id].papel}`); return b; };
+const botaoDe = (id) => { const b = el("button", "", `<img src="${ASSETS}team/${id}.webp" alt="" width="512" height="512">`); b.type = "button"; b.dataset.id = id; b.setAttribute("aria-label", `${AGENTES[id].nome}, ${AGENTES[id].papel}`); return b; };
 $("elenco").append(...ids.map(botaoDe));
 const doLado = Object.fromEntries(ids.map((id) => { const b = el("button", "", `${rosto(id)}<span>${AGENTES[id].nome}</span>`); b.type = "button"; b.dataset.id = id; return [id, b]; }));
 const historico = el("div", "historico");
@@ -47,7 +47,7 @@ function pintarLados() {
   $("texto").placeholder = T.mensagemPara(a.nome);
   $("menu").hidden = true; $("modelo").setAttribute("aria-expanded", "false");
 }
-// Como no painel: as conversas de hoje ficam embaixo do agente aberto. Clicar leva até a pergunta.
+// As on the dashboard: today's conversations stay below the open agent. Clicking takes to the question.
 function pintarHistorico() {
   const falas = vista === "conversa" ? nosDe(atual).filter((n) => n.className === "eu") : [];
   historico.replaceChildren(...(falas.length ? [el("small", "", T.hoje)] : []), ...falas.map((n) => { const b = el("button", "", "<span></span>"); b.type = "button"; b.firstChild.textContent = n.textContent; b.addEventListener("click", () => tela.scrollTo({ top: n.offsetTop - tela.offsetTop - 16, behavior: calmo ? "auto" : "smooth" })); return b; }));
@@ -56,7 +56,7 @@ function pintarHistorico() {
 function pintarSugestoes() {
   const e = estado[atual], livres = AGENTES[atual].conversas.map((c, i) => [c, i]).filter(([, i]) => !e.feitas.has(i));
   $("sugestoes").replaceChildren(...(e.ocupado ? [] : livres).map(([c, i]) => { const b = el("button", "", c.pede); b.type = "button"; b.addEventListener("click", () => conversar(atual, i, c.pede)); return b; }));
-  if (vista === "conversa") noFim(); // as sugestões mudam a altura da conversa
+  if (vista === "conversa") noFim(); // suggestions change the conversation height
 }
 const falaDela = (id, dentro) => { const f = el("div", `ela cor-${id}`); f.append(...dentro); return f; };
 function nosDe(id) { return estado[id].nos ??= [falaDela(id, [el("div", "dito", AGENTES[id].oi)])]; }
@@ -69,7 +69,7 @@ function abrirVista(v) {
   if (v === "conversa") return abrir(atual);
   vista = v; pintarLados(); tela.className = "tela livre"; tela.scrollTop = 0;
   if (v === "equipe") {
-    const c = el("div", "cards"); c.append(...ids.map((id) => { const b = el("button", `cor-${id}`, `<img src="${ASSETS}turma/${id}.webp" alt="" width="512" height="512"><span><b>${AGENTES[id].nome}</b>${AGENTES[id].papel}</span>`); b.type = "button"; b.addEventListener("click", () => abrir(id)); return b; }));
+    const c = el("div", "cards"); c.append(...ids.map((id) => { const b = el("button", `cor-${id}`, `<img src="${ASSETS}team/${id}.webp" alt="" width="512" height="512"><span><b>${AGENTES[id].nome}</b>${AGENTES[id].papel}</span>`); b.type = "button"; b.addEventListener("click", () => abrir(id)); return b; }));
     return tela.replaceChildren(c);
   }
   const s = el("div", "semana");
@@ -84,7 +84,7 @@ function cartaoPedido(p, aoDecidir) {
   sim.addEventListener("click", () => decidir(true)); nao.addEventListener("click", () => decidir(false));
   return c;
 }
-// A conversa roda até o fim mesmo se a pessoa trocar de agente; o que chega fora da tela vira contador e aviso.
+// The conversation runs to the end even if the person switches agent; what arrives off screen becomes a counter and notice.
 async function conversar(id, i, texto) {
   const e = estado[id]; if (e.ocupado) return;
   const vez = ++e.vez, vale = () => e.vez === vez, c = AGENTES[id].conversas[i];
@@ -95,7 +95,7 @@ async function conversar(id, i, texto) {
   const tirar = () => { pontos.remove(); const n = nosDe(id), k = n.indexOf(pontos); if (k >= 0) n.splice(k, 1); };
   tirar();
   let bloco = null; const caixa = () => { if (!bloco) { bloco = falaDela(id, []); por(id, bloco); } return bloco; };
-  // O trabalho aparece passo a passo e, quando acaba, vira uma linha que abre e fecha.
+  // The work appears step by step and, when done, becomes a line that opens and closes.
   const quantos = c ? c.faz.filter((x) => x.passo).length : 0, comecou = Date.now(); let trab = null;
   const guardar = () => { if (!trab || trab.classList.contains("pronto")) return; trab.classList.add("pronto"); trab.open = false; trab.firstChild.innerHTML = `${T.passos(quantos)}, ${Math.max(1, Math.round((Date.now() - comecou) / 1000))} s${ICONES.seta}`; };
   const chegou = (nome) => { const longe = id !== atual || vista !== "conversa"; if (longe) { e.conta++; pintarLados(); } tocar(longe ? "aviso" : nome); if (!longe) noFim(); };
@@ -130,47 +130,42 @@ $("modelo").addEventListener("click", () => { const abre = $("menu").hidden; $("
 document.addEventListener("click", (e) => { if (!e.target.closest(".escrever")) { $("menu").hidden = true; $("modelo").setAttribute("aria-expanded", "false"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { $("menu").hidden = true; $("modelo").focus(); } });
 abrir("revy");
-// A primeira conversa começa sozinha quando a janela aparece, sem som (o navegador só libera depois de um clique).
+// The first conversation starts by itself when the window appears, without sound (the browser only releases after a click).
 new IntersectionObserver((v, o) => { if (v.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(() => { if (atual === "revy" && !estado.revy.vez) conversar("revy", 0, AGENTES.revy.conversas[0].pede); }, 900); } }, { threshold: .35 }).observe(document.querySelector(".janela"));
 
-/* ---- O que faz ---- */
+/* ---- What it does ---- */
 {
   $("feitos").append(...T.feitos.map(([hora, id, texto]) => el("li", "", `<time>${hora}</time>${rosto(id)}<span><b>${AGENTES[id].nome}</b>${texto}</span>`)));
   $("dias").append(...T.semana.map(([d, dia], i) => { const b = el("button", "", d); b.type = "button"; b.setAttribute("aria-label", dia); b.setAttribute("aria-pressed", String(i < 5)); b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); tocar("enviar"); }); return b; }));
   $("tomadas").append(...Object.entries(MODELOS).map(([m, nome]) => { const b = el("button", "", `${ICONES[m]}${nome}`); b.type = "button"; b.setAttribute("aria-pressed", String(m === "claude")); b.addEventListener("click", () => { for (const x of $("tomadas").children) x.setAttribute("aria-pressed", String(x === b)); tocar("feito"); }); return b; }));
 }
 /* ---- Empresas ---- */
-$("liberados").append(...ids.map((id) => { const d = el("div", `cor-${id}`, `<img src="${ASSETS}turma/${id}.webp" alt="" loading="lazy" width="512" height="512"><b>${AGENTES[id].nome}</b><small></small>`); d.dataset.id = id; return d; }));
+$("liberados").append(...ids.map((id) => { const d = el("div", `cor-${id}`, `<img src="${ASSETS}team/${id}.webp" alt="" loading="lazy" width="512" height="512"><b>${AGENTES[id].nome}</b><small></small>`); d.dataset.id = id; return d; }));
 function verComo(p) {
   for (const b of $("pessoas").children) b.setAttribute("aria-pressed", String(b.dataset.nome === p.nome));
   for (const d of $("liberados").children) { const pode = p.agentes.includes(d.dataset.id); d.classList.toggle("fora", !pode); d.querySelector("small").textContent = pode ? AGENTES[d.dataset.id].papel : T.naoAparece; }
   $("regras").innerHTML = p.regras.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
 $("pessoas").append(...PESSOAS.map((p) => { const b = el("button", "", `<b>${p.nome}</b>${p.papel}`); b.type = "button"; b.dataset.nome = p.nome; b.addEventListener("click", () => { verComo(p); tocar("enviar"); }); return b; })); verComo(PESSOAS[1]);
-/* ---- Fábrica de software ---- */
+/* ---- Software factory ---- */
 {
-  $("encomenda").innerHTML = `<b>${T.voce}</b>${T.encomenda}`;
-  const passos = FABRICA.map((f, i) => { const b = el("button", "", `<img src="${ASSETS}turma/${f.quem}.webp" alt="" loading="lazy" width="512" height="512"><b>${f.papel}</b><small>${f.faz}</small>`); b.type = "button"; b.addEventListener("click", () => { clearInterval(anda); mostrar(i); tocar("enviar"); }); return b; });
-  // Todas as peças ficam na mesma célula da grade, então a altura não muda ao trocar de etapa.
-  const pecas = FABRICA.map((f) => el("div", "", `<div><h3>${f.titulo}</h3><p>${f.texto}</p></div>${f.peca}`));
-  $("linha").append(...passos); $("peca").append(...pecas);
-  let anda, atualP = 0;
-  function mostrar(n) { atualP = n; passos.forEach((b, i) => { b.setAttribute("aria-pressed", String(i === n)); b.classList.toggle("feita", i < n); }); pecas.forEach((d, i) => { d.classList.toggle("sai", i !== n); d.inert = i !== n; }); }
-  mostrar(0);
-  if (!calmo) new IntersectionObserver((v) => { clearInterval(anda); if (v.at(-1).isIntersecting && !$("linha").dataset.mexeu) anda = setInterval(() => mostrar((atualP + 1) % passos.length), 2600); }, { threshold: .4 }).observe($("linha"));
-  $("linha").addEventListener("click", () => { $("linha").dataset.mexeu = "1"; });
-  // O quadro é uma figura: o botão da coluna "com você" não clica.
-  $("colunas").innerHTML = QUADRO.map((q) => `<div><p><img src="${ASSETS}turma/${q.quem}-rosto.webp" alt="" loading="lazy" width="160" height="160"><b>${q.papel}</b></p><div><b>${q.tarefa}</b><span>${q.onde}</span>${q.botao ? `<u>${q.botao}</u>` : `<i style="--feito:${q.feito}"></i>`}</div></div>`).join("");
+  // The character jumps once when the person hovers or taps the square.
+  for (const li of document.querySelectorAll(".cartaz li")) {
+    li.addEventListener("pointerenter", () => li.classList.add("pula"));
+    li.addEventListener("animationend", () => li.classList.remove("pula"));
+  }
+  // The board is a figure: the "with you" column button does not click.
+  $("colunas").innerHTML = QUADRO.map((q) => `<div><p><img src="${ASSETS}team/${q.quem}-face.webp" alt="" loading="lazy" width="160" height="160"><b>${q.papel}</b></p><div><b>${q.tarefa}</b><span>${q.onde}</span>${q.botao ? `<u>${q.botao}</u>` : `<i style="--feito:${q.feito}"></i>`}</div></div>`).join("");
 }
-/* ---- A gravação da fábrica: anda sozinha quando aparece, como uma animação ---- */
+/* ---- The factory recording: plays by itself when it appears, like an animation ---- */
 function animacao(v, barra) {
   const caps = [...barra.children], ini = caps.map((b) => Number(b.dataset.t));
   const marcar = () => { const n = ini.findLastIndex((s) => v.currentTime >= s - .05); caps.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); };
   marcar(); v.addEventListener("timeupdate", marcar); v.addEventListener("seeked", marcar);
   let carregado, parado = calmo;
-  // Baixa inteiro antes de tocar: assim dá para pular de etapa em qualquer servidor.
+  // Downloads whole before playing: so one can jump between stages on any server.
   const carregar = () => carregado ??= fetch(v.getAttribute("src")).then((r) => { if (!r.ok) throw r.status; return r.blob(); }).then((b) => new Promise((ok) => { const onde = v.currentTime; v.addEventListener("loadedmetadata", () => { v.currentTime = onde; ok(); }, { once: true }); v.src = URL.createObjectURL(b); v.load(); })).catch(() => {});
-  // Se o navegador não deixar tocar com som, toca mudo.
+  // If the browser does not allow playing with sound, plays muted.
   const tocarFilme = () => v.play().catch(() => { if (v.muted) return; v.muted = true; v.play().catch(() => {}); });
   caps.forEach((b, i) => b.addEventListener("click", async () => { await carregar(); v.currentTime = ini[i]; marcar(); if (!calmo) { parado = false; tocarFilme(); } }));
   v.addEventListener("click", async () => { await carregar(); parado = !v.paused; if (parado) v.pause(); else tocarFilme(); });
@@ -178,7 +173,7 @@ function animacao(v, barra) {
   return (doComeco) => { if (doComeco) v.currentTime = 0; parado = false; tocarFilme(); };
 }
 animacao($("filme"), $("capitulos"));
-// O caso do CRM tem um corte em pé para o celular, com a tela do tamanho que dá para ler.
+// The CRM case has a vertical cut for phones, with the screen at a readable size.
 {
   const v = $("caso");
   if (matchMedia("(max-width: 760px)").matches) Object.assign(v, { poster: `${v.dataset.cel}.webp`, src: `${v.dataset.cel}.mp4`, width: 880, height: 1100 });
@@ -190,12 +185,12 @@ animacao($("filme"), $("capitulos"));
   ver.addEventListener("click", () => rodar(false));
   somBotao.hidden = false; pintar();
 }
-// Um vídeo com som por vez.
+// One video with sound at a time.
 document.addEventListener("volumechange", (e) => { if (e.target.muted) return; for (const outro of document.querySelectorAll("video")) if (outro !== e.target) outro.muted = true; }, true);
 /* ---- Comparar ---- */
 function comparar(id) {
   const r = RIVAIS[id]; for (const b of $("rivais").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
-  $("placar").innerHTML = `<div class="placar"><div class="nos cab">Revy Agents<img src="${ASSETS}turma/revy.webp" alt="" width="512" height="512"></div><div class="deles cab">${r.nome}</div>${r.linhas.map(([t, a, b]) => `<div class="nos"><small>${t}</small><span>${a}</span></div><div class="deles"><small>${t}</small><span>${b}</span></div>`).join("")}</div>
+  $("placar").innerHTML = `<div class="placar"><div class="nos cab">Revy Agents<img src="${ASSETS}team/revy.webp" alt="" width="512" height="512"></div><div class="deles cab">${r.nome}</div>${r.linhas.map(([t, a, b]) => `<div class="nos"><small>${t}</small><span>${a}</span></div><div class="deles"><small>${t}</small><span>${b}</span></div>`).join("")}</div>
   <div class="escolha"><div><h3>${T.escolha("Revy Agents")}</h3><p>${r.nos}</p></div><div><h3>${T.escolhaO(r.nome)}</h3><p>${r.eles}</p></div></div>
   <p class="fontes">${T.conferido} ${r.fontes.map(([n, u]) => `<a href="${u}">${n}</a>`).join(", ")}.</p>`;
 }
@@ -204,4 +199,4 @@ $("rivais").append(...Object.entries(RIVAIS).map(([id, r]) => { const b = el("bu
 if (/Windows/.test(navigator.userAgent)) { $("baixar-ja").textContent = T.baixarWindows; $("baixar-ja").href = document.querySelector("#baixar article .botao").href; }
 else if (/Macintosh/.test(navigator.userAgent)) $("baixar-ja").textContent = T.baixarMac;
 $("copiar").addEventListener("click", async () => { const b = $("copiar"); try { await navigator.clipboard.writeText($("comando").textContent); b.textContent = T.copiado; tocar("feito"); } catch { getSelection().selectAllChildren($("comando")); b.textContent = T.selecionado; } setTimeout(() => { b.textContent = T.copiar; }, 2400); });
-$("turma").innerHTML = ["carreira", "vendas", "agenda", "prospeccao", "revy", "financas", "trabalho", "atendimento", "designer", "divulgacao"].map((a) => `<i${a === "revy" ? ' class="escuro"' : ""}><img src="${ASSETS}turma/${a}.webp" alt="" loading="lazy" width="512" height="512"></i>`).join("");
+$("turma").innerHTML = ["carreira", "vendas", "agenda", "prospeccao", "revy", "financas", "trabalho", "atendimento", "designer", "divulgacao"].map((a) => `<i${a === "revy" ? ' class="escuro"' : ""}><img src="${ASSETS}team/${a}.webp" alt="" loading="lazy" width="512" height="512"></i>`).join("");

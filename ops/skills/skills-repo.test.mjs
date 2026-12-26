@@ -2,16 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lstatSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { raizDoWorkspace } from "../comum/raizes.mjs";
-import { nomeDeSkillDoMotor, SO_DO_WORKSPACE } from "./skills-do-motor.mjs";
+import { raizDoWorkspace } from "../common/roots.mjs";
+import { nomeDeSkillDoMotor, SO_DO_WORKSPACE } from "./engine-skills.mjs";
 
 const RAIZ = raizDoWorkspace();
 const SKILLS = join(RAIZ, "Skills");
 const nomes = readdirSync(SKILLS);
-// Skills e arquivos de um cliente só: o teste roda no workspace que os tem e é pulado nos outros.
+// One client only's skills and files: test runs in the workspace having them and skips in others.
 const so = (rel) => ({ skip: !existsSync(join(RAIZ, rel)) && `${rel} não existe neste workspace` });
 
-test("Skills/ só tem pasta de verdade: symlink para o gustavo-kit quebra na VPS e o brain__ler o recusa", () => {
+test("Skills/ has only real folders: symlink to gustavo-kit breaks on VPS and brain__ler refuses it", () => {
   for (const n of nomes) {
     const st = lstatSync(join(SKILLS, n));
     assert.ok(!st.isSymbolicLink(), `${n} é symlink`);
@@ -22,25 +22,25 @@ test("Skills/ só tem pasta de verdade: symlink para o gustavo-kit quebra na VPS
   }
 });
 
-test("nenhuma skill manda carregar research-skills-* nem rodar script Python", () => {
+test("no skill asks to load research-skills-* or run a Python script", () => {
   for (const n of nomes) {
     if (!existsSync(join(SKILLS, n, "SKILL.md"))) continue;
     const texto = readFileSync(join(SKILLS, n, "SKILL.md"), "utf8");
-    // Aprendizados datados podem contar a história; o que vale é Passos e o cabeçalho.
+    // Dated learnings may tell history; what counts is Steps and header.
     const corpo = texto.split(/^## Aprendizados/m)[0];
     assert.ok(!/research-skills-/.test(corpo.replace(/Não carrego skill externa[^\n]*/g, "")), `${n} cita research-skills-*`);
     assert.ok(!/\.py\b/.test(corpo), `${n} cita script Python`);
   }
 });
 
-test("financeiro lê pelas tools pluggy__ e não por arquivo fora do workspace", so("Skills/financeiro/SKILL.md"), () => {
+test("financeiro reads by pluggy__ tools and not by file outside workspace", so("Skills/financeiro/SKILL.md"), () => {
   const t = readFileSync(join(SKILLS, "financeiro", "SKILL.md"), "utf8");
   assert.match(t, /pluggy__fatura_Banco Exemplo/);
   assert.match(t, /pluggy__investimentos_xp/);
   assert.ok(!/~\/\.openclaw/.test(t.split(/^## Aprendizados/m)[0]));
 });
 
-test("rotina-trabalho: só leitura, Gmail trabalho, Gemini com transcrição e queda marcada", so("Skills/rotina-trabalho/SKILL.md"), () => {
+test("rotina-trabalho: read only, work Gmail, Gemini with transcript and marked fall", so("Skills/rotina-trabalho/SKILL.md"), () => {
   const t = readFileSync(join(SKILLS, "rotina-trabalho", "SKILL.md"), "utf8");
   const tools = /^tools:\s*(.+)$/m.exec(t)[1].split(",").map((s) => s.trim());
   assert.deepEqual(tools.sort(), ["calendar", "drive", "email", "github", "linear"]);
@@ -49,7 +49,7 @@ test("rotina-trabalho: só leitura, Gmail trabalho, Gemini com transcrição e q
   assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, "seções fora da ordem do spec");
 });
 
-test("rotina-trabalho: Doc pela tool de leitura do Docs, Drive ausente cai para o email, repo checado antes dos PRs", so("Skills/rotina-trabalho/SKILL.md"), () => {
+test("rotina-trabalho: Doc by Docs read tool, missing Drive falls to email, repo checked before PRs", so("Skills/rotina-trabalho/SKILL.md"), () => {
   const t = readFileSync(join(SKILLS, "rotina-trabalho", "SKILL.md"), "utf8");
   assert.ok(t.includes("GOOGLEDOCS_GET_DOCUMENT_BY_ID"), "Doc tem de ser lido pela tool de leitura do Docs (download/export contam como escrita)");
   assert.ok(!/DOWNLOAD|EXPORT/.test(t), "download/export são escrita");
@@ -57,7 +57,7 @@ test("rotina-trabalho: Doc pela tool de leitura do Docs, Drive ausente cai para 
   assert.match(t, /GITHUB_GET_A_REPOSITORY[^\n]*PRs indisponível/);
 });
 
-test("rotina-trabalho: link em tudo, assunto entre parênteses, só PRs do Gustavo, tools nomeadas e mensagem curta", so("Skills/rotina-trabalho/SKILL.md"), () => {
+test("rotina-trabalho: link on everything, subject in parentheses, only Gustavo PRs, named tools and short message", so("Skills/rotina-trabalho/SKILL.md"), () => {
   const t = readFileSync(join(SKILLS, "rotina-trabalho", "SKILL.md"), "utf8");
   assert.match(t, /\[UTI-\d+\]\(url\) \([^)]+\)/, "exemplo de ticket com link e assunto entre parênteses");
   assert.match(t, /\[#\d+\]\(url\) \([^)]+\)/, "exemplo de PR com link e assunto entre parênteses");
@@ -69,7 +69,7 @@ test("rotina-trabalho: link em tudo, assunto entre parênteses, só PRs do Gusta
   assert.ok(!formato.includes("—"), "sem travessão no formato");
 });
 
-test("mapa de rótulos em Resources/contas.md só cita rótulos do config", so("Resources/contas.md"), () => {
+test("label map in Resources/contas.md only cites config labels", so("Resources/contas.md"), () => {
   const contas = JSON.parse(readFileSync(join(RAIZ, "config", "integracoes.json"), "utf8")).composio.contas.map((c) => c.rotulo);
   const linha = readFileSync(join(RAIZ, "Resources", "contas.md"), "utf8").split("\n").find((l) => l.includes("Rótulos do parâmetro"));
   const citados = [...linha.matchAll(/`([a-z0-9-]+)` =/g)].map((m) => m[1]);

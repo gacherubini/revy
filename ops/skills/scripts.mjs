@@ -6,27 +6,27 @@ import { isDeepStrictEqual } from "node:util";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { linhaJson } from "../comum/linhas.mjs";
-import { gravarAtomico } from "../comum/util.mjs";
-import { EXECUCOES_COM_SIM } from "../aprovacao/rotinas.mjs";
-import { relativo, arquivoScriptsSim, pastaBackups } from "../comum/caminhos.mjs";
+import { linhaJson } from "../common/lines.mjs";
+import { gravarAtomico } from "../common/util.mjs";
+import { EXECUCOES_COM_SIM } from "../approval/routines.mjs";
+import { relativo, arquivoScriptsSim, pastaBackups } from "../common/paths.mjs";
 
 // ---- scripts ----
-// Executor de scripts de skill (spec do agente da empresa, seção 7).
-// Nível 1 e 2: Node com --permission (lê só a pasta da skill e a ponte, escreve só no tmp, sem processo filho),
-// ambiente vazio. Nível 3: direto na máquina, com o ambiente mínimo do sistema mais as chaves que declarou.
-// O modo de permissão NÃO bloqueia rede: isso é checado antes da fila.
-// Protocolo em linhas JSON: stdin recebe {"entrada":...} e depois respostas da ponte; stdout devolve
-// {"ponte":{id,tool,params}} (pedido de tool, só nível 2) e por fim {"saida":...}.
+// Skill script executor (company agent spec, section 7).
+// Levels 1 and 2: Node with --permission (reads only the skill folder and bridge, writes only to tmp, no child process),
+// empty environment. Level 3: directly on the machine, with the system minimum environment plus the keys it declared.
+// Permission mode does NOT block the network: that is checked before the queue.
+// Protocol in JSON lines: stdin receives {"entrada":...} and then bridge answers; stdout returns
+// {"ponte":{id,tool,params}} (tool request, level 2 only) and finally {"saida":...}.
 export const LIMITE_SAIDA = 1024 * 1024;
-export const ARQUIVO_PONTE = fileURLToPath(new URL("./scripts-ponte.mjs", import.meta.url));
+export const ARQUIVO_PONTE = fileURLToPath(new URL("./scripts-bridge.mjs", import.meta.url));
 export const ARQUIVO_PRELOAD = fileURLToPath(new URL("./scripts-preload.mjs", import.meta.url));
 
 export function scriptDaSkill(raiz, skill, acao) {
   if (typeof skill !== "string" || !NOME_SKILL.test(skill)) throw new Error(`Nome de skill inválido: ${skill}`);
   if (typeof acao !== "string" || !NOME_ACAO.test(acao)) throw new Error(`Nome de ação inválido: ${acao}`);
   let pasta = resolve(raiz, "Skills", skill);
-  if (existsSync(pasta)) pasta = realpathSync(pasta); // o modo de permissão compara caminho real (macOS: /var -> /private/var)
+  if (existsSync(pasta)) pasta = realpathSync(pasta); // permission mode compares the real path (macOS: /var -> /private/var)
   const md = join(pasta, "SKILL.md");
   if (!existsSync(md)) throw new Error(`Skill inexistente: ${skill}`);
   const def = scriptsDoCabecalho(readFileSync(md, "utf8")).find((s) => s.acao === acao);
@@ -37,10 +37,10 @@ export function scriptDaSkill(raiz, skill, acao) {
   return { skill, acao, nivel: def.nivel, dominios: def.dominios, tools: def.tools, chaves: def.chaves, grava: def.grava, arquivo };
 }
 
-// O que o Windows (ou Unix) precisa para um processo Node funcionar; nenhuma chave do .env.
+// What Windows (or Unix) needs for a Node process to work; no .env key.
 const AMBIENTE_DO_SISTEMA = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "SYSTEMDRIVE", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "LANG", "TZ"];
 
-// Nível 3 recebe só isto. O nome é comparado sem caixa (no Windows, Path e PATH são a mesma variável).
+// Level 3 receives only this. The name is compared case-insensitively (on Windows, Path and PATH are the same variable).
 export function ambienteDoNivel3(chaves = [], env = process.env) {
   const quer = new Set([...AMBIENTE_DO_SISTEMA, ...chaves].map((k) => k.toUpperCase()));
   return Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== undefined && quer.has(k.toUpperCase())));
@@ -62,9 +62,9 @@ export function argumentosDoNode(def, { tmp, ponte = ARQUIVO_PONTE }) {
   return [...sandboxDoNode(def, { tmp, ponte }), def.arquivo, pathToFileURL(ponte).href];
 }
 
-// Roda os casos de um script pelo rodarScript (fora do sandbox; o script, dentro dele, no isolamento do nível).
-// Com `codigo`, testa numa cópia da pasta da skill com o script declarado; sem ele, testa o que já está em `raiz`.
-// Devolve { ok, saida }: saida lista os casos que falharam (nome, esperado, recebido), aparada.
+// Runs a script's cases through rodarScript (outside the sandbox; the script, inside it, in the level's isolation).
+// With `codigo`, tests in a copy of the skill folder with the declared script; without it, tests what is already in `raiz`.
+// Returns { ok, saida }: saida lists the failed cases (name, expected, received), trimmed.
 export async function rodarCasos(raiz, { skill, acao, nivel, dominios = [], tools = [], chaves = [], grava = [], codigo, casos, tempoMs = TEMPO_MAXIMO_MS, tmpBase }) {
   let lista;
   try { lista = validarCasos(casos); } catch (e) { return { ok: false, saida: e.message }; }
@@ -89,7 +89,7 @@ export async function rodarCasos(raiz, { skill, acao, nivel, dominios = [], tool
         if (!Object.hasOwn(fixa, tool)) throw new Error(`a ponte do caso não responde a ${tool}`);
         return fixa[tool];
       };
-      // Nível 3 roda direto na máquina: os casos vão em ensaio, para a checagem não mexer em nada.
+      // Level 3 runs directly on the machine: cases go in rehearsal, so the check touches nothing.
       const r = await rodarScript(base, { skill, acao, entrada: c.entrada, ponte, tempoMs: Math.max(1, fim - Date.now()), tmpBase, ensaio: nivel === 3 });
       if ("erro" in c) {
         if (r.ok) falhas.push(`${c.nome}: esperava erro com "${c.erro}", recebeu saída ${mostra(r.saida)}`);
@@ -101,7 +101,7 @@ export async function rodarCasos(raiz, { skill, acao, nivel, dominios = [], tool
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-// `ensaio`: o script recebe ensaio() verdadeiro e não deve mudar nada (nível 3: primeira execução e casos).
+// `ensaio`: the script receives ensaio() true and must change nothing (level 3: first run and cases).
 export async function rodarScript(raiz, { skill, acao, entrada, ponte = null, tempoMs = TEMPO_MAXIMO_MS, tmpBase, env = process.env, ensaio }) {
   const t0 = Date.now();
   const ms = () => Date.now() - t0;
@@ -157,22 +157,22 @@ export async function rodarScript(raiz, { skill, acao, entrada, ponte = null, te
 }
 
 // ---- scripts-cabecalho ----
-// Contrato dos scripts de skill (spec do agente da empresa, seção 7).
-// O SKILL.md declara os scripts numa linha do frontmatter, em JSON:
+// Skill script contract (company agent spec, section 7).
+// SKILL.md declares the scripts in one frontmatter line, in JSON:
 //   scripts: [{"acao":"calcular","nivel":1}, {"acao":"buscar","nivel":2,"tools":["brain_horas"]}]
-// Nível 3 lista em "chaves" as variáveis de ambiente que recebe (o resto do .env não chega a ele) e em
-// "grava" as pastas ou arquivos que altera (copiados antes de cada execução de verdade).
-// Cada um mora em Skills/<skill>/scripts/<acao>.mjs, com <acao>.casos.json ao lado:
-// lista de 1 a 50 casos { nome, entrada, saida } ou { nome, entrada, erro: "trecho" } (nível 2: "ponte" opcional,
-// { "<tool>": resultado fixo }). O brain roda cada caso pelo executor e compara a saída por igualdade profunda.
-// Recebe JSON pela entrada padrão e devolve JSON na saída padrão; nível 2 chama tools pela ponte.
+// Level 3 lists in "chaves" the environment variables it receives (the rest of .env does not reach it) and in
+// "grava" the folders or files it changes (copied before each real run).
+// Each lives in Skills/<skill>/scripts/<action>.mjs, with <action>.casos.json beside it:
+// a list of 1 to 50 cases { nome, entrada, saida } or { nome, entrada, erro: "excerpt" } (level 2: optional "ponte",
+// { "<tool>": fixed result }). The brain runs each case through the executor and compares the output by deep equality.
+// Receives JSON on standard input and returns JSON on standard output; level 2 calls tools through the bridge.
 export const NIVEIS = [1, 2, 3];
 export const TEMPO_MAXIMO_MS = 60_000;
 export const NOME_ACAO = /^[a-z][a-z0-9-]{0,39}$/;
 export const NOME_SKILL = /^[a-z][a-z0-9-]{0,59}$/;
 export const NOME_CHAVE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
-// Devolve a lista validada, [] quando a skill não declara scripts, ou lança com o motivo.
+// Returns the validated list, [] when the skill declares no scripts, or throws with the reason.
 export function scriptsDoCabecalho(texto) {
   const fm = String(texto).match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!fm) return [];
@@ -207,7 +207,7 @@ export function scriptsDoCabecalho(texto) {
   });
 }
 
-// Põe (ou troca) o script na linha `scripts:` do frontmatter; o resto do texto fica byte a byte igual.
+// Puts (or swaps) the script on the frontmatter `scripts:` line; the rest of the text stays byte for byte equal.
 export function comScriptDeclarado(texto, { acao, nivel, dominios = [], tools = [], chaves = [], grava = [] }) {
   const fm = String(texto).match(/^---(\r?\n)([\s\S]*?)\r?\n---/);
   if (!fm) throw new Error("o SKILL.md não tem frontmatter");
@@ -215,7 +215,7 @@ export function comScriptDeclarado(texto, { acao, nivel, dominios = [], tools = 
   const existentes = scriptsDoCabecalho(texto).filter((s) => s.acao !== acao);
   const enxuto = (s) => ({ acao: s.acao, nivel: s.nivel, ...(s.dominios?.length ? { dominios: s.dominios } : {}), ...(s.tools?.length ? { tools: s.tools } : {}), ...(s.chaves?.length ? { chaves: s.chaves } : {}), ...(s.grava?.length ? { grava: s.grava } : {}) });
   const nova = `scripts: ${JSON.stringify([...existentes, { acao, nivel, dominios, tools, chaves, grava }].map(enxuto))}`;
-  scriptsDoCabecalho(`---\n${nova}\n---`); // confere que o resultado vale
+  scriptsDoCabecalho(`---\n${nova}\n---`); // checks the result is valid
   const linhas = fm[2].split(/\r?\n/);
   const i = linhas.findIndex((l) => /^scripts:/.test(l));
   if (i >= 0) linhas[i] = nova; else linhas.push(nova);
@@ -224,7 +224,7 @@ export function comScriptDeclarado(texto, { acao, nivel, dominios = [], tools = 
 
 export const MAX_CASOS = 50;
 
-// Confere o texto (ou a lista) de casos de um script. Devolve a lista ou lança com o motivo em português.
+// Checks the text (or list) of a script's cases. Returns the list or throws with the reason in Portuguese.
 export function validarCasos(texto) {
   let lista = texto;
   if (typeof texto === "string") {
@@ -248,14 +248,14 @@ export function validarCasos(texto) {
 }
 
 // ---- scripts-sim ----
-// Estado do nível 3, guardado em estado/scripts-sim.json, uma entrada por <skill>/<acao>:
-//   versao       hash do arquivo do script mais chaves e grava declarados; mudou algum, a entrada recomeça
-//   aprovacao    { proposta, por: [{ por, papel, quando }], em, chaves } — dono e desenvolvedor que aprovaram esta versão
-//   ensaiado     a primeira execução desta versão já rodou em ensaio (não muda nada, conta o que faria)
-//   aprovadas    execuções com "sim"; a partir de EXECUCOES_COM_SIM o script passa sem perguntar (igual às rotinas)
-//   liberado     um dono liberou antes das 5
-//   revogado     { por, em } — um dono cortou: o script não roda até uma nova proposta ser aprovada
-// Script de nível 3 sem aprovação da versão atual (editado fora da fila, por exemplo) não roda.
+// Level 3 state, kept in estado/scripts-sim.json, one entry per <skill>/<action>:
+//   versao       hash of the script file plus declared chaves and grava; if any changes, the entry restarts
+//   aprovacao    { proposta, por: [{ por, papel, quando }], em, chaves }: owner and developer who approved this version
+//   ensaiado     the first run of this version already ran in rehearsal (changes nothing, tells what it would do)
+//   aprovadas    runs with a "yes"; from EXECUCOES_COM_SIM on the script passes without asking (like routines)
+//   liberado     an owner released before the 5
+//   revogado     { por, em }: an owner cut it: the script does not run until a new proposal is approved
+// A level 3 script without approval of the current version (edited outside the queue, for example) does not run.
 export const ARQUIVO_SIM = relativo.scriptsSim;
 
 const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -272,7 +272,7 @@ function gravarSim(raiz, def, e) {
 }
 const passaSozinho = (e) => e.liberado === true || e.aprovadas >= EXECUCOES_COM_SIM;
 
-// Por que este script de nível 3 não pode rodar agora, ou null. Níveis 1 e 2 nunca são barrados aqui.
+// Why this level 3 script cannot run now, or null. Levels 1 and 2 are never barred here.
 export function bloqueioDoScript(raiz, skill, acao) {
   let def;
   try { def = scriptDaSkill(raiz, skill, acao); } catch { return null; }
@@ -283,14 +283,14 @@ export function bloqueioDoScript(raiz, skill, acao) {
   return null;
 }
 
-// Chamado quando a proposta de nível 3 é aplicada: guarda quem aprovou esta versão e zera a contagem.
+// Called when the level 3 proposal is applied: keeps who approved this version and resets the count.
 export function registrarAprovacao(raiz, skill, acao, { proposta, aprovacoes, agora = Date.now() }) {
   const def = scriptDaSkill(raiz, skill, acao);
   gravarSim(raiz, def, { versao: versaoDoScript(def), aprovacao: { proposta, por: aprovacoes, em: new Date(agora).toISOString(), chaves: def.chaves, grava: def.grava }, ensaiado: false, aprovadas: 0, liberado: false });
   return ARQUIVO_SIM;
 }
 
-// Script de nível 3 aprovado que ainda pede "sim" devolve o cartão. Barrado, passando sozinho ou outro nível: null.
+// An approved level 3 script that still asks for the "yes" returns the card. Barred, passing alone or another level: null.
 export function simDoScript(raiz, skill, acao, entrada) {
   let def;
   try { def = scriptDaSkill(raiz, skill, acao); } catch { return null; }
@@ -303,7 +303,7 @@ export function simDoScript(raiz, skill, acao, entrada) {
     detalhes: [["Entrada", e.length > 160 ? `${e.slice(0, 159)}…` : e], ["Chaves", def.chaves.join(", ") || "nenhuma"], ...(def.grava.length && !ensaio ? [["Copia antes", def.grava.join(", ")]] : [])],
   };
 }
-// Primeira execução de uma versão aprovada roda em ensaio. Entrada sem o campo já passou dessa fase.
+// The first run of an approved version runs in rehearsal. An entry without the field has passed this phase.
 export function precisaDeEnsaio(raiz, skill, acao) {
   let def;
   try { def = scriptDaSkill(raiz, skill, acao); } catch { return false; }
@@ -333,7 +333,7 @@ export function revogarScript(raiz, skill, acao, { por, ehDono, agora = Date.now
 }
 export const aprovadasDoScript = (raiz, skill, acao) => doScript(raiz, scriptDaSkill(raiz, skill, acao)).aprovadas;
 
-// O que o painel mostra dos scripts de uma skill. Script declarado sem arquivo aparece com `erro`.
+// What the dashboard shows of a skill's scripts. A declared script without file appears with `erro`.
 export function estadoDosScripts(raiz, skill) {
   let lista;
   try { lista = scriptsDoCabecalho(readFileSync(join(raiz, "Skills", skill, "SKILL.md"), "utf8")); } catch { return []; }
@@ -348,9 +348,9 @@ export function estadoDosScripts(raiz, skill) {
 }
 
 // ---- scripts-backup ----
-// Cópia do que um script de nível 3 declara em `grava`, antes de cada execução de verdade.
-// Fica em estado/backups/scripts/<skill>-<acao>/<quando>/, fora do git e fora do alcance do agente; guarda as MAX_COPIAS últimas.
-// Caminho relativo é da pasta do brain; absoluto vale como está. O que não existe é pulado.
+// Copy of what a level 3 script declares in `grava`, before each real run.
+// Kept in estado/backups/scripts/<skill>-<action>/<when>/, outside git and out of the agent's reach; keeps the last MAX_COPIAS.
+// A relative path belongs to the brain folder; an absolute one counts as is. What does not exist is skipped.
 export const MAX_COPIAS = 5;
 export const MAX_BYTES = 100 * 1024 * 1024;
 
@@ -366,7 +366,7 @@ function tamanho(caminho, limite) {
   return total;
 }
 
-// Devolve a pasta da cópia, ou null quando não há o que copiar. Grande demais: lança, e o script não roda.
+// Returns the copy folder, or null when there is nothing to copy. Too big: throws, and the script does not run.
 export function copiarAntes(raiz, def, agora = Date.now()) {
   const alvos = (def.grava ?? []).map((g) => (isAbsolute(g) ? g : join(raiz, g))).filter((c) => existsSync(c));
   if (!alvos.length) return null;
