@@ -9,7 +9,7 @@
 //   revy backup                                 makes a backup now, in /backups (on its own, one a day)
 //   revy chave                                  shows the key that opens the backups
 //   revy registro <service>                     the end of a service's log (gateway, painel, timer...)
-//   revy terminal <ligar | desligar>            the agents' shell in this container; applies after restarting
+//   revy terminal <ligar | desligar | on | off>            the agents' shell in this container; applies after restarting
 //   revy restaurar <file.gbb> [--substituir]    puts a backup from /backups in place; with Revy stopped
 //   revy segredos                               the compose `preparar` service: creates the database password, once
 //
@@ -76,7 +76,7 @@ function criarCliente(ws, env) {
 }
 
 export function mudarTerminal(ws, pedido) {
-  if (!["ligar", "desligar"].includes(pedido)) throw new Error("uso: revy terminal <ligar | desligar>");
+  if (!["ligar", "desligar", "on", "off"].includes(pedido)) throw new Error("uso: revy terminal <ligar | desligar | on | off>");
   const arquivo = join(ws, "config", "cliente.json"), cliente = JSON.parse(readFileSync(arquivo, "utf8"));
   gravarAtomico(arquivo, JSON.stringify({ ...cliente, terminal: pedido === "ligar" }, null, 2) + "\n");
   return `terminal ${pedido === "ligar" ? "ligado" : "desligado"}; vale depois de: docker compose restart revy`;
@@ -418,7 +418,7 @@ export async function restaurar({ ws, casa, arquivo, pedirChave, substituir = fa
 
 // ---- command line ----
 
-const USO = "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar> | restaurar <arquivo.gbb> [--substituir]]";
+const USO = "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar | on | off> | restaurar <arquivo.gbb> [--substituir]]";
 
 async function principal([comando, ...resto]) {
   const casa = homedir(), ws = raizDoWorkspace(), motor = raizDoMotor(), log = (linha) => console.log(noIdioma(idiomaDaInstalacao(ws), linha));
