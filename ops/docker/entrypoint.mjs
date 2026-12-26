@@ -78,6 +78,7 @@ function criarCliente(ws, env) {
 export function mudarTerminal(ws, pedido) {
   if (!["ligar", "desligar", "on", "off"].includes(pedido)) throw new Error("uso: revy terminal <ligar | desligar | on | off>");
   const arquivo = join(ws, "config", "cliente.json"), cliente = JSON.parse(readFileSync(arquivo, "utf8"));
+  const ligado = ["ligar", "on"].includes(pedido);
   gravarAtomico(arquivo, JSON.stringify({ ...cliente, terminal: ligado }, null, 2) + "\n");
   return `terminal ${ligado ? "ligado" : "desligado"}; vale depois de: docker compose restart revy`;
 }
