@@ -206,24 +206,16 @@ test('off: Conversation lacks Speak, asks no voz* and opens no WebSocket', sem, 
 });
 
 // --- ligado ---
-test('on, keyless: Speak opens "not ready" screen with key sentence; no start, no getUserMedia', sem, async (t) => {
+test('on, keyless: as if voice did not exist: no Speak button, no voice file, no error', sem, async (t) => {
   const { p, estado } = await abrir(t, { voz: vozFalsa({ pronta: false, falta: ['GEMINI_API_KEY'] }) });
-  await p.locator('#voz').waitFor();
-  await p.locator('#voz').click();
-  assert.equal(await dado(p), 'nao-pronta');
-  assert.equal(await p.locator('#voz-falta').textContent(), NAO_PRONTA);
-  assert.equal(await p.locator('#voz-estado').textContent(), 'Falta configurar a voz');
-  assert.equal(await p.locator('#voz-detalhes').evaluate((d) => d.open), false, 'Detalhes começa fechado');
-  assert.equal(await p.locator('#voz-detalhes summary').textContent(), 'Detalhes');
-  assert.equal(await p.locator('#voz-detalhes p').textContent(), FALTA_CHAVE);
-  assert.equal(await p.locator('#voz-encerrar').textContent(), 'Fechar');
-  assert.equal(await escondido(p, '#voz-orbe'), true);
+  const erros = []; p.on('pageerror', (e) => erros.push(e.message));
+  await p.reload(); await p.locator('#workspace:not(.carregando)').waitFor();
+  await p.waitForTimeout(500); // the time the voice screen would take to arrive
+  assert.equal(await p.locator('#voz').count(), 0);
+  assert.equal(await p.locator('#voz-tela').count(), 0);
   assert.equal(await p.evaluate(() => window.__gum), 0);
-  assert.equal(estado.pedidos.filter((x) => x.endsWith('/voz/iniciar')).length, 0);
-  assert.equal(estado.sockGoogle.length, 0);
-  await p.keyboard.press('Escape');
-  assert.equal(await escondido(p, '#voz-tela'), true);
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'voz');
+  assert.deepEqual(estado.pedidos.filter((x) => /\/voice-|\/voz\//.test(x)), []);
+  assert.deepEqual(erros, []);
 });
 
 test('on, ready: connects, listens, tool goes to server, answer returns to Google; Esc ends, focus returns to Speak', sem, async (t) => {
@@ -667,8 +659,6 @@ test('mockup state photos', { skip: !CHROME || !FOTOS }, async (t) => {
     await r.p.locator('[data-decidir="aceitar"]').click(); await r.p.locator('#voz-aprovacao').waitFor({ state: 'hidden' }); await foto(r, 'aprovado');
     await r.p.clock.runFor(60_000); await foto(r, 'ultimo-minuto');
     await r.p.clock.runFor(70_000); await foto(r, 'fim');
-    r = await abrir(t, { ...sala, voz: vozFalsa({ pronta: false, falta: ['GEMINI_API_KEY'] }) });
-    await r.p.locator('#voz').click(); await foto(r, 'falta-chave');
     r = await abrir(t, { ...sala, voz: vozFalsa({ falhaIniciar: erro(503, 'A conversa por voz não está disponível agora. Tente de novo em instantes.') }) });
     await r.p.locator('#voz').click(); await r.p.waitForFunction(() => document.querySelector('#voz-tela').dataset.estado === 'nao-pronta'); await foto(r, 'sem-gateway');
     r = await abrir(t, { ...sala, mic: 'sem-worklet' });

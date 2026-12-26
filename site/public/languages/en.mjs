@@ -2459,6 +2459,7 @@ export default {
   "A voz ainda não está pronta. Avise quem instalou o Revy Agents.": "Voice isn't ready yet. Tell whoever installed Revy Agents.",
   "O gateway ainda não carregou a voz. Reinicie o gateway.": "The gateway hasn't loaded voice yet. Restart the gateway.",
   "Depois de colocar, reinicie o gateway e o painel.": "After adding it, restart the gateway and the dashboard.",
+  "Para usar, ponha uma chave do Gemini no .env do servidor (GEMINI_API_KEY) e reinicie o gateway e o painel.": "To use it, put a Gemini key in the server's .env (GEMINI_API_KEY) and restart the gateway and the dashboard.",
   "a chave do Gemini": "the Gemini key",
   "o token do gateway": "the gateway token",
   "Falta ": "Missing ",
