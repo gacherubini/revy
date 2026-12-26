@@ -872,12 +872,14 @@ test("proporCron with existing routine id swaps entry on approval, same id and n
   assert.ok(lista.some((c) => c.id === outra.id), "a rotina de outra pessoa fica");
 });
 
-test("a routine from before the tasks chat was the default: a new time keeps it writing, another request only reads", async () => {
-  for (const [troca, soLe] of [[{ horario: "33 9 * * *" }, undefined], [{ pedido: "outra coisa" }, true]]) {
+test("a routine from before the tasks chat was the default: a new time or fewer actions keep it writing, any other change only reads", async () => {
+  const ACAO = "composio__GMAIL_SEND_EMAIL", OUTRA = "composio__GMAIL_CREATE_EMAIL_DRAFT";
+  for (const [troca, soLe] of [[{ horario: "33 9 * * *" }, undefined], [{ acoes: [] }, undefined], [{ pedido: "outra coisa" }, true], [{ acoes: [ACAO, OUTRA] }, true], [{ enviaPara: ["ana"] }, true], [{ projeto: "loja" }, true]]) {
     const r = raiz(), agentes = (esteira) => { writeFileSync(join(r, "config", "agentes.json"), JSON.stringify({ agentes: { dev: { nome: "Dev", personagem: "trabalho", faz: "", instrucoes: "", contas: [], esteira } } })); };
     writeFileSync(arquivoPessoas(r), JSON.stringify({ gustavo: { dono: true } }));
     writeFileSync(join(r, "config", "cliente.json"), JSON.stringify({ terminal: true, modulos: { desenvolvedor: true } }));
-    const base = { ...CRON, pessoa: "gustavo", enviaPara: [], agente: "dev" };
+    projetoDeTeste(r, "loja");
+    const base = { ...CRON, pessoa: "gustavo", enviaPara: [], agente: "dev", acoes: [ACAO] };
     agentes({ chat: false }); // approved in the older flow
     const velha = await proporCron(r, base); await aprovar(r, velha.id, { por: "gustavo", agora: T0 + 5 });
     agentes({}); // after the update: on without the key
