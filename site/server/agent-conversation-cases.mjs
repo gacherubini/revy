@@ -5960,3 +5960,29 @@ test('lists: an indented item sits inside the one above, and a task shows a box 
     assert.deepEqual(r.erros, []);
   }
 });
+
+test('code block: shows its language and copies only the code, by mouse and by keyboard', sem, async (t) => {
+  const code = 'const total = [1, 2];\nconsole.log(total);', plain = 'npm run teste';
+  const conversation = { id: ID(61), titulo: 'Script', agente: undefined, mensagens: [
+    { role: 'user', texto: 'Me passa um script?' },
+    { role: 'assistant', texto: ['Aqui está:', '```js', code, '```', 'E para rodar:', '```', plain, '```'].join('\n') },
+  ] };
+  for (const [dark, largura, altura] of [[false, 1280, 800], [true, 1280, 800], [false, 390, 844], [true, 390, 844]]) {
+    const r = await abrir(t, `/conversa?abrir=${ID(61)}`, { largura, altura, extras: [conversation], preparar: comTema(dark) });
+    await r.p.evaluate(() => { window.copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copied.push(text); } } }); });
+    const blocks = r.p.locator('#conversa .cv-codigo'), copy = blocks.locator('button');
+    await blocks.first().waitFor();
+    assert.deepEqual(await blocks.locator('.cv-codigo-lingua').allTextContents(), ['js', '']);
+    assert.deepEqual(await blocks.locator('code').allTextContents(), [code, plain]);
+    await foto(r.p, `code-block-${dark ? 'dark' : 'light'}-${largura}.png`);
+    await copy.first().click();
+    assert.equal(await copy.first().innerText(), 'Copiado');
+    await copy.last().focus(); await r.p.keyboard.press('Enter');
+    assert.deepEqual(await r.p.evaluate(() => window.copied), [code, plain]);
+    await r.p.waitForFunction(() => [...document.querySelectorAll('.cv-codigo button')].every((b) => b.innerText === 'Copiar'));
+    assert.equal(await copy.first().getAttribute('aria-label'), 'Copiar código');
+    const outside = await blocks.first().evaluate((e) => e.querySelector('button').getBoundingClientRect().right > e.getBoundingClientRect().right + 1);
+    assert.equal(outside, false, 'the button stays inside the block');
+    assert.deepEqual(r.erros, []);
+  }
+});

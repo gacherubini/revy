@@ -65,6 +65,9 @@ export function readList(lines, i) {
   return first && { ...first, next: k };
 }
 
+// The language written after the opening ``` ("js", "c++"), or '' when there is none or the line says something else.
+export const codeLanguage = info => /^\s*([\w+#.-]{1,20})\s*$/.exec(info ?? '')?.[1] ?? '';
+
 // A `MEDIA:<path>` line alone (up to 3 spaces before, path quoted or not), outside code fence.
 // Returns the text without those lines and the paths found.
 export function extrairMedia(texto) {

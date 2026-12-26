@@ -9,7 +9,7 @@ const RITMO = 75; // letters per second
 const ATRASO_S = 1.5; // with more than this left to write, accelerates in proportion to what is missing
 // What is written inside. The rest (table row, button, file or question card) enters whole in its turn.
 const POR_DENTRO = /^(?:P|UL|OL|LI|H[1-6]|BLOCKQUOTE|PRE|CODE|STRONG|EM|A|TABLE|THEAD|TBODY)$/;
-const porDentro = (no) => POR_DENTRO.test(no.tagName) || (no.tagName === 'DIV' && no.classList.contains('cv-tabela'));
+const porDentro = (no) => POR_DENTRO.test(no.tagName) || (no.tagName === 'DIV' && (no.classList.contains('cv-tabela') || no.classList.contains('cv-codigo')));
 
 // ---- the drawing as a list of pieces: { tipo, no, n (letters), assin, filhos? } ----
 function desmontar(pai) {

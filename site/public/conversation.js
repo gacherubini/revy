@@ -1,6 +1,6 @@
 import { comNotas, locale, tx, txDado, txHtml, txData, txPergunta, txMotivo } from './language.mjs';
 import { tecnicoLigado, definirTecnico, detalheVisivel, escolhaLembrada, fontesVisiveis, semCaminhoDoServidor } from './preferences.mjs';
-import { lerTabela, extrairMedia, nomeNoPainel, pedacosInline, readList, RULE, separarFontes } from './markdown.mjs';
+import { codeLanguage, lerTabela, extrairMedia, nomeNoPainel, pedacosInline, readList, RULE, separarFontes } from './markdown.mjs';
 import { MAX_PRINTS, PRINT, abertoAoVivo, ancoraDaAprovacao, aprovacaoValida, comDecisao, duracao, falhou as passoFalhou, juntar, novoPassos, passoParaGravar, situacaoDaAprovacao } from './steps.mjs';
 import { PILULA, anoteiDoTurno, estadoDoCartao, fontesDoResumo, modeloDoPasso, paradoDe, passoNaLista, tempoDoTurno } from './card.mjs';
 import { miolo } from './projects-common.mjs';
@@ -998,12 +998,34 @@ function drawList(list, open) {
   }
   return el;
 }
+// A code block, with its language and a Copy button above it. A block still arriving gets the button when it closes. The button reads
+// the code from the screen: while a reply is written the nodes stay and only their text grows (writing.mjs).
+function codeBlock(code, language, open) {
+  const box = elemento('div', undefined, 'cv-codigo'), bar = elemento('div', undefined, 'cv-codigo-topo'), pre = elemento('pre');
+  bar.append(elemento('span', language, 'cv-codigo-lingua'));
+  if (!open) {
+    const b = elemento('button', undefined, 'cv-tabela-copiar cv-codigo-copiar'), label = elemento('span', tx('Copiar'));
+    b.type = 'button'; b.setAttribute('aria-label', tx('Copiar código'));
+    b.insertAdjacentHTML('beforeend', ICONE_COPIAR); b.append(label); // fixed markup, without third-party text
+    let timer;
+    b.addEventListener('click', async () => {
+      let said = tx('Copiado');
+      try { await navigator.clipboard.writeText(b.closest('.cv-codigo').querySelector('code').textContent); } catch { said = tx('Não foi possível copiar'); }
+      label.textContent = said; b.setAttribute('aria-label', said);
+      clearTimeout(timer); timer = setTimeout(() => { label.textContent = tx('Copiar'); b.setAttribute('aria-label', tx('Copiar código')); }, 1600);
+    });
+    bar.append(b);
+  }
+  pre.append(elemento('code', code)); box.append(bar, pre);
+  return box;
+}
 // `aberto`: reply still arriving (an unpaired mark does not appear loose).
 function renderTexto(alvo, texto, { aberto = false } = {}) {
   const { corpo, fontes: todas } = separarFontes(texto), fontes = fontesVisiveis(todas, tecnicoLigado());
-  const blocos = corpo.split(/```[^\n]*\n?/);
+  // The capture keeps what follows each ```: text, fence, code, fence, text...
+  const partes = corpo.split(/```([^\n]*)\n?/), blocos = partes.filter((_, k) => k % 2 === 0);
   blocos.forEach((bloco, k) => {
-    if (k % 2) { const pre = elemento('pre'); pre.append(elemento('code', bloco.replace(/\n$/, ''))); alvo.append(pre); return; }
+    if (k % 2) { alvo.append(codeBlock(bloco.replace(/\n$/, ''), codeLanguage(partes[2 * k - 1]), aberto && k === blocos.length - 1)); return; }
     const linhas = bloco.split('\n');
     for (let i = 0; i < linhas.length; i++) {
       const linha = linhas[i];
