@@ -82,6 +82,7 @@ async function abrir(t, dados, { largura = 1440, altura = 900, tema = 'light' } 
   const erros = []; p.on('pageerror', (x) => erros.push(x.message));
   await p.route('**/api/esteira/**', (rota) => {
     const caminho = new URL(rota.request().url()).pathname;
+    if (caminho === '/api/esteira/conversa') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ deCard: true }) }); // what the server answers for a card's own conversation
     if (caminho === '/api/esteira/card') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify(dados) });
     if (caminho === '/api/esteira/esperando') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ itens: [] }) });
     return rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ cards: [], ok: true }) });

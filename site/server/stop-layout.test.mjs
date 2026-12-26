@@ -88,6 +88,7 @@ function esteiraFalsa(estado, respostas = {}) {
   return async (p) => {
     await p.route('**/api/esteira/**', (rota) => {
       const r = rota.request(), caminho = new URL(r.url()).pathname;
+      if (caminho === '/api/esteira/conversa') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ deCard: true }) }); // what the server answers for a card's own conversation
       if (r.method() === 'GET' && caminho === '/api/esteira/card') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify(estado.card) });
       if (r.method() === 'GET') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify(caminho.endsWith('/esperando') ? { itens: [] } : {}) });
       const corpo = respostas[caminho]?.(JSON.parse(r.postData() || '{}')) ?? { ok: true };
