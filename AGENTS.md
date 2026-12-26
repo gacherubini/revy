@@ -1,6 +1,9 @@
 # AGENTS.md
 
-For whoever changes this code, a person or a coding agent. The names in the code are Portuguese:
+For whoever changes this code, a person or a coding agent.
+
+**English is the language of this project:** write new names, comments, tests, docs, commits, issues and pull requests in English.
+Don't rename existing code outside the stages of [issue #81](https://github.com/gacherubini/revy-agents/issues/81). Many names are still Portuguese:
 [docs/en/glossary.md](docs/en/glossary.md) translates them.
 
 ## Two folders
