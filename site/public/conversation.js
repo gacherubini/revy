@@ -3653,6 +3653,7 @@ async function enviarNoMeio(id, { texto, anexos = [], agora = false, doCartao = 
   const caminho = { id, texto };
   if (doCartao) { respostasACaminho.add(caminho); travarPerguntas(); }
   const turno = emCurso.get(id);
+  if (turno) turno.releasedHold = false; // sent after the Stop: the queue moves again
   const refs = anexos.map(a => ({ salvo: a.nome, formato: a.formato, bytes: a.bytes }));
   let r;
   if (!cortaNoMeio(id)) agora = false;
@@ -4044,11 +4045,18 @@ async function enviar(evento, daFila) {
     for (let tries = 0; ; tries++) {
       try { r = await envio(); break; } catch (e) {
         // Sent in the instant the previous reply was closing: nothing to join on the server, only a moment to wait.
-        // A queue item has its own wait (below, in the catch).
-        if ((daFila && !doCartao) || !ehConversaOcupada(e) || tries >= CLOSING_TRIES || await turnRunning(id)) throw e;
-        await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
-        // Stop pressed meanwhile: the message never left, so it does not go. Kept apart from `cancelado`, which a "closing" answer clears.
-        if (turno.parou) { turno.desistiu = true; turno.segurarFila = turno.parou === 'hold'; r = { mensagem: '_Parado a pedido._', parado: true }; break; }
+        // A queue item has its own wait (below, in the catch), unless it was stopped.
+        if (!ehConversaOcupada(e) || (daFila && !doCartao && !turno.stopAsked)) throw e;
+        turno.refused = true;
+        if (!turno.stopAsked) {
+          const giveUp = tries >= CLOSING_TRIES || await turnRunning(id);
+          if (!giveUp) await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
+          else if (!turno.stopAsked) throw e;
+        }
+        // Stop before or during the wait: this message never started, so it is not sent again, whatever the server says of the previous one.
+        // A `fechando` answered before this refusal had released the queue the Stop held: held again.
+        if (turno.stopAsked) { turno.cancelado = true; if (turno.releasedHold) turno.segurarFila = true; throw new DOMException('', 'AbortError'); }
+        turno.refused = false;
       }
     }
     limparFechando();
@@ -4249,7 +4257,7 @@ function devolverAnexosAoCampo(refs) {
 }
 // Run now or new message after Stop: the queue moves again, also when the stopped turn is still closing.
 function soltarFila(id) {
-  const t = emCurso.get(id); if (t) t.segurarFila = false;
+  const t = emCurso.get(id); if (t) t.segurarFila = t.releasedHold = false;
   if (filas.motivoDaParada(id) === 'parar') filas.retomar(id);
 }
 function porNaFila(id, item, edicao = null) {
@@ -4918,7 +4926,6 @@ function pararTurno({ seguir = false } = {}) {
   const t = emCurso.get(conversa);
   if (!t) { if (cardParavel()) pararCard(); return; }
   if (t.cancelado) return;
-  t.parou = seguir ? 'follow' : 'hold';
   if (!seguir && t.card === undefined) { t.segurarFila = true; filas.parar(conversa, 'parar'); }
   else if (seguir && filas.parada(conversa)) filas.retomar(conversa);
   // Pipeline stage: the same Stop of every agent. The server cuts the stage and the card stays stopped waiting for you, without cancelling
@@ -4932,15 +4939,16 @@ function pararTurno({ seguir = false } = {}) {
       .then(() => { if (conversa === id) atualizarCard(true); });
     return;
   }
-  t.cancelado = true; controles();
+  t.cancelado = true; t.stopAsked = true; controles();
   const id = conversa;
   const enviado = pedir(rotaDeCancelar(t.claudeCode), { conversa }).catch(e => { erroDoChat(e.message); return null; });
   // The agent returns 499 and has nothing to wait: cuts now.
   if (!t.claudeCode) { t.abortar?.abort(); return; }
   // Claude Code answers on stop, after saving what was done (and says where): waits that response, with a
   // limit. If it already finished and is on lint, test and merge (`fechando`), nothing to stop: keeps waiting for the end.
+  // Not when this message was refused (`refused`): what is closing is the previous reply, and the stop of this one holds.
   enviado.then(r => {
-    if (r?.fechando && !t.desistiu) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
+    if (r?.fechando && !t.refused) { t.cancelado = false; t.releasedHold = t.segurarFila; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
     setTimeout(() => t.abortar?.abort(), 30_000);
   });
 }

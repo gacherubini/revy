@@ -13,6 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 import { raizDoMotor } from "../common/roots.mjs";
 
 // The last main before the English names. Fixed: the rehearsal stays valid after the merge.
@@ -25,6 +26,10 @@ export const SERVICES = {
   computer: { always: ["gateway", "painel"], timers: ["timer", "timer-lento", "vigia"], onDemand: ["whatsapp-pessoal"] },
   server: { always: ["gateway", "painel", "xvfb", "novnc", "navegador"], timers: ["timer", "timer-lento", "vigia", "resumo", "backup", "deploy"], onDemand: ["whatsapp-pessoal", "prospeccao"] },
 };
+
+// Who may still be under the old address that forwards, from the update to the first full restart. On the server, only the virtual screen:
+// the automatic deploy points it to the new address but does not restart it, because the browser runs on it.
+export const FORWARDER = { computer: Object.values(SERVICES.computer).flat(), server: ["xvfb"] };
 
 // ---- what counts as "came back" (pure, tested in linux-update.test.mjs) ----
 
@@ -58,11 +63,10 @@ export function addressProblems(services, units, address) {
   });
 }
 
-// The processes alive may only run files the new version has. `forwarder`: until its first restart, a service may still be under the
-// old address that forwards.
+// The processes alive may only run files the new version has. `forwarder`: the services that may still be under the old address (FORWARDER).
 export function processProblems(units, { engine, tracked, forwarder }) {
   return Object.entries(units).flatMap(([unit, { processes = [] }]) => [...new Set(processes.flatMap((line) => engineFiles(engine, line)))]
-    .filter((f) => !tracked.has(f) || (f === OLD_ADDRESS && !forwarder)).map((f) => `${unit}: still runs ${f}`));
+    .filter((f) => !tracked.has(f) || (f === OLD_ADDRESS && !forwarder.some((name) => unit === `${name}.service`))).map((f) => `${unit}: still runs ${f}`));
 }
 
 // ---- the disposable machine ----
@@ -96,7 +100,7 @@ async function until(what, check, limitS, stepMs = 3000) {
 const userctl = (...args) => read("systemctl", ["--user", ...args]);
 // The message names each problem: it is what shows at the end of a red run.
 const none = (problems, what) => { if (problems.length) throw new Error(`${what}: ${problems.join("; ")}`); };
-const env = () => Object.fromEntries(readFileSync(join(WS, ".env"), "utf8").split("\n").map((l) => /^([A-Z0-9_]+)=["']?(.*?)["']?$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+const env = () => parseEnv(readFileSync(join(WS, ".env"), "utf8"));
 
 function processesOf(unit) {
   const group = userctl("show", unit, "-p", "ControlGroup", "--value");
@@ -323,9 +327,9 @@ async function rehearse(mode) {
   publish(target);
   await (mode === "server" ? updateServer(target) : updateComputer(services));
   const rest = { services, data, baseline, target };
-  await checkAll("after the update", { ...rest, forwarder: mode === "computer" });
+  await checkAll("after the update", { ...rest, forwarder: FORWARDER[mode] });
   await restartAll();
-  await checkAll("after restarting everything", { ...rest, forwarder: false });
+  await checkAll("after restarting everything", { ...rest, forwarder: [] });
   await proveItFails(services);
   say("PASSED");
 }

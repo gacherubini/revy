@@ -8,23 +8,31 @@ on:
     paths:
       # This file first: GitHub only looks at the first 300 changed files.
       - .github/workflows/linux-update-test.yml
-      - ops/operacao/**
-      - ops/operations/**
-      - ops/common/**
-      - ops/agent/gateway.sh
+      - ops/**
+      - site/server/**
+      - site/public/**
+      - templates/**
+      - Skills/**
+      - Skills-en/**
+      - compose.yml
       - package.json
       - package-lock.json
+      - "!**/*.test.mjs"
   push:
     branches: [main]
     paths:
       # This file first: GitHub only looks at the first 300 changed files.
       - .github/workflows/linux-update-test.yml
-      - ops/operacao/**
-      - ops/operations/**
-      - ops/common/**
-      - ops/agent/gateway.sh
+      - ops/**
+      - site/server/**
+      - site/public/**
+      - templates/**
+      - Skills/**
+      - Skills-en/**
+      - compose.yml
       - package.json
       - package-lock.json
+      - "!**/*.test.mjs"
   workflow_dispatch:
 permissions:
   contents: read

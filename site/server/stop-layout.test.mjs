@@ -28,10 +28,10 @@ const BANCO = [
   { id: ID(7), titulo: 'Botão quadrado', agente: 'zq-obra-9', mensagens: [{ role: 'user', texto: 'Botão quadrado' }] },
 ];
 
-async function subir(t, { andamento = [] } = {}) {
+async function subir(t, { andamento = [], cliente = {} } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'parar-layout-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
-  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true } }));
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true }, ...cliente }));
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: AGENTES }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -56,8 +56,8 @@ async function subir(t, { andamento = [] } = {}) {
 }
 let navegador;
 test.after(async () => { await navegador?.close(); });
-async function abrir(t, caminho, { preparar, andamento } = {}) {
-  const srv = await subir(t, { andamento });
+async function abrir(t, caminho, { preparar, andamento, cliente } = {}) {
+  const srv = await subir(t, { andamento, cliente });
   const e = await fetch(srv.url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
   const [nome, valor] = e.headers.get('set-cookie').split(';')[0].split('=');
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
@@ -308,25 +308,81 @@ test('sent while the previous reply is closing: goes alone a moment later, witho
   assert.deepEqual(r.erros, []);
 });
 
-for (const fechando of [false, true]) {
-  test(`Stop while waiting to send again (${fechando ? 'previous reply closing' : 'nothing to stop'}): message is not sent again`, sem, async (t) => {
-    let sends = 0;
-    const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
+// 25 Dec 2026: on Claude Code, Stop during that wait did not cancel it, and the message still went out. Whatever the server says about
+// the stop, and also when Stop comes before the busy refusal: no resend, and the conversation stays stopped.
+for (const [name, reply, early] of [
+  ['during the wait', { cancelado: false }],
+  ['during the wait, previous reply closing', { cancelado: false, fechando: true }],
+  ['before the refusal, previous reply closing', { cancelado: false, fechando: true }, true],
+]) {
+  test(`Stop cancels the resend on Claude Code (${name})`, sem, async (t) => {
+    let sends = 0, refuse; const stopped = new Promise((ok) => { refuse = ok; });
+    const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { cliente: { claudeSemTerminal: true }, preparar: async (p) => {
+      p.setDefaultTimeout(8000);
       await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: [] } }));
-      await p.route('**/api/claude-code/cancelar', (x) => x.fulfill({ json: fechando ? { fechando: true } : { ok: true } }));
-      await p.route('**/api/claude-code/mensagem', (x) => x.fulfill(++sends === 1 ? { status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } } : { json: { mensagem: 'Combinado.' } }));
+      await p.route('**/api/claude-code/cancelar', (x) => x.fulfill({ json: reply }));
+      await p.route('**/api/claude-code/no-meio', (x) => x.fulfill({ json: { entregue: false } }));
+      await p.route('**/api/claude-code/mensagem', async (x) => {
+        if (++sends > 1) return x.fulfill({ json: { mensagem: 'Combinado.', modelo: 'claude-code' } });
+        if (early) await stopped;
+        return x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } });
+      });
     } });
-    await r.p.locator('#seletor').click(); await r.p.locator('#menu-modelo [data-modelo="claude-code"]').click();
+    await r.p.locator('#seletor').click(); await r.p.locator('#lista-modelos [data-modelo="claude-code"]').click(); await r.p.keyboard.press('Escape');
+    const refused = r.p.waitForResponse('**/api/claude-code/mensagem');
     await r.p.locator('#pedido').fill('Links no comentário'); await r.p.keyboard.press('Enter');
-    for (let i = 0; i < 80 && !sends; i++) await r.p.waitForTimeout(50);
-    await r.p.locator('#cancelar').click();
-    await r.p.waitForTimeout(2500); // past the 1.5 s wait
-    assert.equal(sends, 1);
-    await r.p.getByText('Parado a pedido').waitFor();
-    assert.equal(await r.p.locator('.cv-msg.digitando').count(), 0);
+    if (!early) { await refused; await r.p.waitForTimeout(300); }
+    await r.p.locator('#pedido').fill('e o rodapé'); await r.p.keyboard.press('Enter');
+    const queued = r.p.locator('#fila-envio .cv-fila-item', { hasText: 'e o rodapé' });
+    await queued.waitFor();
+    const answered = r.p.waitForResponse('**/api/claude-code/cancelar');
+    await r.p.locator('#cancelar').click(); await answered;
+    if (early) { await r.p.waitForTimeout(200); refuse(); await refused; }
+    await r.p.waitForTimeout(2500);
+    assert.equal(sends, 1, 'the message is not sent again');
+    assert.equal(await queued.count(), 1, 'what was queued stays held by the Stop');
+    assert.equal(await r.p.getByText('Você parou. A fila espera.').count(), 1);
+    assert.equal(await r.p.locator('.cv-msg.user', { hasText: 'Links no comentário' }).count(), 1);
+    assert.equal(await r.p.getByText('Parado a pedido').count(), 1);
+    assert.equal(await r.p.getByText('Sem resposta').count(), 0);
+    assert.equal(await r.p.getByText('Terminando: rodando testes').count(), 0);
+    assert.equal(await r.p.locator('#cancelar').isVisible(), false);
     assert.deepEqual(r.erros, []);
   });
 }
+
+test('Stop on a queued message refused as busy: it is not sent again (Claude Code)', sem, async (t) => {
+  let sends = 0, answer, refuse;
+  const first = new Promise((ok) => { answer = ok; }), stopped = new Promise((ok) => { refuse = ok; });
+  const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { cliente: { claudeSemTerminal: true }, preparar: async (p) => {
+    p.setDefaultTimeout(8000);
+    await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: [] } }));
+    await p.route('**/api/claude-code/cancelar', (x) => x.fulfill({ json: { cancelado: false, fechando: true } }));
+    await p.route('**/api/claude-code/no-meio', (x) => x.fulfill({ json: { entregue: false } }));
+    await p.route('**/api/claude-code/mensagem', async (x) => {
+      if (++sends === 1) { await first; return x.fulfill({ json: { mensagem: 'Combinado.', modelo: 'claude-code' } }); }
+      await stopped;
+      return x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } });
+    });
+  } });
+  await r.p.locator('#seletor').click(); await r.p.locator('#lista-modelos [data-modelo="claude-code"]').click(); await r.p.keyboard.press('Escape');
+  await r.p.locator('#pedido').fill('Links no comentário'); await r.p.keyboard.press('Enter');
+  await r.p.locator('#pedido').fill('e o rodapé'); await r.p.keyboard.press('Enter');
+  await r.p.locator('#fila-envio .cv-fila-item', { hasText: 'e o rodapé' }).waitFor();
+  const second = r.p.waitForRequest('**/api/claude-code/mensagem');
+  answer(); await second;
+  const answered = r.p.waitForResponse('**/api/claude-code/cancelar');
+  await r.p.locator('#cancelar').click(); await answered;
+  await r.p.waitForTimeout(200); refuse();
+  await r.p.waitForTimeout(6000); // past the queue's 5 s retry
+  assert.equal(sends, 2, 'the queued message is not sent again');
+  assert.equal(await r.p.locator('.cv-msg.user', { hasText: 'e o rodapé' }).count(), 1);
+  assert.equal(await r.p.locator('#fila-envio .cv-fila-item').count(), 0);
+  assert.equal(await r.p.getByText('Parado a pedido').count(), 1);
+  assert.equal(await r.p.getByText('Sem resposta').count(), 0);
+  assert.equal(await r.p.locator('#cancelar').isVisible(), false);
+  assert.deepEqual(r.erros, []);
+});
 
 test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } })) });

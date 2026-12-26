@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { raizDoMotor } from "../common/roots.mjs";
-import { SERVICES, addressProblems, answerInTerminal, engineFiles, parseShow, processProblems, serviceProblems } from "./linux-update.mjs";
+import { FORWARDER, SERVICES, addressProblems, answerInTerminal, engineFiles, parseShow, processProblems, serviceProblems } from "./linux-update.mjs";
 import { CONJUNTO_LOCAL, unitDoServico } from "./service.mjs";
 
 const { computer } = SERVICES, motor = raizDoMotor();
@@ -40,10 +40,14 @@ test("a process may only run files of the new version; the forwarder, until the 
   const line = (f) => `/usr/bin/node\0--env-file=.env\0/m/${f}\0rodar\0painel\0`;
   assert.deepEqual(engineFiles("/m", `${line("site/server/server.mjs")}/m/runtime/node_modules/x.mjs`), ["site/server/server.mjs"]);
   const tracked = new Set(["site/server/server.mjs", "ops/operacao/servico.mjs"]);
-  const check = (f, forwarder) => processProblems({ "painel.service": { processes: [line(f)] } }, { engine: "/m", tracked, forwarder });
-  assert.deepEqual(check("site/server/server.mjs", false), []);
-  assert.deepEqual(check("site/servidor/server.mjs", true), ["painel.service: still runs site/servidor/server.mjs"]);
-  assert.deepEqual([check("ops/operacao/servico.mjs", true), check("ops/operacao/servico.mjs", false).length], [[], 1]);
+  const old = "ops/operacao/servico.mjs", check = (f, name, forwarder) => processProblems({ [`${name}.service`]: { processes: [line(f)] } }, { engine: "/m", tracked, forwarder });
+  assert.deepEqual(check("site/server/server.mjs", "painel", []), []);
+  assert.deepEqual(check("site/servidor/server.mjs", "painel", FORWARDER.computer), ["painel.service: still runs site/servidor/server.mjs"]);
+  assert.deepEqual(check(old, "painel", FORWARDER.computer), []);
+  // The automatic deploy restarts everything that stays up, except the virtual screen.
+  assert.deepEqual(check(old, "xvfb", FORWARDER.server), []);
+  assert.deepEqual(check(old, "painel", FORWARDER.server), [`painel.service: still runs ${old}`]);
+  assert.deepEqual(check(old, "xvfb", []), [`xvfb.service: still runs ${old}`]);
 });
 
 test("reads systemctl show, and refuses to run outside GitHub", () => {
