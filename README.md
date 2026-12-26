@@ -4,8 +4,8 @@
 </h1>
 
 <p align="center">
-  <strong>An assistant for your day, a team of agents for your company and a software factory.</strong><br>
-  Open source, on your own computer, and simple enough to use without a manual.
+  <strong>Ask for a feature in the chat. Get a pull request, planned, built and tested.</strong><br>
+  An open source software factory on your own computer, with AI agents for the rest of your day too.
 </p>
 
 <p align="center">
@@ -21,34 +21,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/revy.gif" alt="Revy Agents: the team, a chat about the day, the routines calendar and a new agent" width="900">
+  <img src="docs/media/software-factory.gif" alt="Four requests in the chat, the plan to approve, the board with one column per agent and the finished pull request" width="900"><br>
+  <sub>A real run in a sample shop. The waits are sped up.</sub>
 </p>
 
 > [!WARNING]
 > On Docker, the agents have a shell and it doesn't ask. Your “yes” covers the apps you connect, not commands inside the
 > container. [What a command can reach](#security), and how to turn it off.
-
-## What works
-
-- **Simple to use.** You talk to it. Creating an agent is choosing a template or describing the job, and the screens show one
-  thing at a time.
-- **Agents with a job.** Create one for finance, one for support, one for your diet. Each has its own accounts, memory and
-  character, and they can ask each other for help.
-- **Routines.** “Every day at 8, summarize my email.” “When someone opens a PR in this repo, review it.” A calendar shows
-  what ran, what failed and what comes next.
-- **Memory you can read.** What it learns about you is kept in Markdown files, in a folder that is yours.
-- **Any model you have.** Claude with your Pro or Max plan, or DeepSeek and others through OpenCode. Pick the model
-  and the effort for each agent.
-- **You choose how much it does alone.** Out of the box, an agent asks before it sends an email, creates an event or opens a
-  PR. Turn on “Acts on its own” for the ones you trust: they still ask before spending money, deleting something for good or
-  touching passwords and access.
-- **Connected apps.** Gmail, Calendar, Drive, GitHub, WhatsApp, any MCP server and a browser of its own.
-- **More than one person.** One owner and as many people as you want, each with a private area.
-- **A spending limit.** Calls per turn, and money per person per day.
-- **A Monitor.** What each agent answered, how long it took, how much it used and what failed, with the steps of each answer.
-
-The dashboard and the agents speak English and Portuguese. The desktop app and Docker start in English.
-You can switch to Portuguese on the app's first screen, and each person can change theirs in **Settings**.
 
 ## Your software factory
 
@@ -69,13 +48,36 @@ A team of agents takes it from the request to a pull request in your repository:
 4. The PR waits for you.
 5. Once it is on main, **Open the app** starts the result on your computer, so you can try it.
 
-<p align="center">
-  <img src="docs/media/software-factory.gif" alt="Four requests in the chat, the plan to approve, the board with one column per agent and the finished pull request" width="900"><br>
-  <sub>A real run in a sample shop. The waits are sped up.</sub>
-</p>
-
 Send as many tasks as you like: they line up, and the board shows who has each one. Ask in the chat why one is taking long, and
 the Developer looks it up and answers. It works in any repository you connect, and on the Claude plan you already pay for.
+
+## And a team for everything else
+
+The same Revy Agents is an assistant for your day and a team of agents for your company.
+
+<p align="center">
+  <img src="docs/media/revy.gif" alt="Revy Agents: the team, a chat about the day, the routines calendar and a new agent" width="900">
+</p>
+
+- **Simple to use.** You talk to it. Creating an agent is choosing a template or describing the job, and the screens show one
+  thing at a time.
+- **Agents with a job.** Create one for finance, one for support, one for your diet. Each has its own accounts, memory and
+  character, and they can ask each other for help.
+- **Routines.** “Every day at 8, summarize my email.” “When someone opens a PR in this repo, review it.” A calendar shows
+  what ran, what failed and what comes next.
+- **Memory you can read.** What it learns about you is kept in Markdown files, in a folder that is yours.
+- **Any model you have.** Claude with your Pro or Max plan, or DeepSeek and others through OpenCode. Pick the model
+  and the effort for each agent.
+- **You choose how much it does alone.** Out of the box, an agent asks before it sends an email, creates an event or opens a
+  PR. Turn on “Acts on its own” for the ones you trust: they still ask before spending money, deleting something for good or
+  touching passwords and access.
+- **Connected apps.** Gmail, Calendar, Drive, GitHub, WhatsApp, any MCP server and a browser of its own.
+- **More than one person.** One owner and as many people as you want, each with a private area.
+- **A spending limit.** Calls per turn, and money per person per day.
+- **A Monitor.** What each agent answered, how long it took, how much it used and what failed, with the steps of each answer.
+
+The dashboard and the agents speak English and Portuguese. The desktop app and Docker start in English.
+You can switch to Portuguese on the app's first screen, and each person can change theirs in **Settings**.
 
 ## Install
 

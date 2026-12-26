@@ -4,8 +4,8 @@
 </h1>
 
 <p align="center">
-  <strong>Um assistente para o seu dia, um time de agentes para a sua empresa e uma software factory.</strong><br>
-  Código aberto, no seu computador, e simples de usar sem manual.
+  <strong>Peça uma feature no chat. Receba uma PR planejada, construída e testada.</strong><br>
+  Uma software factory de código aberto, no seu computador, com agentes de IA para o resto do seu dia também.
 </p>
 
 <p align="center">
@@ -21,34 +21,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/revy.gif" alt="Revy Agents: a equipe, uma conversa sobre o dia, o calendário de rotinas e um agente novo" width="900">
+  <img src="docs/media/software-factory.gif" alt="Quatro pedidos no chat, o plano para aprovar, o quadro com uma coluna por agente e a pull request pronta" width="900"><br>
+  <sub>Uma rodada de verdade, numa loja de exemplo. As esperas estão aceleradas.</sub>
 </p>
 
 > [!WARNING]
 > No Docker, os agentes têm um terminal, e ele não pergunta. O seu “sim” vale para os apps que você conecta, não para comandos
 > dentro do container. [O que um comando alcança](#segurança), e como desligar.
-
-## O que já funciona
-
-- **Simples de usar.** É só conversar. Criar um agente é escolher um modelo ou descrever o trabalho, e as telas mostram uma coisa
-  por vez.
-- **Agentes com um trabalho.** Crie um para as finanças, um para o atendimento, um para a sua dieta. Cada um tem as suas
-  contas, a sua memória e o seu personagem, e um pode pedir ajuda ao outro.
-- **Rotinas.** “Todo dia às 8, resuma o meu email.” “Quando abrirem uma PR neste repo, revise.” Um calendário mostra o que
-  rodou, o que falhou e o que vem depois.
-- **Memória que dá para ler.** O que ele aprende sobre você fica em arquivos Markdown, numa pasta que é sua.
-- **O modelo que você tiver.** Claude com o seu plano Pro ou Max, ou o DeepSeek e outros pelo OpenCode. Escolha o
-  modelo e o esforço de cada agente.
-- **Você escolhe quanto ele faz sozinho.** De fábrica, um agente pergunta antes de mandar um email, criar um evento ou abrir
-  uma PR. Ligue “Age sozinho” nos que você confia: eles ainda perguntam antes de gastar dinheiro, apagar algo para sempre ou
-  mexer em senha e acesso.
-- **Apps conectados.** Gmail, Agenda, Drive, GitHub, WhatsApp, qualquer servidor MCP e um navegador só dele.
-- **Mais de uma pessoa.** Um dono e quantas pessoas você quiser, cada uma com uma área particular.
-- **Limite de gasto.** Chamadas por vez, e dinheiro por pessoa por dia.
-- **Monitor.** O que cada agente respondeu, quanto demorou, quanto gastou e o que falhou, com os passos de cada resposta.
-
-O painel e os agentes falam português e inglês. O app de computador e o Docker começam em inglês. No app,
-troque para português na primeira tela; cada pessoa também troca o dela em **Ajustes**.
 
 ## A sua software factory
 
@@ -69,14 +48,37 @@ Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pul
 4. A PR espera você.
 5. Depois que entra na main, **Abrir o app** liga o resultado no seu computador, para você experimentar.
 
-<p align="center">
-  <img src="docs/media/software-factory.gif" alt="Quatro pedidos no chat, o plano para aprovar, o quadro com uma coluna por agente e a pull request pronta" width="900"><br>
-  <sub>Uma rodada de verdade, numa loja de exemplo. As esperas estão aceleradas.</sub>
-</p>
-
 Mande quantas tarefas quiser: elas entram na fila, e o quadro mostra com quem está cada uma. Pergunte no chat por que uma está
 demorando, e o Desenvolvedor consulta e responde. Funciona em qualquer repositório que você conectar, com o plano do Claude que
 você já paga.
+
+## E um time para todo o resto
+
+O mesmo Revy Agents é um assistente para o seu dia e um time de agentes para a sua empresa.
+
+<p align="center">
+  <img src="docs/media/revy.gif" alt="Revy Agents: a equipe, uma conversa sobre o dia, o calendário de rotinas e um agente novo" width="900">
+</p>
+
+- **Simples de usar.** É só conversar. Criar um agente é escolher um modelo ou descrever o trabalho, e as telas mostram uma coisa
+  por vez.
+- **Agentes com um trabalho.** Crie um para as finanças, um para o atendimento, um para a sua dieta. Cada um tem as suas
+  contas, a sua memória e o seu personagem, e um pode pedir ajuda ao outro.
+- **Rotinas.** “Todo dia às 8, resuma o meu email.” “Quando abrirem uma PR neste repo, revise.” Um calendário mostra o que
+  rodou, o que falhou e o que vem depois.
+- **Memória que dá para ler.** O que ele aprende sobre você fica em arquivos Markdown, numa pasta que é sua.
+- **O modelo que você tiver.** Claude com o seu plano Pro ou Max, ou o DeepSeek e outros pelo OpenCode. Escolha o
+  modelo e o esforço de cada agente.
+- **Você escolhe quanto ele faz sozinho.** De fábrica, um agente pergunta antes de mandar um email, criar um evento ou abrir
+  uma PR. Ligue “Age sozinho” nos que você confia: eles ainda perguntam antes de gastar dinheiro, apagar algo para sempre ou
+  mexer em senha e acesso.
+- **Apps conectados.** Gmail, Agenda, Drive, GitHub, WhatsApp, qualquer servidor MCP e um navegador só dele.
+- **Mais de uma pessoa.** Um dono e quantas pessoas você quiser, cada uma com uma área particular.
+- **Limite de gasto.** Chamadas por vez, e dinheiro por pessoa por dia.
+- **Monitor.** O que cada agente respondeu, quanto demorou, quanto gastou e o que falhou, com os passos de cada resposta.
+
+O painel e os agentes falam português e inglês. O app de computador e o Docker começam em inglês. No app,
+troque para português na primeira tela; cada pessoa também troca o dela em **Ajustes**.
 
 ## Instalar
 
