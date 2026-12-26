@@ -46,7 +46,7 @@ const EN = {
   "arquivo cifrado incompleto": "the backup file is incomplete",
   "não é um backup cifrado do brain (cabeçalho inválido)": "this isn't an encrypted Revy backup (invalid header)",
   "não foi possível decifrar: chave errada ou arquivo corrompido": "couldn't open the backup: wrong key or damaged file",
-  "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar | on | off> | restaurar <arquivo.gbb> [--substituir]]": "usage: revy [subir (start) | entrar (sign in without a password) [--codigo (another code to create the account)] | senha (change password) | backup | chave (show the backup key) | registro <service> (show its log) | terminal <ligar | desligar> (turn the agents' shell on or off) | restaurar <file.gbb> [--substituir] (restore, replacing)]",
+  "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar | on | off> | restaurar <arquivo.gbb> [--substituir]]": "usage: revy [subir (start) | entrar (sign in without a password) [--codigo (another code to create the account)] | senha (change password) | backup | chave (show the backup key) | registro <service> (show its log) | terminal <on | off> (turn the agents' shell on or off) | restaurar <file.gbb> [--substituir] (restore, replacing)]",
 };
 
 /** noIdioma(language, line) with this list: what is not in it comes out as it came. The value of a {0} may also be a sentence from the list;

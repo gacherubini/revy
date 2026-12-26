@@ -9,7 +9,7 @@
 //   revy backup                                 makes a backup now, in /backups (on its own, one a day)
 //   revy chave                                  shows the key that opens the backups
 //   revy registro <service>                     the end of a service's log (gateway, painel, timer...)
-//   revy terminal <ligar | desligar | on | off>            the agents' shell in this container; applies after restarting
+//   revy terminal <ligar | desligar | on | off> the agents' shell in this container; applies after restarting
 //   revy restaurar <file.gbb> [--substituir]    puts a backup from /backups in place; with Revy stopped
 //   revy segredos                               the compose `preparar` service: creates the database password, once
 //
