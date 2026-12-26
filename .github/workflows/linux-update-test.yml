@@ -1,0 +1,62 @@
+# Who installed before the English folder names gets the new version by itself: proves this on a clean Linux, with real systemd services
+# (ops/operations/linux-update.mjs). Installs e1b78ee9, creates data, updates to this commit the way a real installation does, checks,
+# restarts everything and checks again. `computer` is the installation on a person's computer; `server`, the one with the automatic deploy.
+# What it can't prove is in README.md. No secrets, read-only: code from a fork runs here.
+name: linux-update-test
+on:
+  pull_request:
+    paths:
+      # This file first: GitHub only looks at the first 300 changed files.
+      - .github/workflows/linux-update-test.yml
+      - ops/operacao/**
+      - ops/operations/**
+      - ops/common/**
+      - ops/agent/gateway.sh
+      - package.json
+      - package-lock.json
+  push:
+    branches: [main]
+    paths:
+      # This file first: GitHub only looks at the first 300 changed files.
+      - .github/workflows/linux-update-test.yml
+      - ops/operacao/**
+      - ops/operations/**
+      - ops/common/**
+      - ops/agent/gateway.sh
+      - package.json
+      - package-lock.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-update-test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        installation: [computer, server]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: The machine, as the install guide asks
+        run: |
+          git config --global user.name rehearsal
+          git config --global user.email rehearsal@users.noreply.github.com
+          sudo loginctl enable-linger "$USER"
+          timeout 60 sh -c 'until [ -S "/run/user/$(id -u)/systemd/private" ]; do sleep 1; done'
+      - name: Screen for the server's browser
+        if: matrix.installation == 'server'
+        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends xvfb x11vnc novnc websockify
+      - name: Install the old version, update, restart
+        timeout-minutes: 75
+        run: node ops/operations/linux-update.mjs ${{ matrix.installation }}
+      - name: What the services wrote
+        if: ${{ !success() }}
+        timeout-minutes: 5
+        run: node ops/operations/linux-update.mjs logs
