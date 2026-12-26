@@ -12,7 +12,7 @@ test('routine time in English', () => {
     ['0 8 * * *', 'Every day, at 08:00'], ['0 8 * * 1-5', 'Monday to Friday, at 08:00'], ['30 7 * * 1,3,5', 'Monday, Wednesday and Friday, at 07:30'],
     ['0 9 * * 6', 'Every Saturday, at 09:00'], ['0 8,12 1,15 * *', 'Days 1 and 15 of every month, at 08:00 and 12:00'], ['0 8 1 1 *', 'Day 1 of January, at 08:00'],
     ['0 8 * 3 *', 'Every day in March, at 08:00'], ['*/30 9-18 * * 1-5', 'Monday to Friday, every 30 minutes, from 09:00 to 18:30'],
-    ['5 * * * *', 'Every day, every hour, at 05 minutes past'], ['* * * * *', 'Custom schedule'], ['x', 'Invalid schedule'],
+    ['*/1 * * * *', 'Every day, every minute'], ['0 */1 * * *', 'Every day, every hour'], ['5 * * * *', 'Every day, every hour, at 05 minutes past'], ['* * * * *', 'Custom schedule'], ['x', 'Invalid schedule'],
   ]) assert.equal(en(cron), frase, cron);
 });
 
