@@ -65,7 +65,7 @@ main[data-estado="erro"] .porcento { color: var(--fraco); }
 main[data-estado="pronto"] .trilho .cabeca span { animation: none; }
 
 ol.etapas { list-style: none; padding: 0; margin: 30px 0 8px; }
-ol.etapas li { position: relative; display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding-bottom: 14px; color: #6b6b6b; transition: color .3s; }
+ol.etapas li { position: relative; display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding-bottom: 14px; color: var(--fraco); transition: color .3s; }
 ol.etapas li:last-child { padding-bottom: 0; }
 ol.etapas li:not(:last-child)::after { content: ""; position: absolute; left: 10.5px; top: 20px; bottom: -2px; width: 1px; background: #262626; transition: background .4s; }
 ol.etapas li.feito::after { background: #555; }
