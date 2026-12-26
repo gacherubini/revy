@@ -2,18 +2,26 @@
 // only in drawing, and what returns to server is text as stored.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
+import { readFile } from 'node:fs/promises';
 
 globalThis.document = { documentElement: { lang: 'en-US', dataset: {} } };
 // In browser dictionaries come from /languages/…; here, from folder beside.
-registerHooks({ resolve: (s, c, proximo) => proximo(s.startsWith('/languages/') ? new URL(`.${s}`, import.meta.url).href : s === '/galaxy.mjs' ? new URL('./galaxy.mjs', import.meta.url).href : s, c) });
+const mapear = (s) => (s.startsWith('/languages/') ? new URL(`.${s}`, import.meta.url).href : s === '/galaxy.mjs' ? new URL('./galaxy.mjs', import.meta.url).href : s);
+if (nodeModule.registerHooks) {
+  nodeModule.registerHooks({ resolve: (s, c, proximo) => proximo(mapear(s), c) });
+} else {
+  // Node 20 (no registerHooks): the same hook, through module.register, written as a data: URL.
+  const base = JSON.stringify(import.meta.url);
+  nodeModule.register(`data:text/javascript,${encodeURIComponent(`export async function resolve(s, c, proximo) { return proximo(s.startsWith('/languages/') ? new URL('.' + s, ${base}).href : s === '/galaxy.mjs' ? new URL('./galaxy.mjs', ${base}).href : s, c); }`)}`);
+}
 
 const { resumoDaConta } = await import('./claude-accounts.js');
 const { bolinha } = await import('./claude-code.mjs');
 const { linhaDeGasto, opcoesDaPergunta } = await import('./pipeline-conversation.mjs');
 const { perguntaCurta, tokensDaTarefa } = await import('./task-shape.mjs');
 const { marcosDaConversa } = await import('./chat-tasks.mjs');
-const { comNotas, txDado, txPergunta } = await import('./language.mjs');
+const { comNotas, tx, txDado, txPergunta } = await import('./language.mjs');
 const { dinheiro, listaEmTexto, paraEditar, rotuloDasRotinas, rotuloDoDiff, tamanho } = await import('./numbers.mjs');
 const { mil, usd } = await import('./context.mjs');
 const { milhares, montarTrace, tempoCurto, tokensDaChamada } = await import('./trace.mjs');
@@ -69,6 +77,18 @@ test('dashboard question comes in English, option value stays as written', () =>
   const curta = perguntaCurta({ tipo: 'responder', pergunta: { perguntas: [{ question: PERGUNTA_DESFAZER, options: [{ label: MANTER }, { label: DESFAZER }] }] } });
   assert.deepEqual(curta.opcoes.map((o) => [o.valor, o.rotulo]), [[MANTER, 'Keep what I did'], [DESFAZER, 'Undo it']]);
   assert.match(curta.pergunta, /^The reviewer wants to undo/);
+});
+
+test('memory proposal item labels come in English', () => {
+  assert.deepEqual(['Onde fica', 'Fonte', 'Situação', 'Substitui', 'Prazo', 'De'].map((r) => tx(r)), ['Where it goes', 'Source', 'Status', 'Replaces', 'Deadline', 'From']);
+});
+
+test('queue card and notice print the item label through tx()', async () => {
+  // Both cards are page scripts without exports, so the call sites are checked in their source.
+  const fila = await readFile(new URL('./queue.js', import.meta.url), 'utf8');
+  const avisos = await readFile(new URL('./notifications.js', import.meta.url), 'utf8');
+  assert.match(fila, /el\('b', tx\(rotulo\) \+ ': '\)/);
+  assert.match(avisos, /el\('b', tx\(i\.rotulo\) \+ ': '\)/);
 });
 
 test('agent-written question stays as written, even resembling dashboard step', () => {

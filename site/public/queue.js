@@ -51,7 +51,7 @@ function riscos(p) {
 // "label: value" items in bold and bullet: it replaces the raw line on the card and popup.
 function listaDeItens(itens) {
   const ul = el('ul', undefined, 'fila-itens');
-  for (const { rotulo, valor } of itens) { const li = el('li'); li.append(el('b', rotulo + ': '), valor); ul.append(li); }
+  for (const { rotulo, valor } of itens) { const li = el('li'); li.append(el('b', tx(rotulo) + ': '), valor); ul.append(li); }
   return ul;
 }
 function linkDaFonte(link) {

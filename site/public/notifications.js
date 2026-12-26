@@ -429,7 +429,7 @@ if (botao) {
     const x = el('button', '×', 'notif-cartao-x'); x.type = 'button'; x.setAttribute('aria-label', tx('Dispensar aviso')); x.addEventListener('click', some);
     const ver = el('button', tx('Ver mais'), 'notif-cartao-ver'); ver.type = 'button'; t.addEventListener('click', e => { if (e.target.closest('.notif-cartao-x')) return; some(); abrir(id); });
     t.append(el('strong', titulo));
-    if (itens.length) { const ul = el('ul'); for (const i of itens) { const li = el('li'); if (i.rotulo) li.append(el('b', i.rotulo + ': ')); li.append(i.valor); ul.append(li); } t.append(ul); }
+    if (itens.length) { const ul = el('ul'); for (const i of itens) { const li = el('li'); if (i.rotulo) li.append(el('b', tx(i.rotulo) + ': ')); li.append(i.valor); ul.append(li); } t.append(ul); }
     t.append(ver, x);
     t.addEventListener('mouseenter', () => clearTimeout(prazo)); t.addEventListener('mouseleave', esperar);
     avisos.append(t); esperar();
