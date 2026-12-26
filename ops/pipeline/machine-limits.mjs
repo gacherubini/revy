@@ -2,13 +2,15 @@
 // The single calculation: the card queue, the heavy turn (heavy-turn.mjs) and the `claude` slots read it, and none redoes it. Pure.
 import { GB, RESERVA, cabeMais } from "./resources.mjs";
 
-// PRELIMINARY: estimates, not the measurement the plan asks for. One sample so far, with no tests or browser in it, read on
-// 26 Dec 2026 on a Linux server with 7.6 GiB and 4 cores, `claude` running: one working `claude` scope at 167 MB, peak 273 MB. Services at
-// rest: gateway 1.8 GB (peak 3.0), dashboard 0.6 GB (peak 0.75), browser 0.36 GB. On a Windows PC, 23 Dec: 0.3 to 0.7 GB per claude.
-// ops/operations/measure-memory.mjs reads the real peaks; the measurement may lower the results below, never raise them past the targets
-// (16 GB: 4 to 5 tasks and 1 or 2 heavy; 32 GB: 8 or more and 3 or 4 heavy).
+// Measured on a Linux server with 7.6 GiB and 4 cores, from what systemd kept of each scope's memory peak (file cache included): 881 sessions and
+// checks of real tasks and chats, 10 to 26 Dec 2026, `claude` up to 2.1.354. The Developer's own tests and browser still ran inside its session.
+//   sessions over 10 min (71): half up to 1.0 GB, 3 in 4 up to 1.4, 9 in 10 up to 2.0, and 4 at the 2.5 GB cap
+//   the server's checks (94): half up to 0.6 GB, 9 in 10 up to 0.95, the largest 2.3
+//   system and services with no task: 3.4 GB in use
+// On a Mac, 26 Dec: an open `claude` 0.25 to 0.5 GB; tests without a screen 0.5; tests with a browser up to 2.8 (shared memory counted twice).
+// Not measured: Windows with tests, and several tasks together on a bigger computer.
 const PARA_O_SISTEMA = 4; // GB: system, gateway, dashboard, database and shared browser
-export const POR_TAREFA = 1.5 * GB; // the light-task cost: two `claude` at the largest peak seen (0.7), because the review runs both sides together
+export const POR_TAREFA = 1.5 * GB; // the light-task cost: 3 in 4 long sessions fit, and so does a review with both sides together (0.7 each)
 const POR_PESADA_GB = 2.5; // GB: the memory cap each check has on Linux with systemd (CLAUDE_MEMORIA_MAX)
 const POR_GRUPO = 6; // GB beyond the system's for each heavy turn: its own 2.5, and the rest for light tasks
 const NUCLEOS_POR_PESADA = 2; // each check already runs 2 test files together
@@ -18,8 +20,9 @@ const VAGAS_A_MAIS = 2;
 // The most `claude` processes the calculation can ask for: what CLAUDE_PROCESSOS_MAX accepts by hand (slots.mjs).
 export const MAX_PROCESSOS = MAX_TAREFAS + VAGAS_A_MAIS;
 
-// The switch for 2 tasks with 1 heavy turn on an 8 GB computer. OFF until the real measurement leaves 1.5 GB free with 2 tasks and 1
-// testing, without swap growing or a process killed. Turning it on changes only computers the calculation gives 1 task and that have 8 GB.
+// The switch for 2 tasks with 1 heavy turn on an 8 GB computer. OFF: in the measure above, 4.2 GB are free with no task, and one session at the cap
+// beside another of 1.4 GB leaves 0.3, under the 1.5 GB asked for. That server also had processes killed for lack of memory with 1 task.
+// Turning it on changes only computers the calculation gives 1 task and that have 8 GB.
 export const DUAS_TAREFAS_COM_8_GB = false;
 
 // limitesDaMaquina({ total, nucleos }, { teto }) -> { tarefas, pesadas, processos }

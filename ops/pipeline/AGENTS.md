@@ -27,7 +27,7 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `resources.mjs`: a memória livre agora (`medirRecursos`: MemAvailable e cgroup no Linux, vm_stat no macOS) e se cabem mais processos (`cabeMais`); com `{ cpu: true }`,
   também os processadores e o uso da CPU.
 - `machine-limits.mjs`: quanto este computador aguenta (`limitesDaMaquina`): tarefas escrevendo código, vezes pesadas (testes e navegador) e processos
-  `claude`. É a única conta, e a fila, a vez pesada e as vagas (`ops/claude-code/slots.mjs`) leem dela. Os números são estimativas até a medição de verdade. Função pura.
+  `claude`. É a única conta, e a fila, a vez pesada e as vagas (`ops/claude-code/slots.mjs`) leem dela. Os números vêm da medição anotada ao lado das constantes. Função pura.
 - `heavy-turn.mjs`: a vez pesada, uma fila só por instalação para testes e navegador (`criarVezPesada`: `pedir`, `situacao`, `largar`), as frases da
   espera (`FRASE_DA_ESPERA`) e o diário dela (`criarDiarioDaVez`). Não conhece banco, processo nem tela.
 - `capacity.mjs`: liga as duas ao painel (`criarCapacidade`): uma vez pesada e um conjunto de vagas para o processo inteiro, com a mesma medida.
