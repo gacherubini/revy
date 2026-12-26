@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { celulas, ehNumero, lerTabela, extrairMedia, nomeNoPainel, partesDaFonte, pedacosInline, separarFontes } from './markdown.mjs';
+import { celulas, ehNumero, lerTabela, extrairMedia, nomeNoPainel, partesDaFonte, pedacosInline, readList, separarFontes } from './markdown.mjs';
 
 test('partesDaFonte: .md path becomes link, tool stays text', () => {
   assert.deepEqual(partesDaFonte('Fonte: Spaces/acme/MEMORY.md · github (repos.lista)'), [
@@ -179,4 +179,40 @@ test('pedacosInline: underscore _italic_ becomes italic; inside word (snake_case
   assert.deepEqual(pedacosInline('veja arquivo_de_teste.md e snake_case'), [{ tipo: 'texto', texto: 'veja arquivo_de_teste.md e snake_case' }]);
   assert.deepEqual(pedacosInline('um _dois_ três'), [{ tipo: 'texto', texto: 'um ' }, { tipo: 'italico', filhos: [{ tipo: 'texto', texto: 'dois' }] }, { tipo: 'texto', texto: ' três' }]);
   assert.deepEqual(pedacosInline('ação_ruim_ e __init__'), [{ tipo: 'texto', texto: 'ação_ruim_ e __init__' }]);
+});
+
+// A list in short: "text" for a plain item, [text, ...lists] for one with lists inside.
+const short = (list) => list.items.map((i) => (i.lists.length ? [i.text, ...i.lists.map(short)] : i.text));
+const list = (...lines) => readList(lines, 0);
+
+test('readList: an indented item goes inside the item above it', () => {
+  const read = list('- Groceries', '  - Milk', '    - Whole', '  - Bread', '- Pay rent', 'Bye');
+  assert.deepEqual(short(read), [['Groceries', [['Milk', ['Whole']], 'Bread']], 'Pay rent']);
+  assert.equal(read.next, 5);
+  assert.deepEqual(short(list('* a', '\t* b', '\t\t* c', '* d')), [['a', [['b', ['c']]]], 'd'], 'tabs');
+  assert.deepEqual(short(list('- a', '    - b', '  - c', '- d')), [['a', ['b', 'c']], 'd'], 'a smaller step back stays inside');
+  assert.deepEqual(short(list('  - a', '- b', ' - c')), ['a', 'b', 'c'], 'one space is not a level');
+});
+
+test('readList: a numbered list with details stays one list, with the numbers as written', () => {
+  const read = list('3. Open', '   - the door', '   - the window', '5) Close', '   1. first', '   - then');
+  assert.equal(read.ordered, true);
+  assert.deepEqual(read.items.map((i) => i.number), [3, 5]);
+  assert.deepEqual(read.items[0].lists.map((l) => l.ordered), [false]);
+  assert.deepEqual(read.items[1].lists.map((l) => [l.ordered, l.items[0].text]), [[true, 'first'], [false, 'then']]);
+});
+
+test('readList: boxes', () => {
+  const read = list('- [x] Pay rent', '- [ ] Call the bank', '- [X] Rest', '- [x]', '- [x](https://a.example)', '- [y] no');
+  assert.deepEqual(read.items.map((i) => [i.checked, i.text]), [[true, 'Pay rent'], [false, 'Call the bank'], [true, 'Rest'], [null, '[x]'], [null, '[x](https://a.example)'], [null, '[y] no']]);
+});
+
+test('readList: where a list starts and ends', () => {
+  assert.equal(readList(['text', '- a'], 0), null);
+  assert.equal(readList([], 0), null);
+  assert.equal(list('- a', '1. b').next, 1, 'bullets to numbers');
+  assert.equal(list('- a', '', '- b').next, 1, 'blank line');
+  assert.equal(list('- a', '- - -').next, 1, 'rule');
+  assert.equal(list('- a', '- b | c', '--- | ---').next, 1, 'table');
+  assert.equal(readList(['x', '- a', '- b'], 1).next, 3);
 });

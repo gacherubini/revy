@@ -1,6 +1,6 @@
 import { comNotas, locale, tx, txDado, txHtml, txData, txPergunta, txMotivo } from './language.mjs';
 import { tecnicoLigado, definirTecnico, detalheVisivel, escolhaLembrada, fontesVisiveis, semCaminhoDoServidor } from './preferences.mjs';
-import { lerTabela, extrairMedia, nomeNoPainel, pedacosInline, separarFontes } from './markdown.mjs';
+import { lerTabela, extrairMedia, nomeNoPainel, pedacosInline, readList, RULE, separarFontes } from './markdown.mjs';
 import { MAX_PRINTS, PRINT, abertoAoVivo, ancoraDaAprovacao, aprovacaoValida, comDecisao, duracao, falhou as passoFalhou, juntar, novoPassos, passoParaGravar, situacaoDaAprovacao } from './steps.mjs';
 import { PILULA, anoteiDoTurno, estadoDoCartao, fontesDoResumo, modeloDoPasso, paradoDe, passoNaLista, tempoDoTurno } from './card.mjs';
 import { miolo } from './projects-common.mjs';
@@ -981,35 +981,44 @@ function linhaDeFontes(fontes) {
   d.append(s, ul);
   return d;
 }
+// A list read by readList, with the ones inside it. The box of a task only shows the state.
+function drawList(list, open) {
+  const el = elemento(list.ordered ? 'ol' : 'ul');
+  for (const item of list.items) {
+    const li = elemento('li');
+    // The written number counts: a list with a blank line between items (the card spec) does not restart at 1.
+    if (item.number !== null) li.value = item.number;
+    if (item.checked !== null) {
+      const box = elemento('span', undefined, `cv-caixa${item.checked ? ' feita' : ''}`);
+      box.setAttribute('role', 'img'); box.setAttribute('aria-label', item.checked ? tx('Feito') : tx('Não feito'));
+      if (item.checked) box.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.4 6.4 2.4 2.4 4.8-5.2"/></svg>'); // fixed markup, without third-party text
+      li.classList.add('cv-tarefa'); if (item.checked) li.classList.add('feita'); li.append(box);
+    }
+    inline(li, item.text, open); li.append(...item.lists.map((inner) => drawList(inner, open))); el.append(li);
+  }
+  return el;
+}
 // `aberto`: reply still arriving (an unpaired mark does not appear loose).
 function renderTexto(alvo, texto, { aberto = false } = {}) {
   const { corpo, fontes: todas } = separarFontes(texto), fontes = fontesVisiveis(todas, tecnicoLigado());
   const blocos = corpo.split(/```[^\n]*\n?/);
   blocos.forEach((bloco, k) => {
     if (k % 2) { const pre = elemento('pre'); pre.append(elemento('code', bloco.replace(/\n$/, ''))); alvo.append(pre); return; }
-    let lista = null;
     const linhas = bloco.split('\n');
     for (let i = 0; i < linhas.length; i++) {
       const linha = linhas[i];
       const t = lerTabela(linhas, i);
-      if (t) { lista = null; tabela(alvo, t); i = t.proximo - 1; continue; }
-      if (/^ {0,3}([-*_])(\s*\1){2,}\s*$/.test(linha)) { lista = null; alvo.append(elemento('hr')); continue; }
+      if (t) { tabela(alvo, t); i = t.proximo - 1; continue; }
+      if (RULE.test(linha)) { alvo.append(elemento('hr')); continue; }
       if (/^ {0,3}>/.test(linha)) {
         const dentro = [];
         for (; i < linhas.length && /^ {0,3}>/.test(linhas[i]); i++) dentro.push(linhas[i].replace(/^ {0,3}> ?/, ''));
-        i--; lista = null;
+        i--;
         const citacao = elemento('blockquote'); renderTexto(citacao, dentro.join('\n'), { aberto }); alvo.append(citacao);
         continue;
       }
-      const item = linha.match(/^\s*(?:[-*]|(\d+)[.)])\s+(.*)/);
-      if (item) {
-        const tipo = item[1] ? 'ol' : 'ul';
-        if (!lista || lista.localName !== tipo) { lista = elemento(tipo); alvo.append(lista); }
-        // The written number counts: a list with a blank line between items (the card spec) does not restart at 1.
-        const li = elemento('li'); if (item[1]) li.value = Number(item[1]); inline(li, item[2], aberto); lista.append(li);
-        continue;
-      }
-      lista = null;
+      const list = readList(linhas, i);
+      if (list) { alvo.append(drawList(list, aberto)); i = list.next - 1; continue; }
       if (!linha.trim()) continue;
       const titulo = linha.match(/^(#{1,4})\s+(.*)/);
       const n = elemento(titulo ? (titulo[1].length <= 2 ? 'h3' : 'h4') : 'p'); inline(n, titulo ? titulo[2] : linha, aberto); alvo.append(n);

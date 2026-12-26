@@ -5940,3 +5940,23 @@ test('fotos: perguntas abertas depois de outra mensagem, uma respondida com ele 
     await antiga.p.screenshot({ path: join(PERGUNTAS_FOTOS, `6-na-fila-quando-ele-nao-ouve-${largura}.png`) });
   }
 });
+
+test('lists: an indented item sits inside the one above, and a task shows a box that says its state', sem, async (t) => {
+  const conversation = { id: ID(62), titulo: 'Lista', agente: undefined, mensagens: [
+    { role: 'user', texto: 'O que falta?' },
+    { role: 'assistant', texto: ['- Groceries', '  - Milk', '  - Bread', '- [x] Pay rent', '- [ ] Call the bank', '', '1. Open the app', '   - on the phone', '2. Sign in', '', '- One', '- Two'].join('\n') },
+  ] };
+  for (const [dark, largura, altura] of [[false, 1280, 800], [true, 1280, 800], [true, 390, 844]]) {
+    const r = await abrir(t, `/conversa?abrir=${ID(62)}`, { largura, altura, extras: [conversation], preparar: comTema(dark) });
+    const body = r.p.locator('#conversa .cv-msg.assistant > .cv-corpo');
+    await body.locator('ol').waitFor();
+    assert.deepEqual(await body.evaluate((e) => [...e.children].map((x) => x.localName)), ['ul', 'ol', 'ul']);
+    assert.deepEqual(await body.locator('ul ul li, ol ul li').allTextContents(), ['Milk', 'Bread', 'on the phone']);
+    assert.deepEqual(await body.locator('ol > li').evaluateAll((all) => all.map((li) => li.value)), [1, 2]);
+    assert.deepEqual(await body.getByRole('img').evaluateAll((all) => all.map((x) => [x.getAttribute('aria-label'), x.parentElement.textContent])), [['Feito', 'Pay rent'], ['Não feito', 'Call the bank']]);
+    assert.doesNotMatch(await body.innerText(), /\[[ x]\]/);
+    assert.deepEqual(await body.locator('.cv-caixa').evaluateAll((all) => all.map((x) => Boolean(x.querySelector('svg')))), [true, false], 'only a done task has the tick');
+    await foto(r.p, `lists-${dark ? 'dark' : 'light'}-${largura}.png`);
+    assert.deepEqual(r.erros, []);
+  }
+});

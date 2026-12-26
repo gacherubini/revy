@@ -164,8 +164,23 @@
 .cv-corpo .cv-fontes ul{list-style:none;margin:.3em 0 .1em;padding:0 0 0 .8em;border-left:1px solid var(--line)}
 .cv-corpo .cv-fontes li{margin:0;padding:.25em 0 .25em .35em;overflow-wrap:anywhere}
 .cv-corpo>:last-child{margin-bottom:0}
-.cv-corpo ul,.cv-corpo ol{margin:0 0 1em;padding-left:1.4em}
-.cv-corpo li{margin:.2em 0}
+.cv-corpo ul,.cv-corpo ol{margin:0 0 1em;padding-left:1.55em}
+.cv-corpo li{margin:.2em 0;padding-left:.15em}
+.cv-corpo ul{list-style-type:disc}
+/* the mark is quieter than the text; numbers line up */
+.cv-corpo li::marker{color:color-mix(in srgb,currentColor 55%,transparent);font-variant-numeric:tabular-nums}
+.cv-corpo ol>li::marker{font-weight:650}
+/* a list inside an item: a thin line comes down from its mark, as in the sidebar */
+.cv-corpo li>:is(ul,ol),.cv-msg.assistant>.cv-corpo li>:is(ul,ol){margin:.3em 0 .5em -1.1em;padding-left:2.3em;border-left:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+/* a task: the circle takes the place of the bullet; beside a number, it comes after it. Done is green with a tick and quieter text */
+.cv-corpo .cv-tarefa{margin:.42em 0}
+.cv-corpo ul>.cv-tarefa{list-style:none}
+.cv-caixa{position:relative;display:inline-block;box-sizing:border-box;width:1.2em;height:1.2em;margin-right:.5em;vertical-align:-.24em;border:1.5px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:50%}
+.cv-corpo ul>.cv-tarefa>.cv-caixa{margin-left:-1.7em}
+.cv-caixa svg{position:absolute;inset:0;width:.78em;height:.78em;margin:auto;fill:none;stroke:var(--cv-balao,var(--bg));stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cv-caixa.feita{border-color:var(--ok);background:var(--ok)}
+.cv-corpo .cv-tarefa.feita,.cv-msg.assistant>.cv-corpo .cv-tarefa.feita{color:color-mix(in srgb,var(--ink) 62%,transparent)}
+.cv-corpo .cv-tarefa.feita>:is(ul,ol){color:var(--ink)}
 .cv-corpo strong{color:var(--ink);font-weight:760}
 .cv-corpo em{font-style:italic}
 .cv-corpo a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
