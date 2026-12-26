@@ -7,7 +7,8 @@
 // 532 MB after 8 days, and where /tmp is a RAM disk that is memory. The cache saved 1.7 s of a 14.7 s start.
 // OpenClaw versions with openclaw/openclaw#157528 clean it by themselves (7 days, 512 MB).
 //
-// Only this installation's folder goes: another OpenClaw on the same computer keeps its own.
+// Only the folder of the OpenClaw package this gateway uses goes. Another profile on the same package (a global openclaw) shares it, and
+// only starts more slowly once; an OpenClaw installed apart keeps its own.
 //
 //   node ops/agent/compile-cache.mjs <openclaw binary>
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";

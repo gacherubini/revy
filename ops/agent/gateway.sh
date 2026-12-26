@@ -155,7 +155,9 @@ if [ $# -eq 0 ]; then
   node "$MOTOR/ops/agent/plugins-lock.mjs" "$ESTADO" || true
   # V8 gets less room for new objects, by the computer's memory (gateway-memory.mjs). Straight to node, not through NODE_OPTIONS,
   # which every process the gateway starts would inherit. Without an answer, openclaw starts as it always did.
-  { read -r PROGRAMA && read -r OPCAO; } < <([ -z "$OPENCLAW_BIN" ] || node "$MOTOR/ops/agent/gateway-memory.mjs" "$(paraNode "$OPENCLAW_BIN")") || true
+  PARTIDA=""
+  [ -z "$OPENCLAW_BIN" ] || PARTIDA="$(node "$MOTOR/ops/agent/gateway-memory.mjs" "$(paraNode "$OPENCLAW_BIN")" || true)"
+  { read -r PROGRAMA && read -r OPCAO; } <<< "$PARTIDA" || true
   if [ -n "${PROGRAMA:-}" ] && [ -n "${OPCAO:-}" ]; then
     exec node "$OPCAO" "$PROGRAMA" ${PERFIL_ARGS[@]+"${PERFIL_ARGS[@]}"} gateway
   fi
