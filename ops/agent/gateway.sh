@@ -87,6 +87,13 @@ fi
 # Private area of each profile, outside the repo (used by the spike config).
 export BRAIN_PRIVADO="$ESTADO/privado"
 
+# OpenClaw's compile cache gains files on every start and nothing deletes them (ops/agent/compile-cache.mjs has the numbers).
+# It stays off, except for whoever points NODE_COMPILE_CACHE (environment or .env) at a folder of their own.
+[ -n "${NODE_COMPILE_CACHE:-}" ] || export NODE_DISABLE_COMPILE_CACHE=1
+# glibc gives each thread its own memory pool, up to 8 per core, and seldom hands them back; the gateway has about 20 threads.
+# With 2 pools it holds about 100 MB less, at the same speed (4 cores, Dec 26, 2026). The environment or .env changes the number.
+[ "$(uname -s)" != Linux ] || export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+
 # The dashboard validator (ops/agent/config-validator.mjs): the environment of `config validate`, in a node that stays open and
 # validates the config in use on each request, without starting the CLI again. It does not generate the config: the asker runs --so-config first.
 # The config path is the one this script writes, with or without a profile.
@@ -141,10 +148,19 @@ if [ $# -eq 0 ]; then
     PASTA_BIN="$(dirname "$OPENCLAW_BIN")"
     command -v cygpath >/dev/null 2>&1 && PASTA_BIN="$(cygpath -m "$PASTA_BIN")"
     node "$MOTOR/ops/agent/openclaw-patch.mjs" "$PASTA_BIN" || true
+    [ -n "${NODE_COMPILE_CACHE:-}" ] || node "$MOTOR/ops/agent/compile-cache.mjs" "$(paraNode "$OPENCLAW_BIN")" || true
   fi
   # A gateway killed in the middle of startup leaves ownerless locks (this one would wait up to 5 minutes for them) or the state
   # database with a half write (this one would never start).
   node "$MOTOR/ops/agent/plugins-lock.mjs" "$ESTADO" || true
+  # V8 gets less room for new objects, by the computer's memory (gateway-memory.mjs). Straight to node, not through NODE_OPTIONS,
+  # which every process the gateway starts would inherit. Without an answer, openclaw starts as it always did.
+  PARTIDA=""
+  [ -z "$OPENCLAW_BIN" ] || PARTIDA="$(node "$MOTOR/ops/agent/gateway-memory.mjs" "$(paraNode "$OPENCLAW_BIN")" || true)"
+  { read -r PROGRAMA && read -r OPCAO; } <<< "$PARTIDA" || true
+  if [ -n "${PROGRAMA:-}" ] && [ -n "${OPCAO:-}" ]; then
+    exec node "$OPCAO" "$PROGRAMA" ${PERFIL_ARGS[@]+"${PERFIL_ARGS[@]}"} gateway
+  fi
   exec openclaw ${PERFIL_ARGS[@]+"${PERFIL_ARGS[@]}"} gateway
 fi
 # The Mac's bash 3.2 treats an empty list as an unset variable: hence the ${...+...}.

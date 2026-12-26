@@ -116,8 +116,8 @@ export function entradasDoGateway(motor, { ler = lerTexto, workspace = motor } =
     // without config.mjs: just the plugin
   }
   const mcps = [...new Set([...config.matchAll(MCP_DO_GATEWAY)].map((m) => m[1]))].sort();
-  // openclaw-patch.mjs: gateway.sh runs it on start (the patches to OpenClaw's dist only apply after restart).
-  return ["ops/agent/gateway.sh", "ops/agent/openclaw-patch.mjs", "ops/agent/plugin/index.js", "ops/agent/plugin/state.js", "ops/agent/plugin/openclaw.plugin.json", "ops/agent/plugin/package.json", ...mcps,
+  // openclaw-patch.mjs, compile-cache.mjs and gateway-memory.mjs: gateway.sh runs them on start (the patches to OpenClaw's dist only apply after restart).
+  return ["ops/agent/gateway.sh", "ops/agent/openclaw-patch.mjs", "ops/agent/compile-cache.mjs", "ops/agent/gateway-memory.mjs", "ops/agent/plugin/index.js", "ops/agent/plugin/state.js", "ops/agent/plugin/openclaw.plugin.json", "ops/agent/plugin/package.json", ...mcps,
     "config/mcps.json", ...mcpsDoWorkspace(workspace, ler)];
 }
 

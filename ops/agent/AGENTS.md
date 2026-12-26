@@ -9,6 +9,11 @@ A ligação com o **gateway OpenClaw**: quem gera a config dele, quais agentes e
   Sem segredo na saída: segredo entra por `${VARIAVEL}` do `.env`, trocada pelo OpenClaw.
 - `gateway.sh`: sobe o gateway ou repassa um comando do `openclaw` no perfil do brain (`BRAIN_PERFIL`, `BRAIN_CONFIG`).
   `bash ops/agent/gateway.sh config validate` valida a config gerada. Pré-requisito: plugin `@openclaw/parallel-plugin`.
+  Desliga o cache de compilação do OpenClaw, que cresce a cada subida e ninguém limpa, e apaga o que esta instalação deixou
+  (`compile-cache.mjs`; `NODE_COMPILE_CACHE` no `.env` religa, na pasta escolhida). No Linux, limita as áreas de memória da
+  glibc a 2 (`MALLOC_ARENA_MAX` muda). Na subida, dá ao V8 um espaço de objetos novos do tamanho da máquina
+  (`gateway-memory.mjs`; `BRAIN_GATEWAY_SEMI_ESPACO_MB` muda). Não põe teto no heap: ao bater nele o gateway morre, com as
+  conversas de todos.
 - `agents.mjs`: registro `config/agentes.json`. A Revy sempre existe; entrada no gateway é `pessoa` (a Revy), `pessoa--agente`
   ou `pessoa--revy` (a Revy chamada por outro agente, `entradaDaRevyChamada`).
   O id nunca volta: `apagados` anota quem saiu, e criar pula também os ids com pasta em `privado/` ou conversa no banco.
