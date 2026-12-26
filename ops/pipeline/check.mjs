@@ -7,6 +7,7 @@ import { portaoPadrao } from "../claude-code/cycle.mjs";
 import { FALTOU_MEMORIA, comandoNoEscopo } from "../claude-code/scopes.mjs";
 import { lideraGrupo, matarArvore } from "../common/tree.mjs";
 import { MASCARA } from "../common/mask.mjs";
+import { CAMINHO_TEMPORARIO, criarTemporaria } from "../common/temporary.mjs";
 import { ambienteDasFerramentas, falhaDaLinha, tirarAtalhosDeInstalacao } from "./toolchains.mjs";
 
 const MAX_SAIDA = 8000;
@@ -62,7 +63,7 @@ export function testesPulados(saida) {
 
 export function assinaturaDaFalha(saida) {
   const linhas = String(saida ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(-20)
-    .map((l) => l.replace(/\/tmp\/[^\s'"]*/g, "").replace(/\d/g, "#"));
+    .map((l) => l.replace(CAMINHO_TEMPORARIO, "").replace(/\/tmp\/[^\s'"]*/g, "").replace(/\d/g, "#"));
   return createHash("sha1").update(linhas.join("\n")).digest("hex").slice(0, 12);
 }
 
@@ -88,7 +89,8 @@ function rodarComando(comando, { cwd, env, limiteMs, sinal, coletor = null, marc
       clearTimeout(relogio); clearTimeout(sobra);
       sinal?.removeEventListener("abort", aoAbortar);
       try { filho?.stdout?.destroy(); filho?.stderr?.destroy(); } catch { /* already closed */ }
-      if (!c.escopo) return fim(r);
+      // What the command left running dies here too, as in the scope: its temporary folder is about to go.
+      if (!c.escopo) { if (filho && lideraGrupo()) matarArvore(filho); return fim(r); }
       c.parar().then(() => fim({ ...r, ...(r.passou || r.abortado ? {} : c.lerFim({ codigo: r.codigo, saida: r.saida })) }));
     };
     const opcoes = { cwd, env: c.env, windowsHide: true, detached: lideraGrupo(), stdio: ["ignore", "pipe", "pipe"] };
@@ -115,7 +117,12 @@ export function preparoSemEnsurepip(preparo, saida) {
 }
 
 // `banco` (bancoDaChecagem): goes only to the test command, never to the preparation, which runs outside package scripts.
-export async function rodarChecagem({ cwd, preparo, checagem, tempoMs = 20 * 60_000, ambiente = {}, banco = null, sinal, marca = null, aoProcesso = null, escopo = {} }) {
+// The preparation and the tests share one temporary folder, which goes at every end (ops/common/temporary.mjs).
+export async function rodarChecagem(pedido) {
+  const temporaria = criarTemporaria();
+  try { return await rodarNaTemporaria({ ...pedido, ambiente: { ...temporaria.env, ...pedido.ambiente } }); } finally { await temporaria.apagar(); }
+}
+async function rodarNaTemporaria({ cwd, preparo, checagem, tempoMs = 20 * 60_000, ambiente, banco = null, sinal, marca = null, aoProcesso = null, escopo = {} }) {
   const env = { ...ambienteDoFilho(process.env), ...ambienteDasFerramentas(), ...ambiente };
   // The output goes to the card log and to Dev: without the database address, which carries the password.
   const semSenha = (s) => (banco ? s.replaceAll(banco, MASCARA) : s);

@@ -53,6 +53,8 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
   travas de push valem na rotina por evento e no modo restrito.
 - Os hooks (aprovação, travas, ajudantes) rodam também dentro do ajudante; ele herda o modo da conversa. Com `provedor`,
   o ajudante fica preso ao modelo do provedor (`ambienteDoAjudante`): nunca um id da Anthropic no OpenCode.
+- A pasta temporária do processo de uma etapa do card é dele e some com ele (`ops/common/temporary.mjs`; vai também em `CLAUDE_CODE_TMPDIR`). O chat comum não tem isso:
+  cada mensagem é um processo, e apagar no fim levaria o arquivo que a pessoa pediu e quer achar na mensagem seguinte. O chat na caixa já tem a dele, por mensagem.
 - Ambiente do filho por allowlist (`environment.mjs`): lint e teste podem rodar código escrito pelo modelo e não veem `.env`.
   Exceção: o `claude` da rotina por evento (`rodarRotina`) leva o `GH_TOKEN` do `gh` do servidor no ambiente (nunca no argv,
   log ou erro); por isso o Bash dele passa todo pelo `rotina-hook` e o hook roda sem o token (`env -u GH_TOKEN`).

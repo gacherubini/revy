@@ -14,7 +14,7 @@ map and the rules the tests enforce. The [glossary](docs/en/glossary.md) transla
 
 ```sh
 npm ci
-npm run teste                              # only the tests your change can break (needs Docker)
+npm run teste                              # only the tests your change can break (needs Docker); deletes the temporary files they leave
 node --test ops/common/client.test.mjs     # one file at a time while you work
 npm run skills:teste                       # the skills in templates/ are well formed
 ```

@@ -171,6 +171,10 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   (`passouNaChecagem`). Regra nova de teste no pedido de uma etapa não pode mandar repetir isso.
 - A checagem e o portão do brain (`portaoPadrao`) rodam num scope `brain-claude-checagem-*`, com o teto do `claude` (`comandoNoEscopo`,
   `ops/claude-code/scopes.mjs`). Falta de memória volta como `semMemoria`: o card trava com a frase, não volta ao Dev nem se compara com a main.
+- **Temporária**: cada checagem, cada rodada na main, a foto do Design, o portão do brain e cada processo de etapa roda com uma pasta só dele no `TMPDIR` (`TEMP`/`TMP` no
+  Windows), apagada em todo fim (`criarTemporaria`, `ops/common/temporary.mjs`). Quando o `/tmp` é memória, ela nasce em `/var/tmp`. O que uma queda deixa sai 20 s depois
+  da subida do painel (`varrerTemporarias`), que só mexe no nome `revy-<pid>-<6 letras>`. Coisa nova que rode código de fora pede a sua e a apaga num `finally`, com os processos
+  já parados. O que uma etapa deixa para a seguinte ou para o dono fica na pasta do card, nunca na temporária.
 - Login do Claude vencido (`semLogin` no resultado ou no erro do `rodarEtapa`): só o primeiro card trava; os outros da conta esperam em
   `na-fila` com o motivo (`esperaOLogin`), até uma etapa passar nela, o Retomar do dono ou o login voltar.
 - Segundo plano (`despacharFila`): o primeiro card da fila parte como sempre; outro só com folga agora (memória, CPU, uma vaga de `claude` para o chat)

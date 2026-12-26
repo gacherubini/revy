@@ -250,3 +250,35 @@ test("in scope: death by out of memory returns in words, not as failed test", as
   assert.equal((await rodarChecagem({ cwd, checagem: "npm test", escopo: morto.escopo })).semMemoria, true);
   assert.equal((await checagemDoBrain({ cwd, portao: async () => ({ ok: false, semMemoria: true, erro: "Faltou memória" }) })).semMemoria, true);
 });
+
+// Each command writes a folder in the system's temporary one, as tests do, and says where.
+test("temporary folder: one per check, shared with the preparation, and gone at every end", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "checagem-tmp-")), diario = join(dir, "onde.txt");
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
+  writeFileSync(join(dir, "suja.mjs"), `import { appendFileSync, mkdtempSync, writeFileSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
+    const p = mkdtempSync(join(tmpdir(), "brain-")); writeFileSync(join(p, "x"), "1"); appendFileSync("onde.txt", tmpdir() + "\\n");
+    if (process.argv[2] === "fica") setInterval(() => { try { writeFileSync(join(p, String(Math.random())), "1"); } catch {} }, 1); else process.exit(Number(process.argv[2] ?? 0));`);
+  // A process the test leaves behind with its output closed, writing all the time.
+  writeFileSync(join(dir, "deixa.mjs"), 'import { spawn } from "node:child_process"; spawn(process.execPath, ["suja.mjs", "fica"], { stdio: "ignore" }).unref(); setTimeout(() => process.exit(0), 400);');
+  const usadas = () => { const l = readFileSync(diario, "utf8").trim().split("\n"); rmSync(diario); return l; };
+  const sumiu = (lista) => { for (const p of lista) { assert.notEqual(p, tmpdir()); assert.equal(existsSync(p), false, p); } };
+
+  assert.equal((await rodarChecagem({ cwd: dir, preparo: "node suja.mjs", checagem: "node suja.mjs" })).ok, true);
+  const juntas = usadas(); assert.equal(juntas.length, 2); assert.equal(juntas[0], juntas[1]); sumiu(juntas);
+  assert.equal((await rodarChecagem({ cwd: dir, checagem: "node suja.mjs 1" })).ok, false);
+  const falhou = usadas(); assert.notEqual(falhou[0], juntas[0]); sumiu(falhou);
+  assert.equal((await rodarChecagem({ cwd: dir, checagem: "node suja.mjs fica", tempoMs: 1500 })).assinatura, "tempo esgotado"); sumiu(usadas());
+  const parar = new AbortController(), rodando = rodarChecagem({ cwd: dir, checagem: "node suja.mjs fica", sinal: parar.signal });
+  while (!existsSync(diario)) await new Promise((ok) => setTimeout(ok, 20));
+  parar.abort();
+  assert.equal((await rodando).interrompida, true); sumiu(usadas());
+  if (process.platform !== "win32") {
+    assert.equal((await rodarChecagem({ cwd: dir, checagem: "node deixa.mjs" })).ok, true);
+    const deixou = usadas(); await new Promise((ok) => setTimeout(ok, 100)); sumiu(deixou);
+  }
+});
+test("the same failure keeps its signature when only the temporary folder changes", async () => {
+  const checagem = `node -e "console.log('não abri ' + require('os').tmpdir() + '/loja/x.json');process.exit(1)"`;
+  const [a, b] = [await rodarChecagem({ cwd, checagem }), await rodarChecagem({ cwd, checagem })];
+  assert.notEqual(a.saida, b.saida); assert.equal(a.assinatura, b.assinatura);
+});
