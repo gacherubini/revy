@@ -101,6 +101,36 @@ test('pedacosInline: link only for http and https', () => {
   }
 });
 
+const linked = (address, name = address) => ({ tipo: 'link', texto: name, endereco: address });
+const plainText = texto => ({ tipo: 'texto', texto });
+test('pedacosInline: a plain http or https address becomes a link', () => {
+  assert.deepEqual(pedacosInline('https://example.com/report'), [linked('https://example.com/report')]);
+  assert.deepEqual(pedacosInline('veja http://localhost:3000/a?b=1&c=d_e_f#g e https://example.com hoje'), [
+    plainText('veja '), linked('http://localhost:3000/a?b=1&c=d_e_f#g'), plainText(' e '), linked('https://example.com'), plainText(' hoje'),
+  ]);
+  assert.deepEqual(pedacosInline('**Site: https://example.com**'), [{ tipo: 'negrito', filhos: [plainText('Site: '), linked('https://example.com')] }]);
+  assert.deepEqual(pedacosInline('_https://example.com_'), [{ tipo: 'italico', filhos: [linked('https://example.com')] }]);
+});
+
+test('pedacosInline: what comes right after a plain address is not part of it', () => {
+  for (const end of ['.', ',', ')', ').', ']', '...', '!', '?', ':', ';', '"', '>', '**']) {
+    assert.deepEqual(pedacosInline(`https://example.com/a.b${end}`), [linked('https://example.com/a.b'), plainText(end)], end);
+  }
+  assert.deepEqual(pedacosInline('(veja https://example.com/a, por favor)'), [plainText('(veja '), linked('https://example.com/a'), plainText(', por favor)')]);
+  // A bracket opened inside the address is part of it.
+  for (const address of ['https://example.com/wiki/Revy_(app)', 'https://example.com/?ids[]=1', 'http://[::1]:3000/']) {
+    assert.deepEqual(pedacosInline(`(${address}).`), [plainText('('), linked(address), plainText(').')], address);
+  }
+});
+
+test('pedacosInline: a plain address stays as it is in code, in a name and in another protocol', () => {
+  assert.deepEqual(pedacosInline('`https://example.com`'), [{ tipo: 'codigo', texto: 'https://example.com' }]);
+  assert.deepEqual(pedacosInline('[https://example.com/a](https://example.com/b)'), [linked('https://example.com/b', 'https://example.com/a')]);
+  for (const raw of ['javascript:alert(1)', 'ftp://example.com', 'file:///etc/passwd', 'example.com', 'https://', 'xhttps://example.com', '[x](https://example.com/a b)']) {
+    assert.deepEqual(pedacosInline(raw), [plainText(raw)], raw);
+  }
+});
+
 test('open pedacosInline: unclosed mark does not show loose', () => {
   assert.deepEqual(pedacosInline('isto é **impor', { aberto: true }), [
     { tipo: 'texto', texto: 'isto é ' }, { tipo: 'negrito', filhos: [{ tipo: 'texto', texto: 'impor' }] },
