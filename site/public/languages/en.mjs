@@ -1143,6 +1143,7 @@ export default {
   "Não consegui copiar a tabela.": "Couldn't copy the table.",
   "1 fonte": "1 source",
   "Copiar resposta": "Copy reply",
+  "Não feito": "Not done",
   "Não foi possível copiar": "Couldn't copy",
   "arquivo indisponível no painel": "file unavailable on the dashboard",
   "Baixar": "Download",

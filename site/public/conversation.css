@@ -166,6 +166,13 @@
 .cv-corpo>:last-child{margin-bottom:0}
 .cv-corpo ul,.cv-corpo ol{margin:0 0 1em;padding-left:1.4em}
 .cv-corpo li{margin:.2em 0}
+.cv-corpo li>:is(ul,ol),.cv-msg.assistant>.cv-corpo li>:is(ul,ol){margin:.2em 0}
+/* a task: the box takes the place of the bullet; beside a number, it comes after it */
+.cv-corpo ul>.cv-tarefa{list-style:none}
+.cv-caixa{display:inline-block;box-sizing:border-box;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;border:1.5px solid currentColor;border-radius:.25em}
+.cv-corpo ul>.cv-tarefa>.cv-caixa{margin-left:-1.4em;margin-right:.4em}
+.cv-caixa.feita{background:currentColor}
+.cv-caixa.feita::after{content:"";display:block;width:.28em;height:.55em;margin:.02em auto 0;border:solid var(--cv-balao,var(--bg));border-width:0 .14em .14em 0;transform:rotate(45deg)}
 .cv-corpo strong{color:var(--ink);font-weight:760}
 .cv-corpo em{font-style:italic}
 .cv-corpo a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}

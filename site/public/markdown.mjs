@@ -34,6 +34,37 @@ export function lerTabela(linhas, i) {
   return { cab, alinhos, corpo, proximo: k };
 }
 
+const ITEM = /^(\s*)(?:[-*]|(\d+)[.)])\s+(.*)/;
+const TASK = /^\[([ xX])\]\s+(?=\S)/;
+export const RULE = /^ {0,3}([-*_])(\s*\1){2,}\s*$/;
+
+// Reads the list starting at lines[i]: { ordered, items, next } or null. Each item is { number, checked, text, lists }: `number` as
+// written (null with a bullet), `checked` true or false for "[x]" and "[ ]" (null without a box) and `lists` the ones inside it.
+// Two spaces more than the item above go one level in. It ends at the first line that is not an item (or is a rule or a table) and
+// where bullets change to numbers, or the other way round, at the outer level.
+export function readList(lines, i) {
+  const levels = []; let first = null, k = i;
+  for (; k < lines.length; k++) {
+    const m = RULE.test(lines[k]) || lerTabela(lines, k) ? null : ITEM.exec(lines[k]);
+    if (!m) break;
+    const indent = m[1].replaceAll('\t', '    ').length, ordered = m[2] !== undefined, task = TASK.exec(m[3]);
+    while (levels.length > 1 && indent < levels.at(-2).indent + 2) levels.pop();
+    let level = levels.at(-1);
+    if (!level || indent >= level.indent + 2) {
+      // Inside the last item of the level above; without one, it is the outer list.
+      const lists = level?.list.items.at(-1).lists ?? [];
+      level = { indent, lists, list: null }; levels.push(level);
+    } else level.indent = Math.min(level.indent, indent);
+    if (level.list?.ordered !== ordered) {
+      if (level.list && levels.length === 1) break;
+      level.list = { ordered, items: [] }; level.lists.push(level.list);
+      first ??= level.list;
+    }
+    level.list.items.push({ number: ordered ? Number(m[2]) : null, checked: task ? task[1] !== ' ' : null, text: task ? m[3].slice(task[0].length) : m[3], lists: [] });
+  }
+  return first && { ...first, next: k };
+}
+
 // A `MEDIA:<path>` line alone (up to 3 spaces before, path quoted or not), outside code fence.
 // Returns the text without those lines and the paths found.
 export function extrairMedia(texto) {
