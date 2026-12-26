@@ -28,13 +28,14 @@ import { arquivosQueFalharam, comandoParaRepetir, passouNaRepeticao, rodarNaBase
 import { FALTOU_MEMORIA } from "../claude-code/scopes.mjs";
 import { bancoDaChecagem, checagemDoBrain, rodarChecagem } from "./check.mjs";
 import { comandosDoCard, detectarComandos } from "./commands.mjs";
-import { marcaDoSpec, oQueFalta, faltaAlgo, jaFoiPorLeves, levesDoCommit, commitDaPR, ultimoFecho } from "./verification.mjs";
+import { marcaDoSpec, oQueFalta, faltaAlgo, achadosDaSeguranca, relidosDaSeguranca, levesDoCommit, commitDaPR, ultimoFecho } from "./verification.mjs";
+import { soVisivel } from "../common/invisible.mjs";
 import { modelForDev, onlyCorrections } from "./small-fix.mjs";
 import { fraseDoAviso, linhasDosTestes, naoServeAqui } from "./toolchains.mjs";
 import { opcaoDoPedido, pedeRepoNovo, tratarRepoNovo } from "./new-repo.mjs";
 import { ESTEIRA_PADRAO, ETAPAS, MSG_REPO_RECUSADO, TICKETS_JUNTOS, ehOBrain, escolhaDoCard, esforcoDaEtapa, esforcosDoCard, nomeDoEsforco, modeloDaEtapa, podeMandarNaMain, qaBarrado, repoRecebePush, repoValido, reposDoPedido } from "./config.mjs";
 import {
-  COM_O_DONO, CONFERENCIAS, DA_REVISAO, EM_SEGUNDO_PLANO, EMBUTIDAS, NOME_DA_CONFERENCIA, SKILLS_DA_ETAPA, ehFecho, ligada, precisa, relatorioDaFala, semRelatorio, areaDoLote, blocoDeMensagens, desdeDaChecagem, lerCriterios, linguaDe, linhaDoEstado, loteAtual, pedidoDeContinuacao, lerDiscordancias, lerMarcador, lerQa, lerReview, lerTickets, mecanicoDoTicket, notaDeQuemNaoMuda, pedidoDaEtapa, pedidoDeRevisarTela,
+  COM_O_DONO, CONFERENCIAS, DA_REVISAO, EM_SEGUNDO_PLANO, EMBUTIDAS, NOME_DA_CONFERENCIA, SKILLS_DA_ETAPA, ehFecho, ligada, precisa, relatorioDaFala, semRelatorio, areaDoLote, blocoDeMensagens, desdeDaChecagem, lerCriterios, linguaDe, linhaDoEstado, loteAtual, pedidoDeContinuacao, lerDiscordancias, lerMarcador, lerQa, lerReview, lerSegurancaDoReview, lerTickets, mecanicoDoTicket, notaDeQuemNaoMuda, pedidoDaEtapa, pedidoDeRevisarTela,
   falasDoDono, pedeDesfazer, pendentes, pronta, respondidasEm, rodadaAnterior, seguinte, semDescartados, skillsDaEtapa, soResponde, reservaDoTitulo, tituloDaPr, tituloDoPedido, ultimoRetorno, voltaDoReview,
 } from "./stages.mjs";
 import { assinaturaDaEtapa, avaliarVolta } from "./brakes.mjs";
@@ -296,9 +297,9 @@ function primeiroParagrafo(texto) {
 
 // Card PR body, in English and without attribution. `qa` and `review`: the text of qa.md and review.md, or null when the stage
 // did not run. `seguranca`: that of seguranca.md, or null; the PR only says how many findings remain, without their text: a public PR cannot
-// teach where the code is weak. `decisoes`: the findings the owner discarded ({ achado, texto }). `link`: the card's (without it, built from the domain).
+// teach where the code is weak. `relidos`: its findings as the review reread them later (relidosDaSeguranca), which replace that report's. `decisoes`: the findings the owner discarded ({ achado, texto }). `link`: the card's (without it, built from the domain).
 const daSeguranca = (x) => /^S\d/i.test(String(x?.achado ?? ""));
-export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca = null, decisoes = [], checagem = null, link = "", dominio = "", privado = false } = {}) {
+export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca = null, relidos = null, decisoes = [], checagem = null, link = "", dominio = "", privado = false } = {}) {
   const d = String(dominio ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   const lidoQa = typeof qa === "string" ? lerQa(qa) : null;
   const resumo = lidoQa?.resumo.trim() || primeiroParagrafo(spec) || String(card?.pedido ?? card?.titulo ?? "").trim();
@@ -324,7 +325,7 @@ export function corpoDaPR(card, { spec = "", qa = null, review = null, seguranca
   }
   if (typeof seguranca === "string") {
     // The failure text only goes to the owner's private repo: on a public repo it would teach anyone the way.
-    const achados = lerReview(seguranca, "seguranca").achados, n = achados.length;
+    const achados = relidos ?? lerReview(seguranca, "seguranca").achados, n = achados.length;
     if (n && privado) partes.push("", "## Security review", "", "No open blocking findings.", "", ...achados.filter((a) => !a.bloqueante).map((a) => `- ${a.id} ${a.local} — ${a.texto}`));
     else partes.push("", "## Security review", "", n ? `No open blocking findings. ${n === 1 ? "1 finding is" : `${n} findings are`} recorded on the card.` : "No findings.");
   }
@@ -1642,9 +1643,7 @@ export function criarEsteira({
     const f = await oQueConferir(card, lidos);
     if (f.semCommit) return travar(card.numero, "Não consegui ler o commit do worktree do card para conferir o código.", despacho);
     if (f.revisao.length) return abrirOuEsperar(card, f.revisao[0], despacho, entrada, { daFila, retomar, abrir: (o) => iniciarRevisao(card, { ...o, lados: f.revisao, retomar }) });
-    const leves = levesPendentes(card, lidos, f.cabeca);
-    if (f.reprovados.length) return devolverRevisao(card, f.reprovados, leves, despacho);
-    if (leves.length && !jaFoiPorLeves(lidos)) return devolverLeves(card, leves, despacho);
+    if (f.reprovados.length) return devolverRevisao(card, f.reprovados, levesEmAberto(card, lidos, ligadasDe(card.agente), f.cabeca), despacho);
     if (f.qa) return abrirOuEsperar(card, "qa", despacho, entrada, { daFila });
     return abrirPR(card, despacho, entrada);
   }
@@ -1698,6 +1697,7 @@ export function criarEsteira({
       qa: comQa ? ler("qa.md") : null,
       review: ligada(ligadas, "review") ? ler("review.md") : null,
       seguranca: precisa(card, "seguranca", ligadas) || ultimoFecho(desdeODev(lidos), "seguranca") ? ler("seguranca.md") : null,
+      relidos: relidosDaSeguranca(lidos),
       decisoes: decisoesDe(lidos).filter((x) => x.decisao === "descartar"),
       checagem: checagemVerde,
       dominio: painel ? env?.PAINEL_DOMINIO : "",
@@ -1920,9 +1920,12 @@ export function criarEsteira({
     const ligadas = ligadasDe(card.agente);
     // After a correction, one reader for what changed, without helpers.
     lado.alone = Boolean(anterior) && onlyCorrections(ultimoFecho(lidos, etapa)?.depois);
+    // Security does not come back this round: the review answers for its open findings too.
+    const securityHere = etapa === "review" && !comSeguranca && precisa(card, "seguranca", ligadas);
+    const openSecurity = securityHere ? semDescartados(achadosDaSeguranca(lidos), descartadosDe(lidos)) : [];
     const pedido = [pedidoDaEtapa({
       card, etapa, pasta, alone: lado.alone, mensagens: daCabeca ? doDono.mensagens : [], descartados: descartadosDe(lidos), padrao: ciclo.estadoDe?.(card.conversa)?.padrao,
-      anterior, diff: { completo, novo }, segurancaAParte: comSeguranca, securityHere: !comSeguranca && precisa(card, "seguranca", ligadas), codigoAParte: precisa(card, "review", ligadas),
+      anterior, diff: { completo, novo }, segurancaAParte: comSeguranca, securityHere, openSecurity, codigoAParte: precisa(card, "review", ligadas),
       instrucoes: instrucoesDaEtapa({ raiz, card, lidos, etapa }), anexos: anexosDoCard(raiz, numero), situacao: bloco, estado: estadoDa(lado), idioma: idiomaDe(card), falasDoDono: falasDoDono(lidos), naoRodou: oQueNaoRodouNaChecagem(lidos),
     }), daCabeca && doDono.respondidas].filter(Boolean).join("\n\n");
     const trocarSessao = async (nova) => {
@@ -1938,7 +1941,7 @@ export function criarEsteira({
       if (r.limite) return { limite: r.limite };
       if (r.erro) return { semLogin: r.semLogin === true, erro: r.fraseDoPainel ? r.erro : `O Claude terminou com erro: ${r.erro}` };
       const relatorio = relatorioDaFala(r.textos?.length ? r.textos : [r.texto]);
-      if (relatorio) gravarAtomico(join(pasta, `${etapa}.md`), mascarar(relatorio, segredos()));
+      if (relatorio) gravarAtomico(join(pasta, `${etapa}.md`), mascarar(soVisivel(relatorio), segredos()));
       await lado.gravando;
       const fala = semRelatorio(textoDoResultado(r)).trim();
       if (fala && !lado.ditas.has(fala)) {
@@ -1952,11 +1955,14 @@ export function criarEsteira({
       vez = { texto: `[Painel: a etapa ainda não fechou: ${p.motivo}. Sua última mensagem precisa ser o relatório inteiro, com a seção ## Findings.]`, sessao: lado.sessao, primeira: false };
     }
     // Green: zero blocking ones outside those the owner discarded. The result goes in now, without waiting for the other side.
-    const { achados } = lerReview(readFileSync(join(pasta, `${etapa}.md`), "utf8"), etapa);
-    const itens = semDescartados(achados.filter((a) => a.bloqueante), descartadosDe(await eventos(banco, numero)));
+    const lido = readFileSync(join(pasta, `${etapa}.md`), "utf8"), { achados } = lerReview(lido, etapa);
+    // Without the section, nobody said Security's findings were solved: they stay.
+    const daSeguranca = securityHere ? lerSegurancaDoReview(lido) ?? openSecurity : null;
+    const todos = [...achados, ...(daSeguranca ?? [])];
+    const itens = semDescartados(todos.filter((a) => a.bloqueante), descartadosDe(await eventos(banco, numero)));
     if (!(await aindaDono(numero, despacho))) return { perdeu: true };
-    await anotar(numero, "barrou", { etapa, barrou: itens.length > 0, achados: achados.length });
-    await evento(banco, numero, itens.length ? "reprovou" : etapa, { ...(itens.length && { etapa, itens }), achados, commit: cabeca, spec });
+    await anotar(numero, "barrou", { etapa, barrou: itens.length > 0, achados: todos.length });
+    await evento(banco, numero, itens.length ? "reprovou" : etapa, { ...(itens.length && { etapa, itens }), achados, ...(daSeguranca && { daSeguranca }), commit: cabeca, spec });
     return {};
   }
 
@@ -1979,23 +1985,9 @@ export function criarEsteira({
     return seguir(dono, despacho, entrada);
   }
 
-  const levesPendentes = (card, lidos, cabeca) => levesEmAberto(card, lidos, ligadasDe(card.agente), cabeca);
-
-  // The review passed, but left light ones: Dev fixes them before QA and the PR, only once per delivery. Does not count in the brakes (a light one
-  // never locks the card), and if Dev changes nothing the card goes on. `daPR`: the owner asked with the PR ready (arrumarSobras): only leaves
-  // pr-pronta, once, and the brakes reset, because they asked.
-  async function devolverLeves(card, leves, despacho, { daPR = false } = {}) {
-    const itens = leves.flatMap((l) => l.itens), conferentes = leves.map((l) => l.etapa);
-    const c = await mudar(banco, card.numero, { ...(daPR && ZERADOS), etapa: "dev", retomar: false, estado: "na-fila", motivo: null }, { despacho, ...(daPR && { de: ["pr-pronta"] }) });
-    if (!c) return null;
-    await anotar(card.numero, "volta", { origem: "review", itens, conferentes, soLeves: true, contarProgresso: false });
-    const quem = conferentes.join() === "seguranca" ? "seguranca" : "review";
-    await dizer(card.numero, `${quem}-devolveu`, (quem === "seguranca" ? LINHAS.segurancaDevolveu : LINHAS.reviewDevolveu)(itens.length, true));
-    return c;
-  }
-
-  // "Fix first": the small findings left on the PR go back to Dev as in the loop above, and the same PR is updated. `commit`:
-  // what the owner saw. With the card outside pr-pronta or on another commit, nothing changes. What is left afterwards asks again (jaFoiPorLeves).
+  // "Fix first": the small findings left on the PR go back to Dev, and the same PR is updated. `commit`: what the owner saw. With the card
+  // outside pr-pronta or on another commit, nothing changes. It leaves pr-pronta once and the brakes reset, because they asked; a light one never
+  // counts in them, and if Dev changes nothing the card goes on. Only this sends light ones back alone: what is left afterwards asks again.
   async function arrumarSobras({ numero, commit }) {
     const card = await exigirEstado(numero, ["pr-pronta"], "Este card não está com a PR pronta.");
     const lidos = await eventos(banco, card.numero);
@@ -2003,8 +1995,12 @@ export function criarEsteira({
     if (!sobras) throw erro(409, "Não há mais achados em aberto.");
     if (commit !== sobras.commit) throw erro(409, "A PR mudou desde que você viu. Confira de novo.");
     if (mandando.has(card.numero)) throw erro(409, "Este card já está indo para a main.");
-    const c = await devolverLeves(card, sobras.leves, card.despacho ?? undefined, { daPR: true });
+    const itens = sobras.leves.flatMap((l) => l.itens), conferentes = sobras.leves.map((l) => l.etapa);
+    const c = await mudar(banco, card.numero, { ...ZERADOS, etapa: "dev", retomar: false, estado: "na-fila", motivo: null }, { despacho: card.despacho ?? undefined, de: ["pr-pronta"] });
     if (!c) throw erro(409, MUDOU);
+    await anotar(card.numero, "volta", { origem: "review", itens, conferentes, soLeves: true, contarProgresso: false });
+    const quem = conferentes.join() === "seguranca" ? "seguranca" : "review";
+    await dizer(card.numero, `${quem}-devolveu`, (quem === "seguranca" ? LINHAS.segurancaDevolveu : LINHAS.reviewDevolveu)(itens.length, true));
     return c;
   }
 

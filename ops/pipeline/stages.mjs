@@ -257,12 +257,30 @@ function comoLerODiff({ diff, anterior, padrao, confira }) {
     `${completo}, para quando precisar do resto.`,
   ];
 }
-const RELATORIO = (letra) => [
+const RELATORIO = (letra, L) => [
   "Sua última mensagem é o relatório inteiro, e só ele: o servidor o grava no card. Em inglês, neste formato, sem cerca de código:",
   "## Findings",
   `- ${letra}1 [blocking] src/a.mjs:12 — <texto>`,
+  "  For the owner [fix]: <o que acontece> | <por que vale a pena resolver>",
   `- ${letra}2 [non-blocking] src/b.mjs:40 — <texto>`,
+  "  For the owner [skip]: <o que acontece> | <por que não vale a pena>",
   "Sem achado, escreva a linha `None.` na seção.",
+  `A linha \`For the owner\` fecha cada achado e é o que o dono lê para decidir. O começo dela fica em inglês, como está; o resto vai ${L.simples}, uma frase de cada lado da barra, sem termo técnico nem nome de arquivo. Use \`[fix]\` se vale a pena resolver e \`[skip]\` se não vale.`,
+];
+// What blocks in the code review: Dev fixes it without asking. The rest waits for the owner. Security has its own rule.
+const RELEVANTE = (segurancaAParte) => [
+  "Bloqueante é o achado que atrapalha no uso (erro, resultado errado, dado perdido ou exposto, algo pedido que faltou), mesmo que nenhum critério de aceite fale disso, " +
+    `ou que é grave: quebra um critério de aceite, os testes${segurancaAParte ? " ou dado" : ", segurança ou dado"}.`,
+  "São bloqueantes: o botão não faz nada; o total sai errado num caso comum; qualquer pessoa vê dado de outra; faltou uma parte do que foi pedido. " +
+    "Não são: nome de variável; redação de um texto que já se entende; estilo, ou código que poderia ser mais limpo; risco só teórico.",
+  "Na dúvida, descreva no achado o caso concreto em que a pessoa é prejudicada. Se não consegue, ele é não bloqueante.",
+];
+// Security does not come back this round: the review looks at that side too, in a section of its own, because the PR body takes only Findings.
+const SECAO_DA_SEGURANCA = "Security findings";
+const PELA_SEGURANCA = (abertos) => [
+  "A segurança não volta nesta rodada: veja você se o que mudou abre alguma falha (entrada de fora sem conferência, permissão que deixa de valer, segredo exposto). " +
+    `Depois de \`## Findings\`, escreva a seção \`## ${SECAO_DA_SEGURANCA}\`, no mesmo formato e com S no lugar de R. Falha de segurança vai só nela, nunca em Findings; sem nenhuma, \`None.\`.`,
+  ...(abertos?.length ? [`Estes achados da Segurança continuam abertos. Confira se cada um foi resolvido e repita nessa seção, com o mesmo número, os que continuam valendo:\n${abertos.map((a) => `- ${textoDoItem(a)}`).join("\n")}`] : []),
 ];
 const JA_DESCARTADOS = (descartados) => {
   const desc = (descartados ?? []).map(textoDoItem).filter(Boolean);
@@ -413,10 +431,10 @@ export function NOTA_DA_ESTEIRA(pasta, etapa, card = {}, extras = {}) {
       nivelDo(card) === "cuidadosa"
         ? extras.alone ? "Faça você mesmo, sem subagentes e sem abrir skill." : "Use também a skill ponytail-review. Onde uma skill mandar rodar git, leia esses arquivos de diff no lugar, e diga o caminho deles aos subagentes."
         : "Faça você mesmo, sem subagentes e sem abrir code-review.",
+      ...RELATORIO("R", L),
       ...(extras.segurancaAParte ? ["A segurança é conferida à parte, por outro agente, neste mesmo código: não a analise aqui."]
-        : extras.securityHere ? ["A segurança não volta nesta rodada: veja você se o que mudou abre alguma falha (entrada de fora sem conferência, permissão que deixa de valer, segredo exposto)."] : []),
-      ...RELATORIO("R"),
-      `Bloqueante é só o que quebra um critério de aceite, a checagem${extras.segurancaAParte ? " ou dado" : ", segurança ou dado"}; estilo e gosto são não bloqueantes.`,
+        : extras.securityHere ? PELA_SEGURANCA(extras.openSecurity) : []),
+      ...RELEVANTE(extras.segurancaAParte),
       CONTE_O_QUE_FAZ(L),
       ...JA_DESCARTADOS(extras.descartados),
     ].join("\n");
@@ -429,7 +447,7 @@ export function NOTA_DA_ESTEIRA(pasta, etapa, card = {}, extras = {}) {
       "Procure o que este card introduz, ou passa a alcançar, e que alguém consegue explorar: entrada de fora que chega a comando, SQL, caminho de arquivo, HTML, URL ou código executado; login, permissão ou dono do dado que deixa de ser conferido; segredo, token ou dado pessoal em código, log, erro, resposta ou PR; dependência, configuração ou workflow que abre acesso.",
       "Siga cada entrada até onde ela é usada, lendo também o código em volta do diff, antes de afirmar um achado.",
       ...(extras.codigoAParte ? ["Qualidade do código e critérios de aceite são conferidos à parte, por outro agente: não os analise aqui."] : []),
-      ...RELATORIO("S"),
+      ...RELATORIO("S", L),
       "Bloqueante é a falha com caminho concreto: diga quem manda o quê, por onde passa e o que consegue, e como corrigir. Sem esse caminho, ou se só reforça o que já é seguro, é não bloqueante. Risco teórico e falha que já existia fora do que o card alcança não entram.",
       CONTE_O_QUE_FAZ(L),
       ...JA_DESCARTADOS(extras.descartados),
@@ -644,19 +662,20 @@ const DA_CONFERENCIA = ["qa", "review", "decisao", "ci", "comentario", "conflito
 // `estado`: the linhaDoEstado, which goes along with the owner messages.
 // `ate` (Dev): the last ticket of this loop's batch (1 based), when it does more than one (loteAtual).
 // `diff`, `segurancaAParte`, `codigoAParte`, `alone`, `securityHere` (Review and Security): the same as NOTA_DA_ESTEIRA's.
+// `openSecurity` (Review, with `securityHere`): the Security findings still open, for it to say which still apply.
 // `naoRodou` (QA, review): the sentences of what the last check did not run on this computer (oQueNaoRodouNaChecagem).
 // `passaram` (QA): what the green check ran on this same commit (passouNaChecagem); null without it.
 // `abrirApp` (QA): the owner asked for the app to open from the button; the recipe applies even on a card without a screen (app-recipe.mjs).
 // `idioma`: the owner's (idiomaDaPessoa), for what they read.
 // `falasDoDono` (Dev, QA, review): what the owner said after the plan closed (falasDoDono); beats the spec's old criterion.
-export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno, falha, padrao, descartados, cardInteiro: inteiro, designAnterior, instrucoes, anexos, conflitos, situacao, anterior, diff, segurancaAParte = false, codigoAParte = false, alone = false, securityHere = false, testes = null, estado = "", ate = null, falasDoDono: falas = [], naoRodou = [], passaram = null, abrirApp = false, idioma, ligadas }) {
+export function pedidoDaEtapa({ card, etapa, pasta, comandos, mensagens, retorno, falha, padrao, descartados, cardInteiro: inteiro, designAnterior, instrucoes, anexos, conflitos, situacao, anterior, diff, segurancaAParte = false, codigoAParte = false, alone = false, securityHere = false, openSecurity = [], testes = null, estado = "", ate = null, falasDoDono: falas = [], naoRodou = [], passaram = null, abrirApp = false, idioma, ligadas }) {
   if (soResponde({ etapa, retorno, conflitos })) return pedidoDoDono({ card, pasta, mensagens, retorno, instrucoes, anexos, situacao, estado, idioma });
   const partes = [];
   const { abertura } = skillsDaEtapa(etapa, card);
   const skill = abertura && ABERTURA[etapa];
   const volta = retorno ?? (falha ? { origem: "checagem", itens: [falha] } : null);
   const cardInteiro = etapa === "dev" && (inteiro ?? [volta?.origem, volta?.pendente?.origem].some((o) => DA_CONFERENCIA.includes(o)));
-  const nota = NOTA_DA_ESTEIRA(pasta, etapa, card, { preparo: comandos?.preparo, descartados, cardInteiro, designAnterior, padrao, anterior, diff, segurancaAParte, codigoAParte, alone, securityHere, testes, ate, abrirApp, idioma, ligadas });
+  const nota = NOTA_DA_ESTEIRA(pasta, etapa, card, { preparo: comandos?.preparo, descartados, cardInteiro, designAnterior, padrao, anterior, diff, segurancaAParte, codigoAParte, alone, securityHere, openSecurity, testes, ate, abrirApp, idioma, ligadas });
   if (etapa === "qa") {
     partes.push(SONDA.qaAbre ? ABERTURA_DO_QA : "Abra a skill verification-before-completion e siga o corpo dela.");
   } else if (etapa === "review" && alone) {
@@ -920,19 +939,33 @@ function achadoSolto(linha) {
   const texto = (local ? depois.join(" ") : resto).replace(/^[:—–-]+\s*/, "").trim();
   return { id: id ? id[1].toUpperCase() : null, bloqueante: DIZ_BLOQUEANTE.test(linha), local, texto };
 }
+// The line for the owner under a finding: { texto, vale, motivo }. Out of format it is dropped, and the screen shows the finding text.
+const COMECA_PARA_O_DONO = /^(?:[-*]\s*)?(?:for the owner|para o dono)\s*[[:]/i;
+const PARA_O_DONO = /^(?:[-*]\s*)?(?:for the owner|para o dono)\s*\[(fix|skip)\]\s*:\s*(\S.*?)\s*\|\s*(\S.*)$/i;
+function lerLinhaDoDono(linha) {
+  const m = linha.match(PARA_O_DONO);
+  return m && { texto: m[2], vale: m[1].toLowerCase() === "fix", motivo: m[3] };
+}
 // Fails closed: a line with `-`, `*` or number not in the format becomes a finding (blocking if it says blocking); a line without a marker continues
 // the previous finding. `ilegiveis`: [] with the section, null without it (pronta only reopens for that or for an empty section).
 // `etapa`: whose report it is; the finding number gets its letter (R for Review, S for Security), whatever it wrote.
-export function lerReview(txt, etapa = "review") {
-  const linhas = linhasDaSecao(txt, "Findings");
+// `dono` (only when it came right) is the line for the owner: never part of `texto`, which is what identifies the finding (chaveDoAchado).
+export function lerReview(txt, etapa = "review", secao = "Findings") {
+  const linhas = linhasDaSecao(txt, secao);
   const achados = [];
+  let doDono = null;
+  const fecharLinha = () => { const dono = doDono && lerLinhaDoDono(doDono); if (dono) achados.at(-1).dono = dono; doDono = null; };
   for (const l of linhas ?? []) {
     if (/^none\.?$/i.test(l)) continue;
+    if (achados.length && COMECA_PARA_O_DONO.test(l)) { fecharLinha(); doDono = l; continue; }
+    if (doDono && !MARCADOR_DE_ITEM.test(l)) { doDono += ` ${l}`; continue; }
+    fecharLinha();
     const m = l.match(ACHADO);
     if (m) achados.push({ id: m[1].toUpperCase(), bloqueante: m[2].toLowerCase() === "blocking", local: m[3], texto: m[4].trim() });
     else if (MARCADOR_DE_ITEM.test(l) || !achados.length) achados.push(achadoSolto(l));
     else achados.at(-1).texto = `${achados.at(-1).texto} ${l}`.trim();
   }
+  fecharLinha();
   let maior = Math.max(0, ...achados.map((a) => Number(a.id?.slice(1)) || 0));
   const letra = LETRA[etapa] ?? "R";
   const usados = new Set();
@@ -943,6 +976,8 @@ export function lerReview(txt, etapa = "review") {
   }
   return { achados, ilegiveis: linhas ? [] : null };
 }
+// What the review says of the Security side when it rereads for it (PELA_SEGURANCA); null without the section, or with it empty.
+export const lerSegurancaDoReview = (txt) => (linhasDaSecao(txt, SECAO_DA_SEGURANCA)?.length ? lerReview(txt, "seguranca", SECAO_DA_SEGURANCA).achados : null);
 // The section exists and has content (a finding or `None.`).
 export const reviewLegivel = (txt) => (linhasDaSecao(txt, "Findings") ?? []).length > 0;
 

@@ -58,21 +58,24 @@ export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = ""
   return { revisao: DA_REVISAO.filter((e) => falta.includes(e)), reprovados, qa: falta.includes("qa") };
 }
 
+// What the review said of Security's findings when it reread for it (`daSeguranca` of its closing); null if Security closed after that, or never.
+export function relidosDaSeguranca(lidos) {
+  return lidos.findLast((e) => ehFecho(e, "seguranca") || Array.isArray(e.dados?.daSeguranca))?.dados?.daSeguranca ?? null;
+}
+// Security's findings as they stand now. They do not depend on the commit: one only leaves when a later check takes it out.
+export const achadosDaSeguranca = (lidos) => relidosDaSeguranca(lidos) ?? ultimoFecho(lidos, "seguranca")?.achados ?? [];
+
 // The non-blocking findings the review left on commit `cabeca`, from those who passed and those who failed: [{ etapa, itens }].
 export function levesDoCommit({ card, lidos, ligadas, cabeca }) {
   if (!cabeca) return [];
   return DA_REVISAO.filter((e) => precisa(card, e, ligadas)).map((etapa) => {
-    const f = ultimoFecho(lidos, etapa);
-    return { etapa, itens: f?.commit === cabeca ? f.achados.filter((a) => a.bloqueante === false) : [] };
+    const f = etapa === "review" && ultimoFecho(lidos, etapa);
+    const achados = etapa === "seguranca" ? achadosDaSeguranca(lidos) : f?.commit === cabeca ? f.achados : [];
+    return { etapa, itens: achados.filter((a) => a.bloqueante === false) };
   }).filter((l) => l.itens.length);
 }
 // The commit of the open PR: the one saved in the `pr` event; on a card from before that, that of the last green check.
 export function commitDaPR(lidos) {
   return lidos.findLast((e) => e.tipo === "pr")?.dados?.commit ?? lidos.findLast((e) => e.tipo === "checagem" && e.dados?.ok === true)?.dados.cabeca ?? null;
-}
-// Has the light-only round already happened since the owner's last request? It is one per delivery: the review always finds something else.
-export function jaFoiPorLeves(lidos) {
-  const i = lidos.findLastIndex((e) => e.tipo === "volta" && e.dados?.origem === "dono");
-  return lidos.slice(i + 1).some((e) => e.tipo === "volta" && e.dados?.soLeves === true);
 }
 export const faltaAlgo = (f) => f.revisao.length > 0 || f.reprovados.length > 0 || f.qa;

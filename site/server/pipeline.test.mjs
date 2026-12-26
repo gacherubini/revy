@@ -1422,14 +1422,20 @@ test('fix before: owner only, CSRF and own origin; sends number and commit, call
   assert.deepEqual([r.status, (await r.json()).erro], [409, velha.message]);
 });
 
-test('conversation: ready PR carries only account and commit of leftover, without finding text', async (t) => {
+test('conversation: ready PR carries the leftover findings, worth fixing first, without secret or invisible character', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, estado) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 0, conversa: `00000000-0000-4000-8000-00000000000${numero}`, origem: UUID, atualizado: '2026-12-10T00:00:00Z' });
-  const eventos = [4, 5].flatMap((card) => [{ id: card * 10, card, quando: 'q', tipo: 'review', dados: { commit: 'abc', achados: [{ id: 'R1', bloqueante: false, local: 'a.js:1', texto: 'segredo' }] } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'pr', dados: { pr: 'x', commit: 'abc' } }]);
+  const leve = (id, texto, dono) => ({ id, bloqueante: false, local: 'a.js:1', texto, ...(dono && { dono }) });
+  const chave = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  const achados = [leve('R1', 'x', { texto: 'O nome confunde.', vale: false, motivo: 'Não muda o uso.' }), leve('R2', 'sem\u200b linha'), leve('R3', 'y', { texto: `A chave ${chave.slice(0, 9)}\u200b${chave.slice(9)} aparece.`, vale: true, motivo: 'É\u202e rápido.' })];
+  const eventos = [4, 5].flatMap((card) => [{ id: card * 10, card, quando: 'q', tipo: 'review', dados: { commit: 'abc', achados } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'pr', dados: { pr: 'x', commit: 'abc' } }]);
   const banco = { consultar: async (sql, v) => ({ rows: SO_EVENTOS(sql) ? eventos.filter((e) => v[1]?.includes?.(e.tipo)) : /from esteira_cards/.test(sql) && /origem/.test(sql) ? [linha(4, 'pr-pronta'), linha(5, 'fazendo')] : [] }) };
   const rotas = criarRotasEsteira({ raiz, banco, claudeCode: {}, esteira: {} });
   const r = await rotas.ler('/api/esteira/conversa', new URLSearchParams({ conversa: UUID }), { dono: 'gustavo' });
-  assert.deepEqual(r.tarefas.map((c) => [c.numero, c.sobras]), [[4, { commit: 'abc', total: 1 }], [5, null]]);
+  assert.deepEqual(r.tarefas.map((c) => [c.numero, c.sobras]), [[4, { commit: 'abc', total: 3, itens: [
+    { texto: r.tarefas[0].sobras.itens[0].texto, vale: true, motivo: 'É rápido.' }, { texto: 'sem linha', vale: null, motivo: null }, { texto: 'O nome confunde.', vale: false, motivo: 'Não muda o uso.' }] }], [5, null]]);
+  assert.match(r.tarefas[0].sobras.itens[0].texto, /•••/);
+  assert.ok(!JSON.stringify(r).includes(chave.slice(9)) && !JSON.stringify(r).includes(chave.slice(0, 9)));
 });
 
 // Switching Claude account, with real pipeline and database: screen fields, menu with usage and who may.

@@ -65,19 +65,65 @@ comBanco("a serious one returns to Dev with minor ones of both sides; minor do n
   assert.equal((await m.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("minor only: one fix round before QA and PR, only one, even if review finds another later", async (t, banco) => {
-  const m = montar(t, banco, { rodar: { review: (o, n) => fala(`## Findings\n${LEVE(`R${n}`, `src/c.mjs:${n}`, `ponto ${n}`)}`) } });
+comBanco("minor only on the first review: no automatic round, card goes to QA and PR and the finding waits for the owner", async (t, banco) => {
+  const m = montar(t, banco, { rodar: { review: () => fala(`## Findings\n${LEVE("R1", "src/c.mjs:1", "ponto 1")}`) } });
   const c = await m.card();
   await m.rodada();
-  const v = await m.ler(c);
-  assert.deepEqual([v.estado, v.etapa, v.volta], ["na-fila", "dev", 0]);
-  assert.ok(!m.etapas().includes("qa"), "o QA vê o código já corrigido");
-  await m.rodada();
-  assert.match(doDev(m)[1], /O Review achou estes pontos menores, que não impedem a entrega\.[^\n]*:\n- R1 \[non-blocking\]/);
-  assert.doesNotMatch(doDev(m)[1], /bloqueantes/);
   assert.equal((await m.ler(c)).estado, "pr-pronta");
-  assert.equal(doDev(m).length, 2);
-  assert.match(m.entregas[0].corpo, /## Review\n\n- R2 src\/c\.mjs:2 — ponto 2\n/, "o que sobrou aparece na PR");
+  assert.deepEqual(m.etapas().filter((e) => e !== "seguranca"), ["dev", "review", "qa"]);
+  assert.equal((await m.tipos(c, "volta")).length, 0);
+  assert.deepEqual(await m.sobras(c), ["R1"]);
+  assert.match(m.entregas[0].corpo, /## Review\n\n- R1 src\/c\.mjs:1 — ponto 1\n/, "o que sobrou aparece na PR");
+});
+
+comBanco("relevant twice in a row: two rounds with the open minor ones along, no question to the owner, and PR in the end", async (t, banco) => {
+  const m = montar(t, banco, { etapas: { seguranca: false }, rodar: { review: (o, n) => fala(n < 3 ? `${achado("R1", `src/a.mjs:${n}`, `quebra ${n}`)}\n${LEVE("R2")}` : `## Findings\n${LEVE("R2")}`) } });
+  const c = await m.card();
+  for (let i = 0; i < 3; i++) await m.rodada();
+  assert.equal((await m.ler(c)).estado, "pr-pronta");
+  assert.deepEqual((await m.tipos(c, "volta")).map((v) => v.itens.map((i) => i.id)), [["R1", "R2"], ["R1", "R2"]]);
+  assert.equal((await m.tipos(c, "pergunta")).length, 0);
+  const releituras = m.chamadas.filter((x) => x.etapa === "review").slice(1);
+  assert.equal(releituras.length, 2);
+  for (const { texto } of releituras) assert.match(texto, /diff-novo-review\.patch[\s\S]*sem subagentes/);
+  assert.deepEqual(await m.sobras(c), ["R2"]);
+});
+
+comBanco("Security's open minor finding is reread by Review when Security does not return: repeated or unmentioned stays, solved leaves", async (t, banco) => {
+  const S1 = LEVE("S1", "src/d.mjs:3", "sessão antiga volta a valer");
+  for (const [nome, secao, sobra] of [["repetido", `\n## Security findings\n${S1}`, ["S1"]], ["resolvido", "\n## Security findings\nNone.", []], ["sem a seção", "", ["S1"]]]) {
+    const m = montar(t, banco, { rodar: { review: (o, n) => fala(n === 1 ? achado("R1") : `## Findings\nNone.\n${secao}`), seguranca: () => fala(`## Findings\n${S1}`) } });
+    const c = await m.card();
+    await m.rodada(); await m.rodada();
+    assert.equal((await m.ler(c)).estado, "pr-pronta", nome);
+    assert.equal(m.etapas().filter((e) => e === "seguranca").length, 1, nome);
+    assert.match(m.chamadas.filter((x) => x.etapa === "review")[1].texto, /- S1 \[non-blocking\] src\/d\.mjs:3 — sessão antiga volta a valer/, nome);
+    assert.deepEqual(await m.sobras(c), sobra, nome);
+    assert.doesNotMatch(m.entregas[0].corpo, /sessão antiga/, nome);
+    assert.match(m.entregas[0].corpo, sobra.length ? /1 finding is recorded on the card/ : /## Security review\n\nNo findings\./, nome);
+  }
+});
+
+comBanco("Review rereading for Security finds a serious failure: back to Dev as Security's, and its text stays out of the PR", async (t, banco) => {
+  const m = montar(t, banco, { rodar: { review: (o, n) => fala(n === 1 ? achado("R1") : `## Findings\nNone.\n\n## Security findings\n${n === 2 ? "- S1 [blocking] src/e.mjs:5 — comando montado com a entrada" : "None."}`) } });
+  const c = await m.card();
+  await m.rodada(); await m.rodada();
+  const v = await m.ler(c);
+  assert.deepEqual([v.estado, v.etapa, v.motivo], ["na-fila", "dev", "Review: achado S1 bloqueante"]);
+  await m.rodada();
+  assert.match(doDev(m)[2], /- S1 \[blocking\] src\/e\.mjs:5 — comando montado/);
+  assert.match(m.chamadas.filter((x) => x.etapa === "review")[2].texto, /- S1 \[blocking\] src\/e\.mjs:5/);
+  assert.equal((await m.ler(c)).estado, "pr-pronta");
+  assert.deepEqual(await m.sobras(c), []);
+});
+
+comBanco("line for the owner: saved apart from the finding, and out of the PR and of the Dev request", async (t, banco) => {
+  const m = montar(t, banco, { rodar: { review: () => fala(`## Findings\n${LEVE("R1")}\n  For the owner [skip]: O nome ficou confuso. | Ninguém\u200b percebe no uso.`) } });
+  const c = await m.card();
+  await m.rodada();
+  const [{ achados }] = await m.tipos(c, "review");
+  assert.deepEqual(achados.map((a) => [a.texto, a.dono]), [["busca não acha com hífen", { texto: "O nome ficou confuso.", vale: false, motivo: "Ninguém percebe no uso." }]]);
+  assert.doesNotMatch(m.entregas[0].corpo, /confuso|Ninguém|For the owner/);
 });
 
 comBanco("what Security left: on public repo PR says only how many; on owner private repo, which", async (t, banco) => {
@@ -96,7 +142,9 @@ comBanco("minor only and Dev changes nothing, disagreeing: card goes to PR, with
   const m = montar(t, banco, { rodar: { dev: () => { if (++n === 2) { m.git.mudou = false; return fala("Deixei como está.\nDiscordo de R1: é gosto"); } return fala("feito"); }, review: () => fala(`## Findings\n${LEVE("R1")}`) } });
   const c = await m.card();
   await m.rodada();
+  await m.esteira.arrumarSobras({ numero: c.numero, commit: (await m.tipos(c, "pr")).at(-1).commit });
   await m.rodada();
+  assert.equal(n, 2);
   assert.equal((await m.ler(c)).estado, "pr-pronta");
   assert.equal((await m.tipos(c, "discordancia")).length, 0);
   assert.equal((await m.ler(c)).semProgresso ?? 0, 0);
@@ -349,7 +397,6 @@ comBanco("fix before: leftover findings return to Dev once, without weighing on 
   const m = montar(t, banco, { rodar: { review: () => fala(`## Findings\n${LEVE(`R${++n}`, `src/c.mjs:${n}`, `ponto ${n}`)}`) } });
   const c = await m.card();
   await m.rodada();
-  await m.rodada();
   const pronta = await m.ler(c);
   assert.equal(pronta.estado, "pr-pronta");
   const visto = (await m.tipos(c, "pr")).at(-1).commit;
@@ -365,18 +412,19 @@ comBanco("fix before: leftover findings return to Dev once, without weighing on 
   const naFila = await m.ler(c);
   assert.deepEqual([naFila.estado, naFila.etapa, naFila.volta, naFila.semProgresso], ["na-fila", "dev", 0, 0]);
   const voltas = await m.tipos(c, "volta");
-  assert.equal(voltas.length, 2);
-  assert.deepEqual([voltas[1].soLeves, voltas[1].contarProgresso, voltas[1].itens.map((i) => i.id)], [true, false, ["R2"]]);
+  assert.equal(voltas.length, 1);
+  assert.deepEqual([voltas[0].soLeves, voltas[0].contarProgresso, voltas[0].itens.map((i) => i.id)], [true, false, ["R1"]]);
   await m.rodada();
-  assert.match(doDev(m)[2], /pontos menores[^\n]*:\n- R2 \[non-blocking\]/);
+  assert.match(doDev(m)[1], /pontos menores[^\n]*:\n- R1 \[non-blocking\]/);
   // What is left again waits for owner: nothing returns by itself.
   const depois = await m.ler(c);
   assert.deepEqual([depois.estado, depois.volta], ["pr-pronta", 0]);
-  assert.equal(doDev(m).length, 3);
+  assert.equal(doDev(m).length, 2);
+  assert.deepEqual(await m.sobras(c), ["R2"]);
   assert.equal(m.entregas.length, 2);
   assert.notEqual((await m.tipos(c, "pr")).at(-1).commit, visto);
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero, commit: visto }), { status: 409 }, "a tela velha não vale");
-  assert.equal((await m.tipos(c, "volta")).length, 2);
+  assert.equal((await m.tipos(c, "volta")).length, 1);
 });
 
 comBanco("fix before with nothing open is refused", async (t, banco) => {

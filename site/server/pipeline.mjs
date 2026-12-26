@@ -24,9 +24,10 @@ import { cardDaEspera, ehEspera } from "../../ops/pipeline/place.mjs";
 import { caminhosDasTarefas } from "../../ops/pipeline/path.mjs";
 import { acaoDe, avisosDoCard, desdeQuando, papeisDe } from "../../ops/pipeline/chat-conversation.mjs";
 import { criarConfirmacoes } from "../../ops/pipeline/confirmations.mjs";
+import { relidosDaSeguranca } from "../../ops/pipeline/verification.mjs";
 import { comentariosDoHtml, versaoDoPlano } from "../../ops/pipeline/plan.mjs";
 import { ABRA_O_PLANO, PLANO_MUDOU, planoDoDono, versaoVista } from "../../ops/pipeline/owner-plan.mjs";
-import { soVisivel } from "../../ops/common/invisible.mjs";
+import { limpo, soVisivel } from "../../ops/common/invisible.mjs";
 import { algumChatLigado, chatLigado } from "../../ops/pipeline/tasks-tools.mjs";
 import { entregasDoCard, tituloDaEntrega } from "../../ops/pipeline/deliveries.mjs";
 import { ESPERAS_SEM_HORA } from "../../ops/operations/deploy-state.mjs";
@@ -366,7 +367,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const agora = new Date().toISOString();
     // `deCard`: the conversation is a card's, with its screen.
     if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
-    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar"], { manter: ["perguntas", "respostas", "achados"] }), historico()]);
+    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar"], { manter: ["perguntas", "respostas", "achados", "daSeguranca"] }), historico()]);
     const agentes = lerAgentes(raiz), regras = lerCliente(raiz).esteira, segredos = segredosPadrao(), limpar = (t) => mascarar(String(t), segredos);
     const tarefas = [], avisos = [];
     for (const c of lista) {
@@ -380,10 +381,14 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     }
     return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(apps && { apps: await apps.dosCards(lista, dono) }) };
   }
-  // What was left from the review on the ready PR (sobrasDaPR): only the count and commit; the findings text already goes in the card report.
+  // What was left from the review on the ready PR (sobrasDaPR), for the owner to decide: { commit, total, itens }, those worth fixing first.
+  // Each item is the reviewer's line for the owner; without it (`vale` null), the finding text as it was written.
   function sobrasNaTela(c, lidos, bloco) {
     const s = sobrasDaPR(c, lidos, bloco?.etapas);
-    return s && { commit: s.commit, total: s.total };
+    if (!s) return null;
+    const segredos = segredosPadrao(), limpar = (t) => mascarar(limpo(t), segredos), ordem = [true, null, false];
+    const itens = s.leves.flatMap((l) => l.itens).map(({ texto, dono }) => (dono ? { texto: limpar(dono.texto), vale: dono.vale, motivo: limpar(dono.motivo) } : { texto: limpar(texto), vale: null, motivo: null }));
+    return { commit: s.commit, total: s.total, itens: itens.sort((a, b) => ordem.indexOf(a.vale) - ordem.indexOf(b.vale)) };
   }
   // The chat card shows only the parts of the plan waiting for the owner. The `versao`, the same as the popup's, is what the card's Approve sends back:
   // it comes from the same read of the parts and of all the task events (`lidos`). Without plan text in the folder there is no version, nor anything to approve.
@@ -460,7 +465,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // Only answering the owner, no delivery is "doing": the list stays as it was with the PR ready.
       entregas: entregasDoCard({ spec, eventos: todos, card: respondendo ? { ...c, estado: "pr-pronta" } : c, juntos: bloco?.freios?.ticketsJuntos ?? TICKETS_JUNTOS }),
       achados: review ? lerReview(review).achados : [],
-      achadosSeguranca: seguranca ? lerReview(seguranca, "seguranca").achados : [],
+      achadosSeguranca: relidosDaSeguranca(todos) ?? (seguranca ? lerReview(seguranca, "seguranca").achados : []),
       prints,
       // Whether each check ever barred the card (barrou event); null when the stage never closed.
       barrou: Object.fromEntries(CONFERENCIAS.map((et) => { const l = todos.filter((e) => e.tipo === "barrou" && e.dados?.etapa === et); return [et, l.length ? l.some((e) => e.dados.barrou === true) : null]; })),

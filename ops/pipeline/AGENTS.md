@@ -122,10 +122,16 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - Entrega nova em que o Dev encerra sem mudar o código volta a ele uma vez, na mesma sessão (`semTrabalho`); encerrando de novo sem mudar, vale como feita.
 - Os testes de `pipeline.mjs` ficam em `esteira-<tema>.test.mjs`, um arquivo por tema para rodarem lado a lado; o começo do nome é o que faz a checagem
   achá-los. O que mais de um usa fica em `ops/tests/whole-pipeline.mjs`.
+- Relevante é o `blocking` do relatório: o que atrapalha no uso ou é grave, com ou sem critério de aceite (`RELEVANTE`, `stages.mjs`); na Segurança,
+  só a falha com caminho concreto. Ele volta ao Dev sem perguntar, com os pequenos abertos junto, até passar ou bater nos freios. Só com pequenos, não há volta.
 - Achado pequeno que sobra na PR pronta (`sobrasDaPR`: os não bloqueantes do commit da PR, gravado no evento `pr`, menos os descartados)
   pergunta ao dono: mandar assim (a ida para a main de sempre) ou arrumar antes (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
   Arrumar é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
-  mesma PR. O que sobrar depois pergunta de novo; não há laço sozinho. O texto de achado da Segurança não vai para a PR.
+  mesma PR. O que sobrar depois pergunta de novo; não há laço sozinho. O texto de achado da Segurança não vai para a PR (só para a de repo privado do dono).
+- Segurança que não volta depois de uma correção: o Review recebe os achados abertos dela e diz quais valem em `## Security findings`, gravados em
+  `daSeguranca` no fecho dele. Achado dela não depende do commit: só sai resolvido ali, numa volta dela ou descartado (`achadosDaSeguranca`). Sem a seção, ficam todos.
+- Cada achado traz a linha `For the owner [fix|skip]: <frase> | <motivo>`, lida no campo `dono`. Ela nunca entra no `texto`, que identifica o achado e casa
+  com os descartes; fora do formato, some e a tela mostra o `texto`.
 - O card que a fila segura diz por quê no `motivo` (`ESPERA` e `motivoDaEspera`, `place.mjs`); motivo novo de espera entra lá, com a frase em inglês.
 - Commit, checagem, PR e ida para a main (`naFase`) seguram o deploy com `cede`: o que já espera há 2 h passa (`TETO_ESPERA_CARD_MS`, `deploy.mjs`).
 - Card em `fazendo` ou `grill` sem ninguém neste processo (nem rodada, fase, ida para a main, resposta, nem espera da vaga) por dois tiques

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { bancoDeTeste, semBanco } from "./database-fixture.mjs";
 import { criarCard as novoCard, eventos, lerCard, mudar } from "../pipeline/cards.mjs";
-import { criarEsteira } from "../pipeline/pipeline.mjs";
+import { criarEsteira, sobrasDaPR } from "../pipeline/pipeline.mjs";
 import { pastaDeTrabalho } from "../pipeline/folder.mjs";
 
 export const GB = 1024 ** 3;
@@ -68,6 +68,8 @@ export function montar(t, banco, { etapas = {}, rodar = {}, ciclo = {}, freios =
   };
   m.ler = (c) => lerCard(banco, c.numero);
   m.tipos = async (c, tipo) => (await eventos(banco, c.numero)).filter((e) => e.tipo === tipo).map((e) => e.dados);
+  // The ids of the findings left for the owner on the ready PR.
+  m.sobras = async (c) => (sobrasDaPR(await m.ler(c), await eventos(banco, c.numero), etapas)?.leves ?? []).flatMap((l) => l.itens.map((i) => i.id));
   m.arquivo = (c, nome) => readFileSync(join(pastaDeTrabalho(raiz, c.numero), nome), "utf8");
   return m;
 }
