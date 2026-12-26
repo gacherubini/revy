@@ -307,6 +307,10 @@ test("terminal: turning off removes shell and next start does not return it", as
   assert.deepEqual({ ...lerCliente(ws) }, { ...antes, terminal: false });
   mudarTerminal(ws, "ligar");
   assert.equal(lerCliente(ws).terminal, true);
+  assert.match(mudarTerminal(ws, "off"), /^terminal desligado/);
+  assert.equal(lerCliente(ws).terminal, false);
+  assert.match(mudarTerminal(ws, "on"), /^terminal ligado/);
+  assert.equal(lerCliente(ws).terminal, true);
   assert.throws(() => mudarTerminal(ws, "talvez"), /uso: revy terminal/);
 });
 

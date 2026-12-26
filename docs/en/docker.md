@@ -126,7 +126,7 @@ It can't reach your computer's folders or control Docker: neither is mounted in 
 To turn it off:
 
 ```sh
-docker compose exec revy revy terminal off    # ligar turns it back on
+docker compose exec revy revy terminal off    # "on" turns it back on
 docker compose restart revy
 ```
 
@@ -267,7 +267,7 @@ stay. The backup lives on the same computer, so copy
 it somewhere else, together with the key. Without the key, the backup can't be opened.
 
 ```sh
-docker compose exec revy revy key          # keep it in a password manager
+docker compose exec revy revy key            # keep it in a password manager
 docker compose exec revy revy backup         # one now, without waiting for today's
 docker compose cp revy:/backups/. ./backups  # copies them to this folder
 ```

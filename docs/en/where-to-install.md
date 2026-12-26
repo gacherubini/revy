@@ -72,8 +72,8 @@ On a server, whoever gets into your account has a terminal and the accounts you 
 ```sh
 cd /opt/revy
 sudo ops/docker/update.sh                             # update, with a backup first
-sudo docker compose exec revy revy chave                 # the key that opens the backups: keep it off the server
-sudo docker compose exec revy revy senha                 # forgot the password
+sudo docker compose exec revy revy key                   # the key that opens the backups: keep it off the server
+sudo docker compose exec revy revy password              # forgot the password
 ```
 
 The daily backup stays on the server itself. Copy it somewhere else: [docker.md](docker.md#backup).
