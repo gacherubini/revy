@@ -504,7 +504,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // Resume after the dashboard restarts (resume-chat.mjs): `nota` goes before the request (progress keeps the owner's text);
   // `meioAntes` are the midway ones of the cut turn, which enter the conversation before the reply, as read; `aoMeio(list)` receives the
   // midway ones on each change (arrived, was read), for the dashboard to keep the running turn on disk.
-  // `tarefas` (chat-tasks-api.mjs, paraOTurno): the conversation handles the team tasks. It only reads (unless `esteira.terminal`), and changes go through the tarefa_* tools,
+  // `tarefas` (chat-tasks-api.mjs, paraOTurno): the conversation handles the team tasks. With the terminal off it only reads, and changes go through the tarefa_* tools,
   // which count while this turn runs. The one passing it is the owner message route and its resume; no other turn has the tools.
   // `canal`: where the request came from, for the Monitor screen (null: does not count).
   const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => (isOpenSourceId(raiz, pedido?.agente) ? talkTo(pedido, turno) : rodarTurno(pedido, turno)));

@@ -17,8 +17,8 @@ const GRAVA = [
 const AGE = [nav("click", { element: "Merge pull request" }), nav("type", { element: "Comentário", text: "oi", submit: true }), nav("fill_form", { fields: [{ name: "Título", value: "x" }] }), nav("press_key", { key: "Enter" }), nav("evaluate", { function: "() => document.title" }), nav("navigate", { url: "javascript:document.forms[0].submit()" })];
 const LE = [usar("GITHUB_GET_A_REPOSITORY", { owner: "acme", repo: "x" }), nav("navigate", { url: "https://github.com/acme/x/pull/1" }), nav("snapshot"), nav("take_screenshot")];
 
-async function comContas(t, banco, chat) {
-  const p = await painelDoChat(t, banco, { chat, claude: { env: { PATH: process.env.PATH, COMPOSIO_U: "u", BRAIN_NAVEGADOR_PERFIL: join(tmpdir(), "chat-so-le-perfil") } } }), cfg = (n) => join(p.raiz, "config", n);
+async function comContas(t, banco, chat, terminal) {
+  const p = await painelDoChat(t, banco, { chat, terminal, claude: { env: { PATH: process.env.PATH, COMPOSIO_U: "u", BRAIN_NAVEGADOR_PERFIL: join(tmpdir(), "chat-so-le-perfil") } } }), cfg = (n) => join(p.raiz, "config", n);
   const ag = JSON.parse(readFileSync(cfg("agentes.json"), "utf8")); ag.agentes.dev.contas = ["gh_a", "navegador"]; writeFileSync(cfg("agentes.json"), JSON.stringify(ag));
   writeFileSync(cfg("integracoes.json"), JSON.stringify({ composio: { url: "${COMPOSIO_U}", modo: "leitura", toolkits: { github: ["GITHUB_GET_A_REPOSITORY"] } } }));
   writeFileSync(cfg("composio-contas.json"), JSON.stringify({ migrado: true, contas: { gh_a: { toolkit: "github", dona: "ana", apelido: "a" } }, pendentes: [] }));
@@ -28,9 +28,10 @@ async function comContas(t, banco, chat) {
 const cada = async (o, banco, lista) => { const r = []; for (const [tool, entrada] of lista) r.push(await usarNoTurno(o, banco, tool, entrada)); return r; };
 const todas = (lista, x) => lista.map(() => x);
 
-for (const chat of [false, true]) for (const sozinho of [false, true]) {
-  comBanco(`chat ${chat ? "ligado" : "desligado"}, "Age sozinho" ${sozinho ? "ligado" : "desligado"}: conversation and routine born in chat`, async (t, banco) => {
-    const p = await comContas(t, banco, chat), quem = { agente: "dev", nascido: "" }, tabela = naTabela(async () => banco);
+// The terminal opens the shell and nothing else: with it or without, the connections of this chat ask for the "yes".
+for (const [chat, terminal] of [[false, true], [true, false], [true, true]]) for (const sozinho of [false, true]) {
+  comBanco(`chat ${chat ? `ligado ${terminal ? "com" : "sem"} terminal` : "desligado"}, "Age sozinho" ${sozinho ? "ligado" : "desligado"}: conversation and routine born in chat`, async (t, banco) => {
+    const p = await comContas(t, banco, chat, terminal), quem = { agente: "dev", nascido: "" }, tabela = naTabela(async () => banco);
     if (sozinho) await tabela.ligar(quem, "ana");
     else if (chat) await tabela.liberar(quem, { acao: "composio__github_merge_a_pull_request", conta: "gh_a" }, "ana"); // "Always allow" does not count either
     const r = await p.dizer("oi", S(1), async () => "ok");
@@ -39,7 +40,7 @@ for (const chat of [false, true]) for (const sozinho of [false, true]) {
     assert.deepEqual(await cada(o, banco, GRAVA), todas(GRAVA, livre ? "passou" : "pediu"), "GitHub, na conversa");
     assert.deepEqual(await cada(o, banco, AGE), todas(AGE, chat ? "pediu" : "passou"), "navegador que age, na conversa");
     assert.deepEqual(await cada(o, banco, LE), todas(LE, "passou"), "leitura, na conversa");
-    assert.deepEqual((await cada(o, banco, [["Edit"], ["Bash"]])), chat ? ["negou", "negou"] : ["passou", "passou"]);
+    assert.deepEqual((await cada(o, banco, [["Edit"], ["Bash"]])), chat && !terminal ? ["negou", "negou"] : ["passou", "passou"]);
     // Routine born in chat only reads, also after chat turned off; common one follows agent.
     writeFileSync(join(p.raiz, "config", "crons.json"), JSON.stringify([{ id: "r1", pessoa: "ana", agente: "dev", horario: "0 8 * * *", titulo: "x", prompt: "x", versao: "a1", soLe: true }, { id: "r2", pessoa: "ana", agente: "dev", horario: "0 8 * * *", titulo: "x", prompt: "x", versao: "a1" }]));
     const rotina = async (id, mais) => { await p.claudeCode.enviar({ texto: "oi", conversa: S(id === "r1" ? 2 : 3), pessoa: "ana", agente: "dev", modelo: "claude-code:haiku", rotina: { id, versao: "a1", ...mais } }); return p.turnos.at(-1); };

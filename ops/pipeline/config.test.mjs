@@ -27,9 +27,9 @@ test("chat: off by default and outside block; on enters; non-boolean gives 400",
   assert.equal(validarEsteira({ chat: true }).chat, true);
   for (const chat of ["sim", 1, null]) assert.throws(() => validarEsteira({ chat }), status400());
 });
-test("terminal: only the boolean true enters; anything else is off and does not take the block down", () => {
-  assert.deepEqual(validarEsteira({ chat: true, terminal: true }), { ...ESTEIRA_PADRAO, chat: true, terminal: true });
-  for (const terminal of [undefined, false, null, "true", 1, {}]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true });
+test("terminal: on without the key, so only the off is stored; a strange value is off and does not take the block down", () => {
+  for (const terminal of [undefined, true]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true });
+  for (const terminal of [false, null, "true", "false", 0, 1, {}]) assert.deepEqual(validarEsteira({ chat: true, terminal }), { ...ESTEIRA_PADRAO, chat: true, terminal: false });
 });
 test("brakes out of range give 400; processes go up to 4", () => {
   assert.throws(() => validarEsteira({ freios: { voltas: 0 } }), status400());

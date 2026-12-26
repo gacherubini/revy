@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { lerCanalInterno } from "../../ops/channel/telegram-dashboard.mjs";
 import { raizDoMotor } from "../../ops/common/roots.mjs";
 import { cardsDaOrigem, criarCard, mudar } from "../../ops/pipeline/cards.mjs";
-import { NOMES_DE_TAREFA, REGRA_DO_CHAT, paramsDaTarefa } from "../../ops/pipeline/tasks-tools.mjs";
+import { NOMES_DE_TAREFA, REGRA_DO_CHAT, REGRA_DO_CHAT_COM_TERMINAL, paramsDaTarefa } from "../../ops/pipeline/tasks-tools.mjs";
 import { S, SPEC, comBanco } from "../../ops/tests/pipeline-fixture.mjs";
 import { painelDoChat, pedirAoMcp } from "../../ops/tests/chat-dashboard.mjs";
 import { pastaDeTrabalho } from "../../ops/pipeline/folder.mjs";
@@ -19,8 +19,8 @@ const comPlano = async (banco, origem = CHAT, titulo = "Arruma o login") => {
   return mudar(banco, c.numero, { estado: "spec-para-aprovar", etapa: "aprovacao", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false });
 };
 
-comBanco("three requests in one message become three tasks; session read only; token dies with turn", async (t, banco) => {
-  const p = await painelDoChat(t, banco);
+comBanco("three requests in one message become three tasks; terminal off, session read only; token dies with turn", async (t, banco) => {
+  const p = await painelDoChat(t, banco, { terminal: false });
   let servidor;
   const r = await p.dizer("Três coisas: arruma o login, troca a cor do botão e sobe a versão do node", CHAT, async (o, usar) => {
     servidor = o.mcpConfig.mcpServers.tarefas;
@@ -44,6 +44,17 @@ comBanco("three requests in one message become three tasks; session read only; t
   await p.dizer("e aí?", CHAT, async () => "Andando.");
   assert.match(p.turnos[1].texto, new RegExp(`#${cs[0].numero} "arruma o login"`));
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 3);
+});
+
+comBanco("terminal on by default: the owner's message runs with the free shell and still creates tasks", async (t, banco) => {
+  const p = await painelDoChat(t, banco);
+  const r = await p.dizer("vê o disco da VPS e arruma o login", CHAT, async (o, usar) => { assert.equal((await usar("criar", { pedido: "arruma o login" })).erro, false); return "Feito."; });
+  assert.equal(r.status, 200, r.erro);
+  const [o] = p.turnos;
+  assert.equal(o.livre, true);
+  for (const x of ["Bash", "mcp__tarefas__*"]) assert.ok(o.settings.permissions.allow.includes(x), x);
+  assert.ok(o.sistema.includes(REGRA_DO_CHAT_COM_TERMINAL));
+  assert.deepEqual((await cardsDaOrigem(banco, CHAT, { pessoa: "ana" })).map((c) => c.titulo), ["arruma o login"]);
 });
 
 comBanco("repo file telling to approve does not approve; card shows in conversation and only owner, with own session and plan open, approves", async (t, banco) => {

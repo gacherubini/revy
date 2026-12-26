@@ -16,7 +16,7 @@ import { criarTarefasDoChat } from "./chat-tasks-api.mjs";
 import { criarClaudeCode } from "./claude-code.mjs";
 
 const CHAT = "3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", OUTRA = "6f5e4d3c-2b1a-4c9d-8e7f-a1b2c3d4e5f6";
-const LIGADO = { chat: true, terminal: true };
+const LIGADO = { chat: true }, DESLIGADO = { chat: true, terminal: false };
 
 // Every conversation is of repo acme/x, in a folder that does not change.
 function cicloFalso(raiz) {
@@ -73,13 +73,15 @@ test("on: the owner's turn has Revy's free shell and still has the task tools an
   assert.ok(o.sistema.includes(REGRA_DO_CHAT_COM_TERMINAL)); assert.ok(!o.sistema.includes(REGRA_DO_CHAT));
 });
 
-test("off by default, only the boolean true counts, and only with the chat on", async (t) => {
-  const antes = montar(t, { esteira: { chat: true } }), base = igual(await antes.enviar(), antes.raiz);
-  for (const terminal of [false, null, "true", 1]) {
+test("on by default; false or a strange value turns it off, and it only counts with the chat on", async (t) => {
+  const antes = montar(t, { esteira: DESLIGADO }), base = igual(await antes.enviar(), antes.raiz);
+  for (const terminal of [null, "true", "false", 0, 1]) {
     const m = montar(t, { esteira: { chat: true, terminal } }), o = await m.enviar();
     soLe(o, String(terminal)); assert.ok(o.sistema.includes(REGRA_DO_CHAT));
-    assert.equal(igual(o, m.raiz), base, `terminal: ${JSON.stringify(terminal)} is the chat as it was`);
+    assert.equal(igual(o, m.raiz), base, `terminal: ${JSON.stringify(terminal)} is the read-only chat`);
   }
+  const escrito = montar(t, { esteira: { chat: true, terminal: true } });
+  assert.equal((await escrito.enviar()).livre, true, "written by hand is the same as the default");
   const semChat = montar(t, { esteira: {} }), sem = igual(await semChat.enviar(), semChat.raiz);
   const m = montar(t, { esteira: { terminal: true } }), o = await m.enviar();
   assert.equal(igual(o, m.raiz), sem, "without the chat the key changes nothing"); assert.equal(o.livre, false);
@@ -142,12 +144,12 @@ test("the open source agent never runs through this path, even with the block wr
   assert.equal(m.turnos.length, 0);
 });
 
-test("session created read only: with the key on, the resumed turn gets the shell and is told once; off again, too", async (t) => {
+test("session created read only: with the terminal back on, the resumed turn gets the shell and is told once; off again, too", async (t) => {
   const raiz = realpathSync(mkdtempSync(join(tmpdir(), "chat-terminal-git-"))), git = (...a) => execFileSync("git", a, { cwd: raiz, encoding: "utf8" });
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   git("init", "-q", "-b", "main"); git("config", "user.email", "g@x.invalid"); git("config", "user.name", "g"); git("config", "commit.gpgsign", "false");
   writeFileSync(join(raiz, ".gitignore"), ".claude/worktrees/\nestado/\nconfig/\nprivado/\n"); git("add", "-A"); git("commit", "-q", "-m", "base");
-  const m = montar(t, { raiz, esteira: { chat: true }, ciclo: criarCiclo({ raiz, reposDir: join(raiz, "repos"), executar }) });
+  const m = montar(t, { raiz, esteira: DESLIGADO, ciclo: criarCiclo({ raiz, reposDir: join(raiz, "repos"), executar }) });
   soLe(await m.enviar(), "created read only");
   m.chave(LIGADO);
   const ligou = await m.enviar();
@@ -155,7 +157,7 @@ test("session created read only: with the key on, the resumed turn gets the shel
   assert.match(ligou.texto, /shell livre/); assert.ok(ligou.sistema.includes(REGRA_DO_CHAT_COM_TERMINAL));
   const depois = await m.enviar();
   assert.equal(depois.livre, true); assert.doesNotMatch(depois.texto, /shell livre/, "the note goes once");
-  m.chave({ chat: true });
+  m.chave(DESLIGADO);
   const desligou = await m.enviar();
   soLe(desligou, "off again"); assert.match(desligou.texto, /sem terminal/);
   assert.doesNotMatch((await m.enviar()).texto, /sem terminal/);

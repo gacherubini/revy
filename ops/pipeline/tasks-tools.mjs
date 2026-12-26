@@ -15,10 +15,10 @@ export const LIMITE_TAREFAS = 64 * 1024;
 export function chatLigado(raiz, agente) {
   try { return moduloLigado("desenvolvedor", raiz) && lerAgentes(raiz)[agente]?.esteira?.chat === true; } catch { return false; }
 }
-// The chat's free terminal (esteira.terminal, off by default; only with the chat on). Which turn gets it: site/server/claude-code.mjs. The
+// The chat's free terminal (esteira.terminal: on without the key, false turns it off; only with the chat on). Which turn gets it: site/server/claude-code.mjs. The
 // gateway does not read this key.
 export function terminalDoChat(raiz, agente) {
-  try { return chatLigado(raiz, agente) && lerAgentes(raiz)[agente].esteira.terminal === true; } catch { return false; }
+  try { return chatLigado(raiz, agente) && [undefined, true].includes(lerAgentes(raiz)[agente].esteira.terminal); } catch { return false; }
 }
 export function algumChatLigado(raiz) {
   try { return Object.keys(lerAgentes(raiz)).some((a) => chatLigado(raiz, a)); } catch { return false; }

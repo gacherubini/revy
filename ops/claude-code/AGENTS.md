@@ -19,7 +19,7 @@ Roda o `claude` oficial para o painel (Claude Code no chat), para a esteira e pa
   `tarefas` dá as `tarefa_*` ao chat com `esteira.chat` (`ops/pipeline/tasks-tools.mjs`): a sessão só lê (`configuracaoDoChatDeTarefas`),
   e com o chat ligado toda outra sessão desse agente no painel também (`travado`, em `site/server/claude-code.mjs`). O hook de aprovação recebe
   `--so-le`: "Age sozinho" não vale, e clicar, digitar ou rodar código na página pede o sim. A etapa do card não leva a marca.
-  Com `esteira.terminal` (`terminalDoChat`), a mensagem do próprio dono nesse chat roda no modo `livre` da Revy, com as `tarefa_*`; a marca
+  Salvo `esteira.terminal: false` (`terminalDoChat`), a mensagem do próprio dono nesse chat roda no modo `livre` da Revy, com as `tarefa_*`; a marca
   `--so-le` continua, então as conexões seguem pedindo o sim. Ao ligar ou desligar, a sessão retomada recebe a nota uma vez (`terminalMudou`, em `cycle.mjs`).
 - `research-mcp.mjs`: `web_search` e `web_fetch` em toda conversa do chat, para todo agente e todo modelo, pelo provedor grátis do gateway
   (`ops/connections/web-research.mjs`: resultado vazio é erro, endereço interno e segredo são recusados). A etapa do card, a rodada da

@@ -143,16 +143,16 @@ test("esteira: chat on in file stays when screen saves without mentioning it, an
   salvarAgente(r, id, { ...dev, esteira: { chat: false } });
   assert.equal("chat" in lerAgentes(r)[id].esteira, false);
 });
-test("esteira: terminal is off in a new Developer, stays when a screen saves without mentioning it, and false turns it off", () => {
+test("esteira: terminal turned off stays off when a screen saves without mentioning it, and true turns it back on", () => {
   const r = tmp(); const dev = { ...ok, nome: "Dev" };
   const { id } = criarAgente(r, { ...dev, esteira: {} });
   assert.equal("terminal" in lerAgentes(r)[id].esteira, false);
-  salvarAgente(r, id, { ...dev, esteira: { chat: true, terminal: true } });
+  salvarAgente(r, id, { ...dev, esteira: { chat: true, terminal: false } });
   salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false } } }); // the steps switch
   salvarAgente(r, id, { ...dev, nome: "Dev2" }); // the rest of the sheet
   definirAprende(r, id, true);
-  assert.deepEqual([lerAgentes(r)[id].esteira.chat, lerAgentes(r)[id].esteira.terminal], [true, true]);
-  salvarAgente(r, id, { ...dev, esteira: { terminal: false } });
+  assert.deepEqual([lerAgentes(r)[id].esteira.chat, lerAgentes(r)[id].esteira.terminal], [true, false]);
+  salvarAgente(r, id, { ...dev, esteira: { terminal: true } });
   assert.deepEqual([lerAgentes(r)[id].esteira.chat, "terminal" in lerAgentes(r)[id].esteira], [true, false]);
 });
 test("esteira: block counts without model and with any old model, and saving without block keeps stored", () => {

@@ -100,7 +100,7 @@ export function configuracaoDaConferencia({ ajudantes = null, node }) {
 const SEM_TOKEN_DO_MOTOR = ["Read(//**/.env)", "Read(//**/.env.*)", "Read(//**/.credentials.json)", "Read(//**/.claude.json)", "Read(~/.claude.json)", "Read(~/.claude/projects/**/*.jsonl)", "Read(//**/.ssh/**)", "Read(~/.ssh/**)",
   "Read(//**/.git-credentials)", "Read(//**/.netrc)", "Read(//**/_netrc)", "Read(//**/GitHub CLI/**)", "Read(//**/.openclaw/**)", "Read(//**/brain-mcp-*/**)", "Read(//**/canal-interno.json)", "Read(//dev/fd/**)"];
 
-// The Developer chat that looks after tasks, without `esteira.terminal`: only reads, and changes go to the team through the tarefa_* tools. `deny` beats `allow` and
+// The Developer chat that looks after tasks, with the terminal off: only reads, and changes go to the team through the tarefa_* tools. `deny` beats `allow` and
 // applies to helpers too. Connections keep the approval hook the session already had. The allow `Read` opens the whole server:
 // `estado/` and `config/` of `raiz` belong to the system (PASTAS_INTERNAS, ops/common/paths.mjs) and hold the engine tokens.
 export function configuracaoDoChatDeTarefas({ raiz, ...sessao }) {
