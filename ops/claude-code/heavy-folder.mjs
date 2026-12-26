@@ -15,6 +15,9 @@ import { join } from "node:path";
 // timeout lets the command through. With the longest command (10 min) after the wait, the stage stays under its 30 min without an answer.
 export const TEMPO_DO_GANCHO_S = 900;
 export const ESPERA_DO_GANCHO_MS = 14 * 60_000;
+// The longest foreground command Claude Code takes by default. The stage starts with it as the default too (BASH_DEFAULT_TIMEOUT_MS): with the usual
+// 2 min, a longer test would move to the background and keep the turn there.
+export const COMANDO_MAX_MS = 10 * 60_000;
 // Older than this, `vivo` is of a dashboard that stopped.
 export const VIVO_VELHO_MS = 30_000;
 
@@ -29,7 +32,7 @@ export function pastaDaVez(raiz, sessao) {
   return join(raiz, "estado", "vez-pesada", sessao);
 }
 
-const PRAZO_MAXIMO_MS = 24 * 60 * 60_000, PRAZO_PADRAO_MS = 10 * 60_000;
+const PRAZO_MAXIMO_MS = 24 * 60 * 60_000;
 const lerPedido = (arquivo) => { try { return JSON.parse(readFileSync(arquivo, "utf8")); } catch { return null; } };
 
 // Call it before the stage process starts, and `fechar` at every end of it (success, failure, Stop, limit, death): it gives back all this process
@@ -70,7 +73,7 @@ export function atenderVez({ vez, numero, pasta, passoMs = 250, vivoMs = 2000, c
     for (const id of esperando.keys()) if (!vistos.some((v) => v.id === id)) { esperando.delete(id); voltaAte = agora + carenciaMs; }
     for (const { id, pedido } of vistos.sort((a, b) => a.mtimeMs - b.mtimeMs)) {
       if (esperando.has(id)) continue;
-      const p = lerPedido(pedido), prazoMs = p?.prazoMs > 0 && p.prazoMs <= PRAZO_MAXIMO_MS ? p.prazoMs : PRAZO_PADRAO_MS;
+      const p = lerPedido(pedido), prazoMs = p?.prazoMs > 0 && p.prazoMs <= PRAZO_MAXIMO_MS ? p.prazoMs : COMANDO_MAX_MS;
       esperando.set(id, { navegador: p?.navegador === true, prazoMs });
       voltaAte = 0;
     }
@@ -115,7 +118,14 @@ export function atenderVez({ vez, numero, pasta, passoMs = 250, vivoMs = 2000, c
   const relogio = setInterval(tique, passoMs);
   relogio.unref();
   return {
-    interrompeu() { rodando = null; tique(); },
+    // The cut takes the waiting calls too: their hooks die with them, and without this the card would keep a place it does not want for a while. A hook
+    // that survives asks again.
+    interrompeu() {
+      rodando = null; voltaAte = 0;
+      for (const id of esperando.keys()) rmSync(arquivosDaVez(pasta, id).pedido, { force: true });
+      esperando.clear();
+      tique();
+    },
     fechar() {
       if (fechado) return;
       fechado = true;

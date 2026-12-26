@@ -231,6 +231,7 @@ const cancelado = () => Object.assign(new Error("cancelado"), { cancelado: true 
 // `esteira`: the prompt goes as a `user` line and stdin stays open until the last `result` (count above in rodar). `aoControle({ enviar, interromper })`
 // receives the two commands right after spawn. `silencioMax`: without a line on stdout for that long, the child dies; the clock
 // stays stopped while a question waits for an answer (`aoPergunta({ id, perguntas })` returns `{ answers }` or null).
+// `esperando()`: true while the session only waits in a queue (the heavy turn). The silence clock stops there, and starts whole when the wait ends.
 // In the pipeline, `close` calls `parar` once and only resolves or rejects after it: the caller gets the stage with the scope
 // already stopped. `matar` (synchronous) remains for cutting and cancelling.
 // `restrito` + `tools`: argumentosRestritos and ambienteRestrito (cwd = run folder, with `tmp/`); `tempoMax` applies.
@@ -241,7 +242,7 @@ const cancelado = () => Object.assign(new Error("cancelado"), { cancelado: true 
 // Turn answered (pipeline or open input: the last `result` arrived and stdin closed) with the process still alive: claude
 // is waiting for a background task nobody will read. After `esperaDoFechamento` the tree stops and the reply goes; a
 // `tempoMax` or silence that catches this process also delivers. A cut mid-turn still fails.
-export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, settings, esforco, extraDirs, leitura = false, livre = false, mcpConfig = null, pluginDirs = [], provedor = null, modelo = null, sistema = null, ajudantes = false, ferramentas = null, parciais = false, soNaPasta = null, sinal, aoEvento = () => {}, aoSessao = () => {}, env = {}, esteira = false, entradaAberta = false, aoLida = () => {}, aoPergunta = null, aoControle = () => {}, aoProcesso = () => {}, silencioMax = 30 * 60_000, tempoMax = TEMPO_MAX_DO_TURNO_MS, matar = matarArvoreDoClaude, parar = pararArvoreDoClaude, esperaDoFechamento = 10_000, teto = process.env.CLAUDE_MEMORIA_MAX ?? "2500M", temSystemdRun = TEM_SYSTEMD_RUN, restrito = false, tools = [] }) {
+export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, settings, esforco, extraDirs, leitura = false, livre = false, mcpConfig = null, pluginDirs = [], provedor = null, modelo = null, sistema = null, ajudantes = false, ferramentas = null, parciais = false, soNaPasta = null, sinal, aoEvento = () => {}, aoSessao = () => {}, env = {}, esteira = false, entradaAberta = false, aoLida = () => {}, aoPergunta = null, aoControle = () => {}, aoProcesso = () => {}, silencioMax = 30 * 60_000, esperando = null, tempoMax = TEMPO_MAX_DO_TURNO_MS, matar = matarArvoreDoClaude, parar = pararArvoreDoClaude, esperaDoFechamento = 10_000, teto = process.env.CLAUDE_MEMORIA_MAX ?? "2500M", temSystemdRun = TEM_SYSTEMD_RUN, restrito = false, tools = [] }) {
   return new Promise((ok, falha) => {
     if (sinal?.aborted) return falha(cancelado());
     if (restrito && (esteira || entradaAberta)) return falha(new Error("o modo restrito não roda como esteira"));
@@ -305,7 +306,7 @@ export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, setting
     if (comando.comando !== "systemd-run" && filho?.pid) { try { aoProcesso({ pid: filho.pid }); } catch { /* it just is not recorded */ } }
     const fluxo = criarFluxo({ cwd, turnos: esteira, modeloDoAjudante: provedor?.modelo ?? null, trace: true, parciais, before });
     let cortado = null, entradaFechada = false, resto = "", erros = "", terminou = false, abortado = false, respondido = false, folga = null;
-    const fim = (f) => { if (terminou) return; terminou = true; limparMcp(); clearTimeout(relogio); clearTimeout(total); clearTimeout(folga); sinal?.removeEventListener("abort", aoAbortar); f(); };
+    const fim = (f) => { if (terminou) return; terminou = true; limparMcp(); clearTimeout(relogio); clearInterval(vigia); clearTimeout(total); clearTimeout(folga); sinal?.removeEventListener("abort", aoAbortar); f(); };
     // Only rejects when the child is already dead: the next message does not start with the previous one still touching the worktree.
     const matarTudo = () => matar({ filho, unidade, escopo: comando.comando === "systemd-run", env: comando.env });
     const aoAbortar = () => { abortado = true; matarTudo(); };
@@ -343,6 +344,8 @@ export function rodar({ bin, binArgs = [], cwd, texto, sessao, primeira, setting
       if (terminou || perguntasAbertas > 0) return;
       relogio = setTimeout(() => cortar("o Claude Code ficou 30 min sem responder"), silencioMax);
     };
+    // While it waits, the clock starts over at each look: it never runs out, and after the last one it has the whole time.
+    const vigia = esteira && esperando ? setInterval(() => { if (esperando()) armar(); }, Math.min(1000, silencioMax / 4)) : null;
     const total = esteira ? null : setTimeout(() => cortar("o Claude Code passou do tempo máximo"), tempoMax);
     sinal?.addEventListener("abort", aoAbortar, { once: true });
     let avisouSessao = false;

@@ -13,6 +13,7 @@ import { mascarar, segredosPadrao } from '../../ops/common/mask.mjs';
 import { lerCliente, moduloLigado } from '../../ops/common/client.mjs';
 import { estadoDoClaude, executarSimples, BINARIO, DICA_LOGIN_APP } from '../../ops/claude-code/login.mjs';
 import { lerContas, pastaDaConta, prepararPasta, prepararPastaDoOpencode } from '../../ops/claude-code/accounts.mjs';
+import { COMANDO_MAX_MS, atenderVez, pastaDaVez } from '../../ops/claude-code/heavy-folder.mjs';
 import { PASTA_SUPERPOWERS } from '../../ops/claude-code/superpowers.mjs';
 import { gravarLimites, lerLimites } from '../../ops/claude-code/limits.mjs';
 import { acharRepo, atualizarSoLeitura, ehBaseDeRotina, garantirClone, listarLocais, pastaDeRepos, pastaDoRepo } from '../../ops/claude-code/repos.mjs';
@@ -94,6 +95,9 @@ const HOOK_APROVACAO = fileURLToPath(new URL('../../ops/claude-code/approval-hoo
 const SEM_PLANO_AINDA = (pasta) => `O dono ainda não aprovou o plano deste card. Nesta etapa não há terminal, rede nem conexões: leia o repo com Read, Glob e Grep (comece pelo CLAUDE.md e pelo AGENTS.md dele, se houver) e grave só dentro de ${pasta}. Se uma skill pedir comando, siga sem ele. O que só um comando responderia vai para o plano, como coisa que o Dev confere.`;
 const HOOK_SO_NA_PASTA = fileURLToPath(new URL('../../ops/claude-code/folder-only-hook.mjs', import.meta.url));
 const HOOK_AJUDANTES = fileURLToPath(new URL('../../ops/claude-code/helpers-hook.mjs', import.meta.url));
+// The card stages that test or use the browser: they join the queue of the heavy turn. No other session does (rodarEtapaDoCard).
+const HOOK_DA_VEZ = fileURLToPath(new URL('../../ops/claude-code/heavy-hook.mjs', import.meta.url));
+const COM_VEZ = ['dev', 'qa'];
 // Helper cap of the card stage (the pipeline always has `Agent`): the chat one, or more if the Dev can do more tickets in one
 // round. The batch asks for one subagent per ticket, all at the same time, and `freios.ticketsJuntos` goes up to TICKETS_JUNTOS_MAX.
 export const LIMITE_DE_AJUDANTES_DO_CARD = Math.max(LIMITE_DE_AJUDANTES, TICKETS_JUNTOS_MAX);
@@ -226,7 +230,8 @@ const CAMPOS_DO_ERRO = ['cancelado', 'limite', 'janelas', 'gasto'];
 
 // `historico(person, conversation, { limite })`: the last messages of the conversation in the dashboard database (conversas.historico), for the
 // session that restarts without the previous one (conversation-history.mjs). Without it, the restart goes on without history, as before.
-export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null }) {
+// `vez`: the queue of the heavy turn, one per installation (criarVezPesada, ops/pipeline/heavy-turn.mjs). Without it, no stage waits.
+export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null, vez = null }) {
   const bin = binario ?? BINARIO(env);
   // Every `claude` from here (chat, summary, card stage, routine) counts as account use; the limits reading does not (usage-reading.mjs).
   const usoRecente = criarUsoRecente({ agora }), rodar = (pedido) => usoRecente.durante(() => rodarDeFora(pedido));
@@ -402,12 +407,12 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
 
   // The settings of an input (chat or card stage), from what extrasDaEntrada built: the permissions of connections,
   // browser, prospecting, memory and routine, the approval hook (with the input and conversation session) and the
-  // helpers one (`ajudantes`: `{ script, pasta, limite? }` or null). Every input writes; the chat Prospecting agent has its own
+  // helpers one (`ajudantes`: `{ script, pasta, limite? }` or null) and the heavy turn one (`vez`: `{ script, pasta }` or null). Every input writes; the chat Prospecting agent has its own
   // configuration (`prospeccaoDoAgente`: `{ pastaDoAgente, raiz, mcp, webNativa }`), without terminal.
-  function settingsDaEntrada({ p, soLeitura, pessoa, agente, id, extras, ajudantes, prospeccaoDoAgente = null, rotina = null, vigiaNavegador = false }) {
+  function settingsDaEntrada({ p, soLeitura, pessoa, agente, id, extras, ajudantes, vez = null, prospeccaoDoAgente = null, rotina = null, vigiaNavegador = false }) {
     // Routine turn: the hook checks the action against what the person approved in it. Id or version out of format: keeps asking for the "yes".
     const daRotina = /^[a-z0-9-]{1,80}$/i.test(rotina?.id ?? '') && /^[0-9a-f]{1,64}$/.test(rotina?.versao ?? '') ? ['--rotina', rotina.id, '--rotina-versao', rotina.versao] : [];
-    const sessao = { repoTravado: p.ub, soLeitura, navegador: Boolean(extras.mcpConfig?.mcpServers.navegador), vigiaNavegador, prospeccao: extras.prospeccao, aprende: extras.aprende, rotina: extras.rotina, equipe: extras.equipe, pesquisa: extras.pesquisa, tarefas: extras.tarefas === true, conexoes: extras.conexoes, aprovacao: { script: HOOK_APROVACAO, args: ['--raiz', raiz, '--estado', estadoPassos(), '--entrada', idDaEntrada(pessoa, agente || REVY), '--sessao', id, ...(extras.doChat ? ['--so-le'] : []), ...daRotina] }, ajudantes, node: process.execPath, script: HOOK, reposDir };
+    const sessao = { repoTravado: p.ub, soLeitura, navegador: Boolean(extras.mcpConfig?.mcpServers.navegador), vigiaNavegador, prospeccao: extras.prospeccao, aprende: extras.aprende, rotina: extras.rotina, equipe: extras.equipe, pesquisa: extras.pesquisa, tarefas: extras.tarefas === true, conexoes: extras.conexoes, aprovacao: { script: HOOK_APROVACAO, args: ['--raiz', raiz, '--estado', estadoPassos(), '--entrada', idDaEntrada(pessoa, agente || REVY), '--sessao', id, ...(extras.doChat ? ['--so-le'] : []), ...daRotina] }, ajudantes, vez, node: process.execPath, script: HOOK, reposDir };
     const feitas = extras.travado ? configuracaoDoChatDeTarefas({ ...sessao, raiz }) : prospeccaoDoAgente ? configuracaoDoAgenteProspeccao({ ...sessao, ...prospeccaoDoAgente }) : configuracaoDaSessao({ ...sessao, escrita: true });
     return semAsSkillsDeFora(feitas, skillsForaDoAgente(raiz, agente || REVY));
   }
@@ -1094,11 +1099,14 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     } });
     const sistema = semPlano ? [extras.sistema, SEM_PLANO_AINDA(pastaDoCard)].filter(Boolean).join('\n\n') : extras.sistema, mcpConfig = soConfere || semPlano ? null : extras.mcpConfig;
     const ajudantes = { script: HOOK_AJUDANTES, pasta: pastaDosAjudantes(raiz), limite: LIMITE_DE_AJUDANTES_DO_CARD };
+    // Heavy turn: the hook asks through a folder of this session only, and `atende` answers it while the process lives.
+    const daVez = vez && COM_VEZ.includes(etapa) && !semPlano ? { script: HOOK_DA_VEZ, pasta: pastaDaVez(raiz, sessao) } : null;
+    let atende = null;
     // The stage's own Chromium is clean, without anyone's login: never asks. The conversation's follows the chat rule.
     const settings = shortSkillList(semPlano ? configuracaoDoPlano({ ajudantes, node: process.execPath, hook: HOOK_SO_NA_PASTA, pasta: pastaDoCard, raiz })
       : soConfere ? configuracaoDaConferencia({ ajudantes: alone ? null : ajudantes, node: process.execPath })
         // In the chat card, anexos/ is the owner's at every stage: only the engine writes there.
-        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []));
+        : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vez: daVez, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []));
     const { passo, aoEvento: aoEventoDoTurno } = passosDoTurno(id, { etapa: true, daEsteira: aoEvento, turno });
     // The message the owner writes on the card with the stage running (pipeline.mjs, mandar: `enviar(texto, id, doDono)`) follows the
     // chat rule (midturn.mjs): the reading echo writes the `lida` step (the screen closes there the block of what it did and puts the message
@@ -1115,7 +1123,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           if (ok === true && typeof idm === 'string' && !doMeio.some((m) => m.id === idm)) doMeio.push({ id: idm, texto: String(doDono ?? t), lida: false });
           return ok;
         },
-        interromper: () => c.interromper(),
+        // The command cut in the middle runs no hook to return the turn.
+        interromper: () => { const r = c.interromper(); atende?.interrompeu(); return r; },
       });
     };
     const aoLida = (idm) => { if (meio.leu(idm)) passo({ tipo: 'lida', id: idm }); };
@@ -1159,14 +1168,23 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     // One stage process at a time: the previous one on this session (stopped, at the limit, or the dashboard that restarted) already closed, and the
     // helpers the hook still counts for it do not exist.
     esquecerAjudantes(raiz, sessao);
+    const devolverAVez = () => atende?.fechar();
     try {
+      if (daVez) atende = atenderVez({ vez, numero: card.numero, pasta: daVez.pasta });
+      const envDaEtapa = { ...envConta, ...(daVez && { BASH_DEFAULT_TIMEOUT_MS: String(COMANDO_MAX_MS) }) };
       // Live text (`parciais`), as in chat: only goes to the steps of the card conversation (passosDoTurno), never to the pipeline.
-      let r = await rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
+      const rodando = rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
         ...(semPlano && { ferramentas: TOOLS_DO_PLANO, soNaPasta: pastaDoCard }),
         // The reply to a stopped card only reads: does not edit, does not run commands, does not call a helper.
         ...(etapa === 'resposta' && { ferramentas: TOOLS_LEITURA }), ...(soConfere && { ferramentas: alone ? TOOLS_ALONE : TOOLS_CONFERENCIA }),
-        aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(envConta && { env: envConta }),
+        aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(Object.keys(envDaEtapa).length && { env: envDaEtapa }),
+        ...(daVez && { esperando: () => Boolean(vez.situacao(card.numero)?.espera) }),
         aoSessao: () => ciclo.iniciou(id) });
+      // On Stop the turn goes back right after the kill (`rodar` listens first), without waiting for the process to close: a hook still alive
+      // would put the card back in the queue. Then at every other end, before the reply turn, which only reads.
+      sinal?.addEventListener('abort', devolverAVez, { once: true });
+      let r;
+      try { r = await rodando; } finally { sinal?.removeEventListener('abort', devolverAVez); devolverAVez(); }
       ciclo.iniciou(id);
       turno.gastou(r);
       guardarUso(r?.janelas);
@@ -1199,6 +1217,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (frase) e.message = frase;
       throw e;
     } finally {
+      devolverAVez();
       etapas.delete(registro);
       if (!naEtapa(id)) passo({ tipo: 'fim' });
       // `rodar` only returns with the stage scope stopped: Chromium has already exited and the profile can vanish.

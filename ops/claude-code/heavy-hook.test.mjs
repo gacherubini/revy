@@ -171,6 +171,23 @@ test('interrupted command runs no hook after it: the notice, or its own time lim
   await ate(() => vez.situacao(1) === null, 'o prazo do comando');
 });
 
+test('interrupted while waiting: the card leaves the queue at once, and a hook that survived asks again', async (t) => {
+  const { vez, porta, chamar } = montar(t);
+  porta(1); const p = porta(2);
+  await passou(chamar(1, antes('a')));
+  const morto = chamar(2, antes('b'));
+  await ate(() => vez.situacao(2)?.espera, 'o card 2 na fila');
+  morto.filho.kill('SIGKILL');
+  p.interrompeu();
+  assert.equal(vez.situacao(2), null);
+  const vivo = chamar(2, antes('c'));
+  await ate(() => vez.situacao(2)?.espera, 'o card 2 na fila de novo');
+  p.interrompeu();
+  await ate(() => vez.situacao(2)?.espera, 'o gancho vivo pedir outra vez');
+  await passou(chamar(1, depois('a')));
+  await passou(vivo);
+});
+
 test('command that Claude Code moved to the background keeps the turn, and does not block the card', async (t) => {
   const { vez, porta, chamar } = montar(t, { soltoMs: 1500 });
   porta(1);

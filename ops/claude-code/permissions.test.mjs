@@ -1,10 +1,11 @@
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TIMEOUT_DO_HOOK_S } from './approval-wait.mjs';
+import { TEMPO_DO_GANCHO_S } from './heavy-folder.mjs';
 import { configuracaoDaConferencia, configuracaoDoAgenteProspeccao, configuracaoDaSessao, configuracaoDaRotina, prefixoDoHookDaRotina, configuracaoRestrita, INTERNAS, NAVEGADOR_NEGADO, regraNega, regraPermite, soLeituraEm } from './permissions.mjs';
 
 // Owner client fixture: caixa-de-ferramentas is the read-only repo (config/cliente.json, repos.soLeitura).
@@ -74,6 +75,35 @@ test('helpers with limit (card stage): number goes to hook in --limite, before a
   for (const ev of ['PostToolUse', 'PostToolUseFailure']) assert.equal(s.hooks[ev][0].hooks[0].command, cmd, ev);
   const chat = configuracaoDaSessao({ escrita: true, ...hook, ajudantes: { ...ajudantes, limite: undefined }, reposDir: '/home/g/repos' });
   assert.doesNotMatch(chat.hooks.PreToolUse.find((h) => h.matcher === 'Agent|Task').hooks[0].command, /--limite/);
+});
+
+const VEZ = { script: '/srv/brain/ops/claude-code/heavy-hook.mjs', pasta: '/est/vez-pesada/7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f' };
+test('heavy turn (card Dev and QA): hook before and after tests and browser, refusing on failure and on its own timeout; without it, nothing changes', () => {
+  const ajudantes = { script: '/srv/brain/ops/claude-code/helpers-hook.mjs', pasta: '/est/ajudantes' }, aprovacao = { script: '/s/approval-hook.mjs', args: [] };
+  const comum = { escrita: true, ...hook, ajudantes, aprovacao, conexoes: ['composio'], navegador: true, reposDir: '/r' };
+  const s = configuracaoDaSessao({ ...comum, vez: VEZ }), sem = configuracaoDaSessao(comum);
+  const cmd = `"/usr/bin/node" "${VEZ.script}" "--pasta" "${VEZ.pasta}"`;
+  const pre = s.hooks.PreToolUse.at(-1);
+  assert.deepEqual(pre.hooks, [{ type: 'command', command: `${cmd} || exit 2`, timeout: TEMPO_DO_GANCHO_S, onFailure: 'block' }]);
+  for (const ev of ['PostToolUse', 'PostToolUseFailure']) assert.deepEqual(s.hooks[ev].at(-1), { matcher: pre.matcher, hooks: [{ type: 'command', command: cmd }] }, ev);
+  // The others stay whole, in the same place.
+  for (const ev of Object.keys(sem.hooks)) assert.deepEqual(s.hooks[ev].slice(0, -1), sem.hooks[ev], ev);
+  assert.deepEqual(s.permissions.allow, sem.permissions.allow);
+  assert.deepEqual(s.permissions.deny, [...sem.permissions.deny, 'Read(//est/vez-pesada/**)', 'Edit(//est/vez-pesada/**)'], 'só fecha a pasta da vez');
+  const casa = (tool) => new RegExp(pre.matcher).test(tool);
+  for (const tool of ['Bash', 'PowerShell', 'Monitor', 'mcp__navegador__browser_navigate', 'mcp__plugin_x_playwright__browser_close']) assert.equal(casa(tool), true, tool);
+  for (const tool of ['Read', 'Edit', 'Agent', 'mcp__composio__GMAIL_SEND']) assert.equal(casa(tool), false, tool);
+});
+
+test('heavy turn: hook command with a space in the paths reaches the script whole, and a script that does not start refuses', (t) => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'vez perm ')), 'minha área'), eco = join(dir, 'eco.mjs'), pasta = join(dir, 'a b');
+  t.after(() => rmSync(join(dir, '..'), { recursive: true, force: true }));
+  mkdirSync(dir);
+  writeFileSync(eco, 'process.stdout.write(JSON.stringify(process.argv.slice(2)))');
+  const comando = (script) => configuracaoDaSessao({ escrita: true, node: process.execPath, vez: { script, pasta }, reposDir: '/r' }).hooks.PreToolUse[0].hooks[0].command;
+  const r = spawnSync(comando(eco), { shell: true, encoding: 'utf8' });
+  assert.deepEqual([r.status, JSON.parse(r.stdout)], [0, ['--pasta', pasta]]);
+  assert.equal(spawnSync(comando(join(dir, 'nao-existe.mjs')), { shell: true }).status, 2);
 });
 
 test('match template understands prefix, glob and compound commands', () => {
