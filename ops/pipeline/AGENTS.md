@@ -138,7 +138,10 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   que o dono viu, nenhum relevante aberto, sem conflito com a main e testes verdes (ou repo sem testes). Recusa é 409 com a frase; conflito devolve o card. A tela usa a
   última leitura do vigia (evento `leitura-pr`, `situacaoDaPR`), que só vale para aquele commit. O que não deu para ler nunca libera: `lida`
   é false sem leitura deste commit, e `aceitaMain` diz se o repo tem envio direto; com os dois a tela explica por que o botão não está ali.
-- Sem testes é o repo sem workflow ativo, ou nenhum run 10 min depois do envio do commit (`ESPERA_DOS_TESTES`). Só o GitHub Actions é lido.
+- Sem testes é o repo sem workflow ativo, ou nenhum run 10 min depois do envio do commit (`ESPERA_DOS_TESTES`). Contam os runs do GitHub Actions e
+  os checks e status que outros serviços põem no commit (sem Actions, o repo tem testes se a branch padrão tiver algum). Check de fora que falha
+  volta direto ao Dev: não há rerun nem log por aqui. PR cujo commit mudou fora do painel aparece como mudada e não é mandada por aqui.
+  O envio também é recusado se a pasta do card tem algo além do commit conferido (`ciclo.soOCommit`).
 - Conflito com a main (`ciclo.conflitoComPadrao`, que só pergunta) é conferido antes de abrir ou atualizar a PR, a cada leitura do vigia e no toque, sempre antes dos testes.
   Havendo, o card volta sozinho ao Dev (`devolverConflito`), sem os achados abertos. Versão nova da main não conta nos freios nem os zera; o mesmo conflito que
   continua conta (`conflitoDeNovo`). O começo do Dev que juntou leva `juntou`: depois dele, as conferências ligadas rodam de novo e a revisão lê o diff inteiro contra a main nova.

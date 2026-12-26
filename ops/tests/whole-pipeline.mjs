@@ -113,6 +113,7 @@ export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, c
       naBranch: async ({ commit }) => git.naBranch && git.historia.includes(commit),
       estadoDaPR: async () => null,
       mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }),
+      soOCommit: async () => true,
       conflitoComPadrao: async () => ({ estado: "limpo", main: "m1", arquivos: [] }),
       ...ciclo,
     },

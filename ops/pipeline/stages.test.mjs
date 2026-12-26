@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lerEntregas } from "./deliveries.mjs";
-import { ABERTURA_DO_QA, precisa, relatorioDaFala, semRelatorio, cortarTitulo, reservaDoTitulo, semPrefixoDoRepo, tituloDaPr, tituloDoPedido, ETAPAS_NO_AR, EMBUTIDAS, areaDoLote, areaDoTicket, loteAtual, loteDoTicket, mecanicoDoTicket, criteriosDoSpec, desdeDaChecagem, blocoDeMensagens, lerDiscordancias, linhaDoEstado, linhaDosTestes, pedidoDeContinuacao, lerQa, lerReview, reviewLegivel, rodadaAnterior, semDescartados, skillsDaEtapa, ultimoRetorno, voltaDoReview, SKILLS_DA_ETAPA, lerMarcador, lerTickets, pedidoDaEtapa, pronta, seguinte, falasDoDono, pedeDesfazer } from "./stages.mjs";
+import { comSecaoDaSeguranca, lerSegurancaDoReview, ABERTURA_DO_QA, precisa, relatorioDaFala, semRelatorio, cortarTitulo, reservaDoTitulo, semPrefixoDoRepo, tituloDaPr, tituloDoPedido, ETAPAS_NO_AR, EMBUTIDAS, areaDoLote, areaDoTicket, loteAtual, loteDoTicket, mecanicoDoTicket, criteriosDoSpec, desdeDaChecagem, blocoDeMensagens, lerDiscordancias, linhaDoEstado, linhaDosTestes, pedidoDeContinuacao, lerQa, lerReview, reviewLegivel, rodadaAnterior, semDescartados, skillsDaEtapa, ultimoRetorno, voltaDoReview, SKILLS_DA_ETAPA, lerMarcador, lerTickets, pedidoDaEtapa, pronta, seguinte, falasDoDono, pedeDesfazer } from "./stages.mjs";
 
 const todas = { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: true };
 const pasta = () => mkdtempSync(join(tmpdir(), "etapas-"));
@@ -459,6 +459,22 @@ test("lerReview: the line for the owner is a field apart, never part of the find
   assert.deepEqual(semDescartados(ler("For the owner [fix]: x. | y.\n"), descartado).map((a) => a.id), ["R2"], "descarte de antes da linha");
   assert.equal(lerReview("## Findings\nFor the owner [fix]: x | y\n").achados.length, 1, "linha solta não vira relatório limpo");
 });
+test("lerReview: bold owner line is read; any other 'For the owner' line is dropped, never part of a finding", () => {
+  const ler = (linha) => lerReview(`## Findings\n- R1 [non-blocking] a.mjs:1 — nome confuso\n${linha}\n`).achados;
+  const puro = { id: "R1", bloqueante: false, local: "a.mjs:1", texto: "nome confuso" };
+  assert.deepEqual(ler("**For the owner [fix]:** O nome erra. | É rápido."), [{ ...puro, dono: { texto: "O nome erra.", vale: true, motivo: "É rápido." } }]);
+  for (const ruim of ["For the owner (fix): x | y", "**Para o dono** (skip): x | y", "- For the owner - fix: x | y"]) assert.deepEqual(ler(ruim), [puro], ruim);
+});
+test("comSecaoDaSeguranca: any Security heading becomes the Security section, out of the Findings", () => {
+  for (const titulo of ["### Security findings", "## Security", "**Security findings:**", "### Segurança"]) {
+    const txt = comSecaoDaSeguranca(`## Findings\nNone.\n\n${titulo}\n- S1 [non-blocking] a.mjs:1 — fraco\n`);
+    assert.deepEqual(lerReview(txt).achados, [], titulo);
+    assert.deepEqual(lerSegurancaDoReview(txt).map((a) => a.id), ["S1"], titulo);
+  }
+  const comum = "## Findings\n- R1 [blocking] security.mjs:1 — security headers are missing\n";
+  assert.equal(comSecaoDaSeguranca(comum), comum);
+});
+
 test("review and Security ask for the line for the owner in their language", () => {
   for (const etapa of ["review", "seguranca"]) {
     const p = (idioma) => pedidoDaEtapa({ card: { pedido: "x" }, etapa, pasta: "/p", mensagens: [], idioma });

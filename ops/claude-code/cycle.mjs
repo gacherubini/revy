@@ -980,6 +980,23 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     try { conferirPonteiro(e); return (await gitWt(e, ["merge-base", "--is-ancestor", commit, "HEAD"])).status === 0; } catch { return false; }
   }
 
+  // Is there nothing on the card beyond `commit`? No uncommitted or new file and no later commit; without the worktree, the branch. false
+  // when it could not be known.
+  async function soOCommit({ conversa, commit }) {
+    const e = ler(conversa);
+    if (!e?.branch || !/^[0-9a-f]{7,64}$/.test(commit ?? "")) return false;
+    try {
+      const comWt = Boolean(e.worktree) && existsSync(e.worktree);
+      if (comWt) {
+        conferirPonteiro(e);
+        const sujo = e.recorte ? (await mudancasDoRecorte(e)).podem.length > 0 : (await exigirWt(e, ["status", "--porcelain"])).length > 0;
+        if (sujo) return false;
+      }
+      const rodar = (args) => (comWt ? gitWt(e, args) : git(e.principal, args));
+      return (await rodar(["merge-base", "--is-ancestor", comWt ? "HEAD" : `refs/heads/${e.branch}`, commit])).status === 0;
+    } catch { return false; }
+  }
+
   // The card's "Send to main": only a released owner's repo (cliente.esteira) and never a read-only repo. No fallback to draft PR:
   // any obstacle comes back as { erro }. Once pushed, the card PR is closed with a comment.
   async function mandarNaPadrao({ conversa, cliente, resumo = "" }) {
@@ -1180,5 +1197,5 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // Turn stopped by the button: the flag stays in the state until the conversation's next message reads it (and erases it).
   function parou(conversa) { const e = ler(conversa); if (e) { e.parado = true; gravar(e, { liberacao: true }); } }
   function consumirParado(conversa) { const e = ler(conversa); if (!e?.parado) return false; delete e.parado; gravar(e, { liberacao: true }); return true; }
-  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, conflitoComPadrao, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
+  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, conflitoComPadrao, soOCommit, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
 }

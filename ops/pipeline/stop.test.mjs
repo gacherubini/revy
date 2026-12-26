@@ -349,7 +349,7 @@ test("Stop going to main: send is single step; Stop waits it end and says so", {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null;
   const m = montar(t, banco, { github: verde(), ciclo: {
-    alcancaRepo: async () => ALCANCA, estadoDe: () => ({ worktree: "/wt", escrita: true }), estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }),
+    alcancaRepo: async () => ALCANCA, estadoDe: () => ({ worktree: "/wt", escrita: true }), estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }), soOCommit: async () => true,
     mandarNaPadrao: async () => { await new Promise((ok) => { soltar = ok; }); return { main: "main", commit: "abc1234", commitInteiro: "a".repeat(40) }; },
   } });
   const card = await cardNoDev(m, banco);

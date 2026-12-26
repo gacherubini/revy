@@ -45,6 +45,7 @@ export function fraseDosTestes(testes, { main = true, agora = Date.now() } = {})
 /** What the PR waits for before main: [[state, sentence]]. The conflict comes first, because with one the tests do not start. */
 export function esperaDoEnvio(t, agora = Date.now()) {
   if (!t.testes) return [];
+  if (t.mudou) return [['nao-sei', tx('A PR mudou no GitHub, fora daqui. Não dá para mandar na main por aqui: confira pela PR.')]];
   if (t.conflito === 'conflito') return [['vermelhos', tx('A main mudou no mesmo lugar. O Dev vai juntar as duas partes sozinho.')]];
   if (t.lida === false) return [['nao-sei', tx('Ainda não conferi os testes e a main. Confiro sozinho em até 5 min.')]];
   return [[t.testes.estado, fraseDosTestes(t.testes, { main: t.aceitaMain !== false, agora })],

@@ -991,6 +991,7 @@ export default {
   "Esta PR não está mais aberta no GitHub.": "This PR is no longer open on GitHub.",
   "Ainda há um achado da revisão que precisa ser corrigido antes de ir para a main.": "There is still a review finding to fix before this goes to main.",
   "Não consegui conferir se há conflito com a main. Tente de novo em instantes.": "I couldn't check for a conflict with main. Try again in a moment.",
+  "A pasta desta tarefa tem mudanças que não estão na PR. Peça aqui na conversa para incluir na PR ou desfazer.": "This task's folder has changes that are not in the PR. Ask here in the conversation to add them to the PR or undo them.",
   "Os testes da PR ainda estão rodando. Mande quando eles terminarem.": "The PR's tests are still running. Send it when they finish.",
   "Os testes da PR falharam. Vou resolver isso antes de ir para a main.": "The PR's tests failed. I'll fix that before it goes to main.",
   "Os testes da PR não terminaram: foram cancelados ou esperam aprovação no GitHub. Abra a PR para ver.": "The PR's tests didn't finish: they were cancelled or are waiting for approval on GitHub. Open the PR to see.",

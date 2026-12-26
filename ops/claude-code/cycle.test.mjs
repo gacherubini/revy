@@ -1059,6 +1059,22 @@ test('conflitoComPadrao: merges clean, conflicts, main out of reach; nothing cha
   assert.deepEqual(await ler(), { estado: 'nao-sei', main: null, arquivos: [] });
 });
 
+test('soOCommit: only a card folder with nothing beyond the commit; changes, new files and later commits do not count', async (t) => {
+  const { cl } = entrega(t);
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  const commit = git(p.cwd, 'rev-parse', 'HEAD'), ler = () => cl.soOCommit({ conversa: CONVERSA, commit });
+  assert.equal(await ler(), true);
+  writeFileSync(join(p.cwd, 'solto.txt'), 'x'); assert.equal(await ler(), false, 'arquivo novo');
+  rmSync(join(p.cwd, 'solto.txt'));
+  writeFileSync(join(p.cwd, 'm.txt'), 'outra\n'); assert.equal(await ler(), false, 'mudança sem commit');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Change m' });
+  assert.equal(await ler(), false, 'commit depois do conferido');
+  rmSync(p.cwd, { recursive: true, force: true });
+  assert.equal(await ler(), false, 'a pasta foi limpa, a branch continua na frente');
+});
+
 test('mandarNaPadrao: push refused on main returns { erro }, without draft PR', async (t) => {
   const { origem, cl, gh } = entrega(t);
   writeFileSync(join(origem, 'hooks', 'pre-receive'), '#!/bin/sh\nwhile read o n ref; do\n  if [ "$ref" = "refs/heads/main" ]; then echo "main protegida" >&2; exit 1; fi\ndone\nexit 0\n', { mode: 0o755 });

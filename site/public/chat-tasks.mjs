@@ -221,7 +221,7 @@ export function criarChatDeTarefas(d) {
     const main = t.podeMandarNaMain ? botaoDaMain(t, qual === 'mandar' ? 'verde' : '') : null, cheio = !main || (qual === 'resolver' && armado !== chaveDaMain(t));
     const resolver = botao(tx('Resolver'), 'resolver', () => { if (cedo()) return; desarmar(); mandar('/api/esteira/arrumar', { numero: t.numero, commit }); }, cheio ? 'cheio' : '');
     return [el('h4', '', fraseDasSobras(total)), diz, listaDeAchados(itens), ...linhasDoEnvio(t),
-      acoes(...(qual === 'mandar' ? [main, resolver] : [resolver, main]), t.aceitaMain === false || t.testes?.estado === 'parados' ? linkDaPr(t) : null)];
+      acoes(...(qual === 'mandar' ? [main, resolver] : [resolver, main]), t.aceitaMain === false || t.mudou || t.testes?.estado === 'parados' ? linkDaPr(t) : null)];
   }
   function linkDaPr(t, classe = '') {
     const pr = prDe(t.acao.pr ?? t.pr); if (!pr) return null;

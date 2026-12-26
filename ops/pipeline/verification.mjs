@@ -52,7 +52,9 @@ export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = ""
     if (noCommit) { vista = true; continue; }
     // A closing from before the spec was marked: on another commit, there is no way to know whether it is the same.
     const correction = onlyCorrections(f.depois);
-    if ((nivelDo(card) === "cuidadosa" && !(etapa === "seguranca" && correction)) || (etapa === "qa" && !f.spec) || alcanca(etapa, await arquivosEntre(f.commit), { spec, correction, sensitive })) falta.push(etapa);
+    // Without the review, only Security itself can say its open findings were solved.
+    const reread = etapa === "seguranca" && correction && !pedidas.includes("review") && achadosDaSeguranca(lidos).length > 0;
+    if (reread || (nivelDo(card) === "cuidadosa" && !(etapa === "seguranca" && correction)) || (etapa === "qa" && !f.spec) || alcanca(etapa, await arquivosEntre(f.commit), { spec, correction, sensitive })) falta.push(etapa);
   }
   if (!falta.length && !reprovados.length && !vista && pedidas.length) falta.push(pedidas[0]);
   return { revisao: DA_REVISAO.filter((e) => falta.includes(e)), reprovados, qa: falta.includes("qa") };

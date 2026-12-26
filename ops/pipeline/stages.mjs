@@ -948,10 +948,10 @@ function achadoSolto(linha) {
   return { id: id ? id[1].toUpperCase() : null, bloqueante: DIZ_BLOQUEANTE.test(linha), local, texto };
 }
 // The line for the owner under a finding: { texto, vale, motivo }. Out of format it is dropped, and the screen shows the finding text.
-const COMECA_PARA_O_DONO = /^(?:[-*]\s*)?(?:for the owner|para o dono)\s*[[:]/i;
+const COMECA_PARA_O_DONO = /^(?:[-*]\s*)?(?:\*\*|__)?(?:for the owner|para o dono)(?:\*\*|__)?\s*(?:[[(:]|[—–-]\s)/i;
 const PARA_O_DONO = /^(?:[-*]\s*)?(?:for the owner|para o dono)\s*\[(fix|skip)\]\s*:\s*(\S.*?)\s*\|\s*(\S.*)$/i;
 function lerLinhaDoDono(linha) {
-  const m = linha.match(PARA_O_DONO);
+  const m = linha.replace(/\*\*|__/g, "").match(PARA_O_DONO);
   return m && { texto: m[2], vale: m[1].toLowerCase() === "fix", motivo: m[3] };
 }
 // Fails closed: a line with `-`, `*` or number not in the format becomes a finding (blocking if it says blocking); a line without a marker continues
@@ -986,6 +986,10 @@ export function lerReview(txt, etapa = "review", secao = "Findings") {
 }
 // What the review says of the Security side when it rereads for it (PELA_SEGURANCA); null without the section, or with it empty.
 export const lerSegurancaDoReview = (txt) => (linhasDaSecao(txt, SECAO_DA_SEGURANCA)?.length ? lerReview(txt, "seguranca", SECAO_DA_SEGURANCA).achados : null);
+// A review that answers for Security may head that side another way ("### Security findings"): without the exact heading those lines
+// would count as the review's own and reach the PR body.
+const OUTRO_TITULO_DA_SEGURANCA = /^(?:#{1,6}[ \t]*|\*\*[ \t]*)(?:security|seguran[cç]a)(?:[ \t]+(?:findings|review))?[ \t]*:?[ \t]*(?:\*\*)?[ \t]*:?[ \t]*$/gim;
+export const comSecaoDaSeguranca = (txt) => String(txt).replace(OUTRO_TITULO_DA_SEGURANCA, `## ${SECAO_DA_SEGURANCA}`);
 // The section exists and has content (a finding or `None.`).
 export const reviewLegivel = (txt) => (linhasDaSecao(txt, "Findings") ?? []).length > 0;
 

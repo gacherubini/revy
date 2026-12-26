@@ -86,3 +86,9 @@ test("PR tests: while running, since when is the oldest one still running", () =
   assert.equal(estadoDosTestes({ runs: [r(1, "in_progress", "2026-12-25T12:02:00Z"), r(2, "queued", "2026-12-25T12:01:00Z"), { ...run(3, "completed", "success"), inicio: "2026-12-25T11:00:00Z" }] }).desde, "2026-12-25T12:01:00Z");
   assert.equal(estadoDosTestes({ runs: [run(1, "completed", "success")] }).desde, null);
 });
+
+test("avaliarCI: a failed check of an outside service goes back to Dev, with no rerun; an Actions run beside it is rerun first", () => {
+  const circle = { id: "status-1", status: "completed", conclusao: "failure", tentativa: 1, fora: "" };
+  assert.deepEqual(avaliarCI({ runs: [circle] }), { acao: "voltar", ids: ["status-1"] });
+  assert.deepEqual(avaliarCI({ runs: [circle, { id: 2, status: "completed", conclusao: "failure", tentativa: 1 }] }), { acao: "rodar-de-novo", ids: [2] });
+});

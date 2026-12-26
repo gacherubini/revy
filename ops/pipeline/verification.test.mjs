@@ -60,6 +60,13 @@ test("correction only: Security comes back for a sensitive file, or if it failed
   assert.deepEqual(f.revisao, ["review", "seguranca"], "o que o projeto marcou como sensível também conta");
 });
 
+test("correction only with Review off: Security comes back to reread its open findings", async () => {
+  const lidos = [ev("seguranca", { commit: "a", spec: S, achados: [{ id: "S1", bloqueante: false }] }), ev("volta", { origem: "review" }), verde("b")];
+  const ligadas = { review: false, qa: true, seguranca: true };
+  assert.deepEqual((await falta(lidos, { ligadas })).revisao, ["seguranca"]);
+  assert.deepEqual((await falta([passou("seguranca", "a"), ...lidos.slice(1)], { ligadas })).revisao, [], "sem achado aberto, não volta");
+});
+
 test("became cuidadosa with check running or after: checks again", async () => {
   const card = { nivel: "cuidadosa" }, ligadas = { review: true, qa: false, seguranca: false };
   const nivel = ev("nivel", { de: "normal", para: "cuidadosa" }), comeco = ev("etapa", { etapa: "review", nova: true });

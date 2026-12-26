@@ -44,16 +44,33 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
     const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
     const lista = r && json(r);
     if (!Array.isArray(lista)) return null;
-    return lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null }));
+    const outros = await deFora(slug, sha);
+    return outros && [...lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null })), ...outros];
   }
 
-  // Does the repo have tests on GitHub (an active Actions workflow)? null: could not know.
-  // shortcut: only GitHub Actions, like runsDoCommit; checks from other services (CircleCI, Vercel) are not seen, read the commit's checks when a repo needs them.
+  // Checks and statuses other services (CircleCI, Vercel) put on a commit; Actions jobs are already in `run list`. `fora`: their page
+  // (no rerun and no log from here). null: could not read them all.
+  async function deFora(slug, ref) {
+    const ler = async (rota, campo) => {
+      const r = await gh(["api", `repos/${slug}/commits/${ref}/${rota}?per_page=100`]);
+      const j = r && json(r);
+      return Array.isArray(j?.[campo]) && !(j.total_count > j[campo].length) ? j[campo] : null;
+    };
+    const checks = await ler("check-runs", "check_runs"), statuses = checks && await ler("status", "statuses");
+    return statuses && [
+      ...checks.filter((c) => c.app?.slug !== "github-actions").map((c) => ({ id: `check-${c.id}`, nome: c.name, status: c.status, conclusao: c.conclusion || null, tentativa: 1, inicio: c.started_at || null, fora: c.html_url ?? "" })),
+      ...statuses.map((s) => ({ id: `status-${s.id}`, nome: s.context, status: s.state === "pending" ? "in_progress" : "completed", conclusao: s.state === "pending" ? null : s.state === "success" ? "success" : "failure", tentativa: 1, inicio: s.created_at || null, fora: s.target_url ?? "" })),
+    ];
+  }
+
+  // Does the repo have tests on GitHub (an active Actions workflow, or an outside check on the default branch)? null: could not know.
   async function temTestes({ slug }) {
     const r = await gh(["api", `repos/${slug}/actions/workflows?per_page=100`]);
     const lido = r && json(r), lista = lido?.workflows;
     if (!Array.isArray(lista)) return null;
-    return lista.some((w) => w?.state === "active") || lido.total_count > lista.length;
+    if (lista.some((w) => w?.state === "active") || lido.total_count > lista.length) return true;
+    const outros = await deFora(slug, "HEAD");
+    return outros && outros.length > 0;
   }
 
   async function rodarDeNovo({ slug, id }) {

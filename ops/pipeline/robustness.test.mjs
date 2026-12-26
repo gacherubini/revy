@@ -59,7 +59,7 @@ function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: 
       alcancaRepo: async () => ({ ok: true, permissao: "ADMIN", arquivado: false, privado: true, dono: "gustavocardoso", slug: "gustavocardoso/x" }),
       estadoDe: () => ({ worktree: "/wt", padrao: "main" }), commitarCard: async () => ({ mudou: true }), salvarWip: async () => ({ mudou: false }), entregarCard: async () => ({ pr: PR }),
       naoRastreados: async () => [], descartarMudancas: async () => ({ descartou: false, novos: [] }), cabecaDoCard: async () => "c0ffee", arquivosMudados: async () => ["src/a.mjs"],
-      naBranch: async () => true, estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }), mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }), ...ciclo,
+      naBranch: async () => true, estadoDaPR: async () => null, conflitoComPadrao: async () => ({ estado: "limpo", main: "m1" }), mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }), soOCommit: async () => true, ...ciclo,
     },
     checagem: { rodarChecagem: async () => ({ ok: true, saida: "ok", assinatura: "" }), checagemDoBrain: async () => ({ ok: true, saida: "ok", assinatura: "" }) },
     base: { rodarNaBase: async () => null }, limites: { ler: () => ({}) }, sincronizar: async () => ({ status: "feito" }),

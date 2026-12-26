@@ -10,9 +10,10 @@ export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true
   const falhos = runs.filter((r) => FALHAS_DE_CI.includes(r.conclusao));
   if (falhos.length === 0) return { acao: "nada", ids: [] };
   if (!podeRodarDeNovo) return { acao: "voltar", ids: falhos.map((r) => r.id) };
-  const novos = falhos.filter((r) => !rerun.has(r.id));
+  // `fora`: an outside service's check, which gh cannot rerun.
+  const novos = falhos.filter((r) => r.fora === undefined && !rerun.has(r.id));
   if (novos.length > 0) return { acao: "rodar-de-novo", ids: novos.map((r) => r.id) };
-  const decididos = falhos.filter((r) => r.tentativa >= 2 || rerun.get(r.id) === "falhou");
+  const decididos = falhos.filter((r) => r.fora !== undefined || r.tentativa >= 2 || rerun.get(r.id) === "falhou");
   if (decididos.length === falhos.length) return { acao: "voltar", ids: decididos.map((r) => r.id) };
   return { acao: "esperar", ids: [] };
 }

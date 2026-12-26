@@ -205,3 +205,42 @@ com("PR merged on GitHub while the conflict was read: nothing goes back to Dev",
   assert.equal((await lerCard(banco, c.numero)).estado, "pr-pronta");
   assert.equal((await tipos(banco, c.numero, "volta")).length, 0);
 });
+
+com("watcher: unreadable comments, login or PR still leave a reading, so the screen is not stuck on 'not checked yet'", async (t, banco) => {
+  for (const quebra of [(gh) => { gh.comentarios = async () => ({ erro: "demais" }); }, (gh) => { gh.comentarios = async () => null; }, (gh) => { gh.quemSouEu = async () => null; }]) {
+    const gh = verde(); quebra(gh);
+    const { m } = comMain(t, banco, { gh }), c = await naPR(m, banco);
+    await m.esteira.vigiarPRs(Date.now());
+    assert.deepEqual(await naTela(banco, c.numero), ["limpo", "verdes", true]);
+  }
+  const gh = verde(); gh.lerPR = async () => null;
+  const { m } = comMain(t, banco, { gh }), c = await naPR(m, banco);
+  await m.esteira.vigiarPRs(Date.now());
+  const s = situacaoDaPR(await lerCard(banco, c.numero), await eventos(banco, c.numero));
+  assert.deepEqual([s.lida, s.testes.estado], [true, "nao-sei"]);
+});
+
+com("watcher: a PR head moved outside is told as such, and nothing can be sent", async (t, banco) => {
+  const { m, gh } = comMain(t, banco), c = await naPR(m, banco);
+  gh.s.pr = { ...gh.s.pr, sha: "s2" };
+  await m.esteira.vigiarPRs(Date.now());
+  const s = situacaoDaPR(await lerCard(banco, c.numero), await eventos(banco, c.numero));
+  assert.deepEqual([s.lida, s.mudou, s.conflito, s.testes.pode], [true, true, "nao-sei", false]);
+});
+
+com("watcher: a failed outside check returns the card with its name and address, without asking Actions for a log", async (t, banco) => {
+  const gh = verde("s1", { runs: [{ id: "status-9", nome: "vercel", status: "completed", conclusao: "failure", tentativa: 1, fora: "https://v/9" }] });
+  const { m } = comMain(t, banco, { gh }), c = await naPR(m, banco);
+  await m.esteira.vigiarPRs(Date.now());
+  assert.equal(gh.de("logDaFalha").length + gh.de("rodarDeNovo").length, 0);
+  assert.match((await tipos(banco, c.numero, "volta"))[0].dados.itens[0], /vercel[\s\S]*https:\/\/v\/9/);
+});
+
+com("send to main: work in the card folder that is not in the PR is refused", async (t, banco) => {
+  let dentro = false;
+  const { m, enviados } = comMain(t, banco, { ciclo: { soOCommit: async () => dentro } }), c = await naPR(m, banco);
+  await assert.rejects(mandar(m, banco, c.numero), { status: 409, message: /não estão na PR/ });
+  assert.equal(enviados.length, 0);
+  dentro = true;
+  assert.equal((await mandar(m, banco, c.numero)).estado, "feito");
+});

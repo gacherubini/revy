@@ -3298,6 +3298,7 @@ export default {
   "Não consegui ler os testes no GitHub. Tento de novo sozinho em até 5 min.": "I couldn't read the tests on GitHub. I'll try again by myself within 5 min.",
   "A main mudou no mesmo lugar. O Dev vai juntar as duas partes sozinho.": "Main changed in the same place. The Dev will merge both parts alone.",
   "Ainda não conferi os testes e a main. Confiro sozinho em até 5 min.": "I haven't checked the tests and main yet. I'll do it by myself within 5 min.",
+  "A PR mudou no GitHub, fora daqui. Não dá para mandar na main por aqui: confira pela PR.": "The PR changed on GitHub, outside this app. It can't be sent to main from here: check it on the PR.",
   "Não consegui conferir se há conflito com a main. Tento de novo sozinho em até 5 min.": "I couldn't check for a conflict with main. I'll try again by myself within 5 min.",
   "O problema": "The problem",
   "Por que o Dev discorda": "Why the Dev disagrees",
