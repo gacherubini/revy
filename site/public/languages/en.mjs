@@ -3379,6 +3379,7 @@ export default {
   "Visão geral": "Overview",
   "Período": "Period",
   "Não consegui ler o Monitor agora.": "Could not read the Monitor right now.",
+  "Não consegui alcançar o painel. Confira sua conexão e tente de novo.": "Can't reach the dashboard. Check your connection and try again.",
   "Juntar": "Merge",
   "Liberar testes": "Release the tests",
   "PR #{0} está pronta para juntar.": "PR #{0} is ready to merge.",
