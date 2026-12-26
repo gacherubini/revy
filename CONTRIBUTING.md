@@ -17,8 +17,25 @@ npm run skills:teste                       # the skills in templates/ are well f
 ```
 
 You need Node 24. Tests that need Postgres, like most of `ops/pipeline/`, skip themselves unless `BRAIN_DB_URL_TESTE` points to
-a test database, and screen tests skip themselves without Chrome. They look for Chrome or Edge in the usual install folders for your system — `/usr/bin/google-chrome` and friends on Linux, the `.app` bundles on macOS, and the `Program Files` folders on Windows — or in the path you set in `CHROME_PATH`, which is checked first: `CHROME_PATH=/path/to/chrome node --test ...`. If none is found, those tests count as `skipped` in the summary, so a green run with skipped screen tests has not checked the screens. Look at the `skipped` count: all skipped means nothing was
+a test database, and screen tests skip themselves without Chrome. Look at the `skipped` count: all skipped means nothing was
 checked. To see your change in the dashboard, use `docker compose up -d --build`.
+
+Screen tests look for Chrome or Edge in the usual install folders: `Program Files` and your user folder on Windows,
+`/Applications` on macOS, `/usr/bin` and `/snap/bin` on Linux (Chrome or Chromium). If yours is somewhere else, set
+`CHROME_PATH`, which is checked first:
+
+```sh
+CHROME_PATH=/path/to/chrome node --test site/server/monitor-layout.test.mjs
+```
+
+In PowerShell:
+
+```powershell
+$env:CHROME_PATH = "C:\path\to\chrome.exe"
+node --test site/server/monitor-layout.test.mjs
+```
+
+With a browser found, that test reports `skipped 0`. A passing run with skipped screen tests has not checked the screens.
 
 ## Pull requests
 
