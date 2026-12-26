@@ -56,6 +56,10 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `tasks-tools.mjs`: o chat como orquestrador (`esteira.chat: true` na ficha do agente; desligado, tudo como antes). As ferramentas `tarefa_*`
   (`TOOLS_DE_TAREFA`), a regra do chat (`REGRA_DO_CHAT`) e quando ele vale (`chatLigado`). Quem executa é `site/server/chat-tasks-api.mjs`,
   pelas mesmas funções da tela; o `brain-mcp.mjs` só leva o pedido ao painel (`ROTA_TAREFAS`).
+  `esteira.terminal: true` (só o booleano; desligado de fábrica; só vale com `esteira.chat: true`): esse chat ganha também o shell livre da Revy,
+  sem confirmação por comando, e a regra vira `REGRA_DO_CHAT_COM_TERMINAL` (`terminalDoChat`). Só na mensagem do próprio dono no painel, com o
+  Claude Code: rotina, outra pessoa, Telegram e `terminal: false` em `config/cliente.json` seguem só lendo. O gateway ignora a chave, e nenhuma
+  tela a mostra: liga-se em `config/agentes.json`. O shell alcança o banco e os tokens do painel, então a aprovação de plano deixa de ter trava técnica ali.
 - `confirmations.mjs`: o que o chat propõe e só o dono confirma (tabela `esteira_confirmacoes`): grava, mostra (`abertas`), confere se ainda vale
   e cumpre pelas rotas da tela (`decidir`). A tela confirma em `POST /api/esteira/confirmacao { id, sim, conversa }`
   (a conversa aberta tem de ser a da confirmação); o Telegram, no botão (`lerCodigo`).

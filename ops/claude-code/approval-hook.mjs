@@ -2,7 +2,7 @@
 // Claude Code PreToolUse hook for connection tools (composio and direct logins): asks for the "yes" through the same registry as
 // OpenClaw and waits. Usage: node approval-hook.mjs --raiz <dir> --estado <dir> --entrada <e> --sessao <uuid> --conexoes a,b
 // A routine turn also carries --rotina <id> --rotina-versao <version>: what the person approved in it passes without another "yes".
-// `--so-le`: the turn only reads (the task chat and the routine born in it). "Acts alone" and "Always allow" do not apply, and acting on the page asks.
+// `--so-le`: the turn is of the task chat (with its terminal or without) or of a routine born in it. "Acts alone" and "Always allow" do not apply, and acting on the page asks.
 // In the others, the browser only comes in for the agent that acts alone; with it off, passes as it always did.
 // The arguments come from the hook command (permissions.mjs), never from the input JSON.
 // On PostToolUseFailure, only fixes the usage log: the call that passed errored.
