@@ -376,6 +376,29 @@ comBanco("conversation API: ready tasks and notices, one per fact, person only; 
   await assert.rejects(m.rotas.ler("/api/esteira/conversa", new URLSearchParams({ conversa: "x" }), { dono: PESSOA }), recusa(400));
 });
 
+// The update of an installation whose Developer never had the `chat` key: its cards were made in the older flow, each in its own conversation (no origin).
+comBanco("cards from before the chat was the default: all listed, each in its own conversation, and the actions work", async (t, banco) => {
+  const m = chat(t, banco), arq = join(m.raiz, "config", "agentes.json"), d = JSON.parse(readFileSync(arq, "utf8")); delete d.agentes.dev.esteira.chat; writeFileSync(arq, JSON.stringify(d));
+  const velho = async (titulo, campos) => mudar(banco, (await criarCard(banco, { agente: "dev", pessoa: PESSOA, repo: "acme/x", projeto: "x", titulo, pedido: titulo, conversa: randomUUID() })).numero, campos);
+  const plano = await m.comPlano({ origem: null }), feito = await velho("Pronto", { estado: "feito", etapa: "fim" }), duvida = await velho("Com dúvida", { estado: "grill", etapa: "grill" });
+  const parado = await velho("Parado", { estado: "travou", etapa: "dev", motivo: "Os testes falharam." }), fila = await velho("Na fila", { estado: "na-fila", etapa: "dev" }), outro = await velho("Na fila também", { estado: "na-fila", etapa: "dev" });
+  const todos = [plano, feito, duvida, parado, fila, outro];
+  const { cards } = await m.rotas.ler("/api/esteira/cards", new URLSearchParams({ agente: "dev" }), { dono: PESSOA });
+  assert.deepEqual(todos.map((c) => cards.some((x) => x.numero === c.numero)), todos.map(() => true));
+  for (const c of todos) {
+    assert.equal((await m.rotas.ler("/api/esteira/conversa", new URLSearchParams({ conversa: c.conversa }), { dono: PESSOA })).deCard, true);
+    assert.equal((await m.rotas.ler("/api/esteira/card", new URLSearchParams({ conversa: c.conversa }), { dono: PESSOA })).card.numero, c.numero);
+  }
+  const fazer = (rota, dados) => m.rotas.escrever(`/api/esteira/${rota}`, dados, { dono: PESSOA });
+  await fazer("aprovar", { numero: plano.numero, versao: (await m.rotas.ler("/api/esteira/card", new URLSearchParams({ numero: String(plano.numero) }), { dono: PESSOA })).plano.versao });
+  await fazer("retomar", { numero: parado.numero }); await fazer("na-frente", { numero: outro.numero }); await fazer("cancelar", { numero: fila.numero });
+  assert.notEqual((await m.ler(plano)).estado, "spec-para-aprovar"); assert.notEqual((await m.ler(parado)).estado, "travou"); assert.equal((await m.ler(fila)).estado, "cancelado");
+  // The tools of a new chat reach them by number. The list is of the tasks of its own conversation: these are on the board.
+  const usar = m.disse(`como está a #${duvida.numero}?`);
+  assert.equal(JSON.parse((await usar("ver", { numero: duvida.numero })).texto).titulo, "Com dúvida");
+  assert.deepEqual(JSON.parse((await usar("listar")).texto).tarefas, []);
+});
+
 comBanco("with chat off tools do not exist, even with token in hand", async (t, banco) => {
   const m = chat(t, banco), usar = m.disse("arruma o login"), arq = join(m.raiz, "config", "agentes.json");
   const d = JSON.parse(readFileSync(arq, "utf8")); d.agentes.dev.esteira.chat = false; writeFileSync(arq, JSON.stringify(d));
