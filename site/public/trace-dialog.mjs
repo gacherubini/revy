@@ -5,6 +5,7 @@
 import { tx, txHtml, txDado } from './language.mjs';
 import { escapar } from './characters.mjs';
 import { filtrar, tempoCurto } from './trace.mjs';
+import { shortcut } from './shortcut.mjs';
 
 const SVG = (d, classe = '') => `<svg class="${classe}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${d}</svg>`;
 const ICONES = {
@@ -102,7 +103,7 @@ function legendaHtml(t) {
 
 export function traceHtml(t, { agente = tx('Agente'), titulo = tx('Trace') } = {}) {
   return `<div class="tr-caixa"><header class="tr-topo"><h2 id="tr-titulo">${escapar(titulo)}</h2>`
-    + txHtml`<label class="tr-busca">${ICONES.busca}<input type="search" placeholder="Buscar nos passos" aria-label="Buscar nos passos" autocomplete="off" spellcheck="false"><kbd>Ctrl F</kbd></label>`
+    + txHtml`<label class="tr-busca">${ICONES.busca}<input type="search" placeholder="Buscar nos passos" aria-label="Buscar nos passos" autocomplete="off" spellcheck="false"><kbd>${shortcut('F')}</kbd></label>`
     + txHtml`<button type="button" class="tr-fechar" aria-label="Fechar o Trace">${ICONES.fechar}</button></header>`
     + numerosHtml(t)
     + txHtml`<div class="tr-rola"><div class="tr-tabela"><div class="tr-cab"><span class="tr-nome">Passo</span><span class="tr-faixa tr-regua" aria-hidden="true">${reguaHtml(t)}</span></div>`
