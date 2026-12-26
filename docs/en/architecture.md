@@ -47,7 +47,7 @@ Timer (routines)        ─► ops/operations/timer.mjs ──► gateway      �
 | **Limits** | A maximum of tool calls per turn and of spending per person per day, in `config/tetos.json`. | `ops/operations/spending.mjs` |
 | **Helpers** | With the `subagentes` module, an agent can open up to 4 copies of itself, with exactly its own permissions. A helper never asks for approval and never opens another. Dashboard only. | `ops/agent/helpers.mjs` |
 | **Claude Code** | Owner only. Every chat can write from the first message and has a shell. At the end of each message the server commits and sends the work to the repository's default branch, or opens a draft PR when it can't; it never merges a PR. `claude` has no reason to push, and in the agents' chats the prompt tells it not to, but no permission blocks it. | `ops/claude-code/` |
-| **Terminal** | `terminal: false` in `config/cliente.json` takes the shell away from the owner too: Revy loses `exec`, Claude leaves the chat and the Developer stops. It is the default outside Docker; on Docker it starts `true` (`revy terminal desligar` turns it off). | `ops/common/client.mjs` |
+| **Terminal** | `terminal: false` in `config/cliente.json` takes the shell away from the owner too: Revy loses `exec`, Claude leaves the chat and the Developer stops. Outside Docker the installer asks once, and with no answer it stays `false` (`ops/operations/terminal.mjs` turns it on and off); on Docker it starts `true` (`revy terminal desligar` turns it off). | `ops/common/client.mjs` |
 
 ## Language
 

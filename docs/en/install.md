@@ -173,12 +173,24 @@ npm ci
 
 ## 4. Install
 
+**First, ask the person** (only on the first installation). Say it in these words and wait for the answer:
+
+> Do you want to use the Developer? I recommend yes. With it on, Revy and the Developer run commands and read and change files on this
+> computer, without asking for a yes for each command.
+
+- They said yes: add `--desenvolvedor sim` to the command below. It turns on the Developer, its tasks chat and its terminal.
+- They said no: add `--desenvolvedor nao`.
+- They didn't answer: run it without the option. The Developer stays off, and the last line of the installation says how to turn it on.
+- **Never answer for them**, and don't pass `sim` because it is recommended. If the question shows in your terminal, type nothing: ask the person.
+
 ```bash
 node ops/operations/install.mjs
 ```
 
 - `--workspace <folder>`: where the data lives. Default: the last one used with this engine, otherwise `~/brain`.
 - `--dono <name>`: the dashboard's user. Default: the last one, otherwise git's name.
+- `--desenvolvedor sim` or `nao` (`yes` and `no` work too): the person's answer, above. It only counts on the first installation: running again neither
+  asks nor changes it.
 - New workspaces are created in English. For Portuguese, set the `REVY_IDIOMA` variable to `pt` before the first run (`$env:REVY_IDIOMA="pt"` in PowerShell, `export REVY_IDIOMA=pt` in bash). Each
   person can also pick their language in the dashboard, under Settings.
 - The folder must be empty, not exist yet, or already be this installation's workspace. With other things in it (a git
@@ -191,7 +203,7 @@ The first time it stops at code `11`, the password: that's expected.
 
 | Code | It means | What you do |
 |---|---|---|
-| `0` | Installed. The last line is `ready: dashboard at http://127.0.0.1:<port> (user <owner>)`. | Sections 6 and 7. |
+| `0` | Installed. It ends with `ready: dashboard at http://127.0.0.1:<port> (user <owner>)` and a line that says whether the Developer is on. | Sections 6 and 7. |
 | `1` | Error. The message says what happened and, almost always, what to do. | See below the table. |
 | `2` | Wrong option (`usage: ...`), refused `--workspace` folder (`... Nothing was changed. Choose an empty folder ...`) or no terminal (`no terminal: ...`, on `senha` and `--desinstalar --apagar-dados`). | Check the command, pick another folder, or ask the person to run it in their terminal. |
 | `10` | A prerequisite is missing: one `missing <item>: <how>` line for each. | Section 2. Install with the person's go-ahead and run again. |
@@ -389,10 +401,14 @@ To open a backup in an empty folder, the person puts the key in the `BACKUP_CHAV
 
 Tell the person before you finish:
 
-- **`terminal: true`** in `<workspace>/config/cliente.json` (a new workspace starts with `false`) gives the owner, through the
-  agent, a shell on this machine without asking for a yes: the agent runs commands and reads any file the user can read. To turn
-  it on, set `"terminal": true` in that file (Claude Code in the chat also depends on it) and run
-  `node ops/operations/service.mjs reiniciar gateway painel --raiz "<workspace>"`.
+- **The Developer**, if they said yes, comes with `terminal: true` in `<workspace>/config/cliente.json`: it gives the owner, through the agent, a
+  shell on this machine without asking for a yes. The agent runs commands and reads any file the user can read. Without it, the Developer and
+  Claude Code in the chat don't work. To change it later, only when they ask (`desligar` instead of `ligar` turns it off); it saves and restarts what is needed:
+
+```bash
+node ops/operations/terminal.mjs ligar
+```
+
 
 ## 12. No terminal: the Revy Agents app
 

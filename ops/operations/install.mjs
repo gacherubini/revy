@@ -5,15 +5,17 @@
 // Running again continues from where it stopped and deletes or regenerates nothing.
 //
 // Usage:
-//   node ops/operations/install.mjs [--workspace <folder>] [--dono <name>]
+//   node ops/operations/install.mjs [--workspace <folder>] [--dono <name>] [--desenvolvedor sim|nao]
 //       workspace: the last one on this engine, otherwise ~/brain; owner: the last one, otherwise the git name
+//       desenvolvedor: the person's answer about the Developer, which runs commands on this computer. Only on a new installation; without it the
+//       question shows in the terminal, and with nobody to see it the Developer stays off (terminal.mjs turns it on later)
 //   node ops/operations/install.mjs senha      asks for the dashboard password, without echo; only in the person's terminal
 //   node ops/operations/install.mjs --atualizar      takes the engine to the stable tag, applies and restarts the gateway and dashboard
 //   node ops/operations/install.mjs --desinstalar    removes the services and ~/.openclaw-<profile> and stops the database; data stays
 //       --apagar-dados: also deletes the workspace, the database volume and instalacao.json; asks confirmation in the terminal
 //
 // Exit: the SAIDA codes (--atualizar and --desinstalar only use 0 and 1); in `senha` and in --desinstalar --apagar-dados,
-// 2 is also "no terminal" and 130 is Ctrl-C (the message says which).
+// 2 is also "no terminal" and 130 is Ctrl-C (the message says which); 130 is Ctrl-C on a question of the installation too.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,11 +25,12 @@ import { parseArgs } from "node:util";
 import { CONECTE_UM_MODELO, lerModelo, modeloDoConectado, provedoresConectados, salvarModelo } from "../agent/model.mjs";
 import { comNaFrenteDoPath } from "../common/local-environment.mjs";
 import { arquivoModelo } from "../common/paths.mjs";
+import { lerJson } from "../common/util.mjs";
 import { lerCliente } from "../common/client.mjs";
 import { lerVariaveis } from "../common/env-file.mjs";
 import { mascarar, segredosDoEnv, segredosDoProcesso } from "../common/mask.mjs";
 import { lerInstalacao, raizDoMotor } from "../common/roots.mjs";
-import { SAIDA_CANCELADO, SAIDA_SEM_TERMINAL } from "../common/terminal.mjs";
+import { SAIDA_CANCELADO, SAIDA_SEM_TERMINAL, perguntarNaTela } from "../common/terminal.mjs";
 import { lerSenhas, pedirSenhaNova } from "../people/password.mjs";
 import { MAX_SAIDA, SAIDA, SEM_INSTALACAO, ambienteDaInstalacao, ateDarCerto, bancoDoWorkspace, dormirDeVerdade } from "./install-common.mjs";
 import { donoDoBancoNoDocker, exigirBancoDaqui, exigirNomesDaqui, exigirNomesGravados, mesmaPasta, recusaDaPasta, USE_OUTROS_NOMES } from "./install-owners.mjs";
@@ -36,8 +39,9 @@ import { idiomaDoInstalador, terminalNoIdioma } from "./install-language.mjs";
 import { conferirRequisitos } from "./install-requirements.mjs";
 import { descreverRuntime, instalarRuntime, pastaDoRuntime, runtimeEmDia, versaoFixa } from "./install-runtime.mjs";
 import {
-  FaltaIdentidade, MODELO_WORKSPACE, anotarPastaDeAntes, copiarModelo, donoDaInstalacao, exigirMesmoWorkspace, garantirGit, gravarInstalacao, identidadeDoGit, prepararEnv, primeiroCommit, registrarDono,
+  FaltaIdentidade, MODELO_WORKSPACE, anotarPastaDeAntes, copiarModelo, donoDaInstalacao, exigirMesmoWorkspace, garantirGit, gravarInstalacao, identidadeDoGit, instalacaoNova, prepararEnv, primeiroCommit, registrarDono,
 } from "./install-workspace.mjs";
+import { gravarTerminal } from "./terminal.mjs";
 import { CONJUNTO_LOCAL, acharBash, instalar as instalarServicos, registros as registrosDosServicos } from "./service.mjs";
 
 export { SAIDA, bancoDoWorkspace };
@@ -77,8 +81,33 @@ export async function esperarSaude({ portaGateway, portaPainel, bancoOk, buscar 
   return deu ? { ok: true } : { ok: false, falta };
 }
 
+const PERGUNTA_DO_DESENVOLVEDOR = "Quer usar o Desenvolvedor? Recomendado. Com ele ligado, a Revy e o Desenvolvedor rodam comandos e leem e mudam arquivos neste computador, sem pedir um sim para cada comando. [S/n, Enter = sim] ";
+const SIM = ["", "s", "sim", "y", "yes"], NAO = ["n", "nao", "não", "no"], VEZES = 3;
+// true, false, or null if it is neither. "" is a yes only for who saw the question: the flag refuses it before.
+const simOuNao = (texto) => { const r = String(texto).trim().toLowerCase(); return SIM.includes(r) ? true : NAO.includes(r) ? false : null; };
+
+// On a new installation the person decides about the Developer, once: the flag brings their answer, otherwise the question on the screen. Yes turns on the
+// terminal and the Developer module (its tasks chat is already on without a key). With nobody to answer, what the template has stays: off.
+async function escolherDesenvolvedor(ws, { nova, desenvolvedor, visivel, perguntar = perguntarNaTela, log }) {
+  if (!nova) {
+    if (desenvolvedor !== undefined && desenvolvedor !== (lerCliente(ws).terminal === true)) log("o --desenvolvedor só vale na primeira instalação: não mudei a escolha deste workspace");
+    return;
+  }
+  let resposta = desenvolvedor ?? null;
+  // A cliente.json the person wrote before installing, already with the terminal on, is an answer.
+  if (resposta === null && lerCliente(ws).terminal !== true && visivel) {
+    for (let i = 0; i < VEZES && resposta === null; i++) {
+      const dito = await perguntar(PERGUNTA_DO_DESENVOLVEDOR);
+      if (dito == null) break;
+      resposta = simOuNao(dito);
+    }
+  }
+  if (resposta === null) return;
+  gravarTerminal(ws, resposta, resposta ? { modulos: { ...lerJson(join(ws, "config", "cliente.json")).modulos, desenvolvedor: true } } : {});
+}
+
 // Template workspace, git, owner, installation state, .env and first commit. Returns the owner and ports.
-async function prepararWorkspace(ws, { motor, modelo, git, terminal, perguntar, livre, dono, log }) {
+async function prepararWorkspace(ws, { motor, modelo, git, terminal, visivel, perguntar, livre, dono, desenvolvedor, log }) {
   anotarPastaDeAntes(motor, ws);
   copiarModelo(ws, { modelo });
   garantirGit(ws, { git });
@@ -86,6 +115,8 @@ async function prepararWorkspace(ws, { motor, modelo, git, terminal, perguntar, 
   const identidade = await identidadeDoGit(ws, { git, terminal, perguntar });
   // Running again without --dono keeps the stored owner. It is this workspace's: exigirMesmoWorkspace already passed.
   const slug = registrarDono(ws, donoDaInstalacao({ dono: dono ?? lerInstalacao({ motor })?.dono, nomeGit: identidade.nome }));
+  // Before the state of the installation: from there on it is not new, and nothing asks again.
+  await escolherDesenvolvedor(ws, { nova: instalacaoNova(motor, ws), desenvolvedor, visivel, perguntar, log });
   gravarInstalacao(motor, { workspace: ws, dono: slug });
   log(`dono: ${slug}`);
   const { gerados, portas, avisos } = await prepararEnv(ws, { livre });
@@ -111,14 +142,14 @@ function fimDaSaida(r, limpar) {
 }
 
 // The options the person passed, to repeat: at this point nothing was written, and without them the next run would use the default.
-function mesmasOpcoes({ ws, workspace, dono }) {
-  const opcoes = [workspace !== undefined && `--workspace "${ws}"`, dono !== undefined && `--dono "${dono}"`].filter(Boolean);
+function mesmasOpcoes({ ws, workspace, dono, desenvolvedor }) {
+  const opcoes = [workspace !== undefined && `--workspace "${ws}"`, dono !== undefined && `--dono "${dono}"`, desenvolvedor !== undefined && `--desenvolvedor ${desenvolvedor ? "sim" : "nao"}`].filter(Boolean);
   return opcoes.length ? ` com as mesmas opções: ${opcoes.join(" ")}` : "";
 }
 
 // The whole installation. Returns a SAIDA code and never throws: what fails becomes a line without secret.
-export async function instalar({ workspace, dono } = {}, dep = {}) {
-  const { motor = raizDoMotor(), modelo, casa = homedir(), git, terminal = process.stdin.isTTY, perguntar, executar = spawnSync, livre, log = console.log, erro = console.error } = dep;
+export async function instalar({ workspace, dono, desenvolvedor } = {}, dep = {}) {
+  const { motor = raizDoMotor(), modelo, casa = homedir(), git, terminal = process.stdin.isTTY, visivel = terminal && process.stdout.isTTY, perguntar, executar = spawnSync, livre, log = console.log, erro = console.error } = dep;
   const {
     requisitos = () => conferirRequisitos({ executar }),
     runtime = (opcoes) => instalarRuntime({ motor, executar, ...opcoes }),
@@ -170,7 +201,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
       log(`OpenClaw ${versaoFixa(motor)}: ${feito === "instalado" ? `instalado em ${pastaDoRuntime(motor)}` : "em dia"}`);
     }
 
-    const { dono: slug, portas } = await prepararWorkspace(ws, { motor, modelo, git, terminal, perguntar, livre, dono, log });
+    const { dono: slug, portas } = await prepararWorkspace(ws, { motor, modelo, git, terminal, visivel, perguntar, livre, dono, desenvolvedor, log });
 
     const banco = abrirDoWorkspace(ws);
     if (inacabada) {
@@ -212,14 +243,16 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
     }
     log(`pronto: painel em http://127.0.0.1:${portas.painel} (usuário ${slug})`);
     if (!provedoresConectados(lerVariaveis(ws)).length) log(CONECTE_UM_MODELO);
+    const { terminal: ligado, modulos } = lerCliente(ws);
+    if (modulos.desenvolvedor) log(ligado ? "Desenvolvedor: ligado; a Revy e ele rodam comandos e leem e mudam arquivos neste computador" : "Desenvolvedor: desligado. Para ligar: node ops/operations/terminal.mjs ligar");
     return SAIDA.ok;
   } catch (e) {
     if (e instanceof FaltaIdentidade) {
-      erro(e.message + mesmasOpcoes({ ws, workspace, dono }));
+      erro(e.message + mesmasOpcoes({ ws, workspace, dono, desenvolvedor }));
       return SAIDA.faltaIdentidade;
     }
     erro(limpar(e.message));
-    return SAIDA.erro;
+    return e.codigo === "CANCELADO" ? SAIDA_CANCELADO : SAIDA.erro;
   }
 }
 
@@ -233,7 +266,7 @@ export async function definirSenhaDaInstalacao({ motor = raizDoMotor(), ler, log
 
 // ---- command line ----
 
-const USO = `uso: node ops/operations/install.mjs [--workspace <pasta>] [--dono <nome>]
+const USO = `uso: node ops/operations/install.mjs [--workspace <pasta>] [--dono <nome>] [--desenvolvedor sim|nao]
      node ops/operations/install.mjs senha
      node ops/operations/install.mjs --atualizar
      node ops/operations/install.mjs --desinstalar [--apagar-dados]`;
@@ -244,7 +277,7 @@ function lerArgumentos(argv) {
   try {
     lido = parseArgs({
       args: argv, allowPositionals: true,
-      options: { workspace: { type: "string" }, dono: { type: "string" }, atualizar: { type: "boolean" }, desinstalar: { type: "boolean" }, "apagar-dados": { type: "boolean" } },
+      options: { workspace: { type: "string" }, dono: { type: "string" }, desenvolvedor: { type: "string" }, atualizar: { type: "boolean" }, desinstalar: { type: "boolean" }, "apagar-dados": { type: "boolean" } },
     });
   } catch {
     return null;
@@ -254,10 +287,12 @@ function lerArgumentos(argv) {
   if (forma === "senha") return { acao: "senha" };
   if (forma === "--atualizar") return { acao: "atualizar" };
   if (["--desinstalar", "--apagar-dados --desinstalar"].includes(forma)) return { acao: "desinstalar", apagarDados: values["apagar-dados"] === true };
-  if (!["", "--workspace", "--dono", "--dono --workspace"].includes(forma)) return null;
+  if (positionals.length || Object.keys(values).some((nome) => !["workspace", "dono", "desenvolvedor"].includes(nome))) return null;
   // An empty value is a shell variable that did not exist; "" would become the current folder.
-  if ([values.workspace, values.dono].some((v) => v !== undefined && !v.trim())) return null;
-  return { acao: "instalar", workspace: values.workspace, dono: values.dono };
+  if ([values.workspace, values.dono, values.desenvolvedor].some((v) => v !== undefined && !v.trim())) return null;
+  const desenvolvedor = values.desenvolvedor === undefined ? undefined : simOuNao(values.desenvolvedor);
+  if (desenvolvedor === null) return null;
+  return { acao: "instalar", workspace: values.workspace, dono: values.dono, desenvolvedor };
 }
 
 async function senhaPeloTerminal(dep) {

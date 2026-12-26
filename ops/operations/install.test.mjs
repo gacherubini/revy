@@ -111,22 +111,23 @@ test("with password: registers services, waits health and prints URL and the con
   assert.deepEqual(recebidos, [ws, [18800, 8787, true]]);
   assert.ok(linhas.includes("OpenClaw 2026.9.6: em dia"));
   assert.ok(linhas.includes(".env: nada a gerar"));
-  assert.deepEqual(linhas.slice(-5), [
+  assert.deepEqual(linhas.slice(-6), [
     "serviços: revy-gateway, revy-painel, revy-timer, revy-timer-lento, revy-vigia, revy-whatsapp-pessoal",
     "aviso: o gateway não subiu agora",
     "esperando o gateway ficar pronto (leva de 1 a 2 minutos)...",
     "pronto: painel em http://127.0.0.1:8787 (usuário ana)",
     CONECTE_UM_MODELO,
+    DESLIGADO,
   ]);
 });
 
-test("with connected model, last line is URL", async (t) => {
+test("with connected model, only the URL and the Developer's state at the end", async (t) => {
   const { ws, linhas, dep } = bancada(t);
   await instalar({ workspace: ws, dono: "ana" }, dep());
   definirSenha(ws, "ana", SENHA);
   definirVariavel(ws, "ANTHROPIC_API_KEY", "chave-de-teste-1234");
   assert.equal(await instalar({}, dep()), SAIDA.ok);
-  assert.equal(linhas.at(-1), "pronto: painel em http://127.0.0.1:8787 (usuário ana)");
+  assert.deepEqual(linhas.slice(-2), ["pronto: painel em http://127.0.0.1:8787 (usuário ana)", DESLIGADO]);
 });
 
 test("requirement notices come right after requisitos: ok", async (t) => {
@@ -916,4 +917,90 @@ test("running again on own workspace, with content already, keeps working", asyn
   assert.equal(await instalar({ workspace: ws, dono: "ana" }, dep()), SAIDA.faltaSenha);
   assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.faltaSenha);
   assert.equal(await instalar({}, dep()), SAIDA.faltaSenha);
+});
+
+// ---- the Developer question ----
+const cliente = (ws) => JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
+const perguntado = (...respostas) => { const vezes = []; return { vezes, perguntar: async (texto) => { vezes.push(texto); return respostas.shift(); } }; };
+const DESLIGADO = "Desenvolvedor: desligado. Para ligar: node ops/operations/terminal.mjs ligar";
+// To the end: the first run stops at the password, the second finishes.
+async function ateOFim(b, pedido, dep) {
+  assert.equal(await instalar({ workspace: b.ws, dono: "ana", ...pedido }, b.dep(dep)), SAIDA.faltaSenha);
+  definirSenha(b.ws, "ana", SENHA);
+  assert.equal(await instalar({ workspace: b.ws, dono: "ana", ...pedido }, b.dep(dep)), SAIDA.ok);
+}
+
+test("Developer: the question shows once on a new installation; Enter and yes turn on terminal and module, no keeps it off", async (t) => {
+  for (const [dito, ligado, vezes] of [["", true, 1], ["s", true, 1], ["Yes", true, 1], ["não", false, 1], ["n", false, 1], ["talvez", true, 2]]) {
+    const b = bancada(t), q = perguntado(dito, "sim");
+    await ateOFim(b, {}, { terminal: true, visivel: true, perguntar: q.perguntar });
+    assert.equal(q.vezes.length, vezes, `${dito}: asked again on the second run`);
+    assert.match(q.vezes[0], /rodam comandos e leem e mudam arquivos neste computador/); assert.match(q.vezes[0], /Enter = sim/);
+    assert.deepEqual([cliente(b.ws).terminal, cliente(b.ws).modulos.desenvolvedor], [ligado, true], dito);
+    assert.equal(b.linhas.includes(DESLIGADO), !ligado); assert.equal(b.linhas.some((l) => l.startsWith("Desenvolvedor: ligado")), ligado);
+  }
+});
+
+test("Developer: yes only touches the terminal and its own module", async (t) => {
+  const sim = bancada(t), nada = bancada(t);
+  await instalar({ workspace: sim.ws, desenvolvedor: true }, sim.dep()); await instalar({ workspace: nada.ws }, nada.dep());
+  assert.deepEqual(cliente(sim.ws), { ...cliente(nada.ws), terminal: true });
+});
+
+test("Developer: nobody to see the question keeps it off and the installation ends saying how to turn it on", async (t) => {
+  // No terminal; a terminal whose output nobody sees; and the input that ends without an answer.
+  for (const dep of [{ terminal: false }, { terminal: true, visivel: false }, { terminal: true, visivel: true, perguntar: async () => null }]) {
+    const b = bancada(t);
+    await ateOFim(b, {}, { perguntar: async () => assert.fail("asked"), ...dep });
+    assert.equal(cliente(b.ws).terminal, false); assert.equal(b.linhas.at(-1), DESLIGADO);
+  }
+});
+
+test("Developer: the flag brings the person's answer without a question; it does not change an existing installation", async (t) => {
+  const b = bancada(t), nunca = { terminal: true, visivel: true, perguntar: async () => assert.fail("asked") };
+  await ateOFim(b, { desenvolvedor: true }, nunca);
+  assert.equal(cliente(b.ws).terminal, true); assert.ok(!b.linhas.some((l) => l.startsWith("o --desenvolvedor")), "the same option again is not a change");
+  assert.equal(await instalar({ workspace: b.ws, desenvolvedor: false }, b.dep(nunca)), SAIDA.ok);
+  assert.equal(cliente(b.ws).terminal, true); assert.ok(b.linhas.includes("o --desenvolvedor só vale na primeira instalação: não mudei a escolha deste workspace"));
+});
+
+test("Developer: repair of an existing installation neither asks nor changes, on or off; a lost instalacao.json is not a new installation", async (t) => {
+  for (const terminal of [true, false]) {
+    const b = bancada(t), nunca = { terminal: true, visivel: true, perguntar: async () => assert.fail("asked") };
+    await ateOFim(b, { desenvolvedor: terminal }, {});
+    const antes = readFileSync(join(b.ws, "config", "cliente.json"), "utf8");
+    assert.equal(await instalar({}, b.dep(nunca)), SAIDA.ok);
+    rmSync(arquivoDaInstalacao(b.motor));
+    await instalar({ workspace: b.ws }, b.dep(nunca));
+    assert.equal(readFileSync(join(b.ws, "config", "cliente.json"), "utf8"), antes);
+  }
+});
+
+test("Developer: a first run that stopped before the end still asks, and repeats the flag in the message", async (t) => {
+  const b = bancada(t, { identidade: false });
+  assert.equal(await instalar({ workspace: b.ws, desenvolvedor: true }, b.dep()), SAIDA.faltaIdentidade);
+  assert.match(b.linhas.at(-1), /--desenvolvedor sim$/); assert.equal(cliente(b.ws).terminal, false);
+  const q = perguntado("Ana", "ana@exemplo.com", "");
+  await instalar({ workspace: b.ws }, b.dep({ terminal: true, visivel: true, perguntar: q.perguntar }));
+  assert.equal(q.vezes.length, 3); assert.equal(cliente(b.ws).terminal, true);
+});
+
+test("Developer: a cliente.json written before installing with the terminal on is the answer; off, it asks", async (t) => {
+  for (const [terminal, vezes] of [[true, 0], [false, 1]]) {
+    const b = bancada(t), q = perguntado("n");
+    mkdirSync(join(b.ws, "config"), { recursive: true });
+    writeFileSync(join(b.ws, "config", "cliente.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(raizDoMotor(), "templates/workspace/config/cliente.json"), "utf8")), terminal }));
+    await instalar({ workspace: b.ws }, b.dep({ terminal: true, visivel: true, perguntar: q.perguntar }));
+    assert.deepEqual([q.vezes.length, cliente(b.ws).terminal], [vezes, terminal]);
+  }
+});
+
+test("command line: --desenvolvedor accepts yes and no in both languages; empty or anything else is wrong usage", async (t) => {
+  for (const [valor, ligado] of [["sim", true], ["yes", true], ["nao", false], ["no", false]]) {
+    const b = bancada(t);
+    assert.equal(await principal(["--workspace", b.ws, "--desenvolvedor", valor], b.dep()), SAIDA.faltaSenha); assert.equal(cliente(b.ws).terminal, ligado, valor);
+  }
+  for (const argv of [["--desenvolvedor", ""], ["--desenvolvedor", "talvez"], ["--desenvolvedor"], ["--atualizar", "--desenvolvedor", "sim"], ["senha", "--desenvolvedor", "sim"]]) {
+    const b = bancada(t); assert.equal(await principal(argv, b.dep()), SAIDA.uso, argv.join(" "));
+  }
 });

@@ -61,7 +61,7 @@ Timer (rotinas) ──────► ops/operations/timer.mjs ──► gateway
 | **Tetos** | Máximo de chamadas de tool por turno e de gasto por pessoa por dia, em `config/tetos.json`. | `ops/operations/spending.mjs` |
 | **Ajudantes** | Com o módulo `subagentes`, o ajudante é o mesmo agente (mesma entrada, mesmas tools): nem mais nem menos que quem chamou. Só no painel; não abre outro ajudante. Detalhe em "Ajudantes (subagentes)" abaixo. | `ops/agent/helpers.mjs` |
 | **Claude Code** | Só do dono. Toda conversa escreve desde a primeira mensagem e tem shell. No fim de cada mensagem o servidor commita e envia para a branch padrão do repo, ou abre PR rascunho quando não dá; nunca faz merge de PR. O `claude` não precisa empurrar, e no chat dos agentes o prompt pede que não o faça, mas nenhuma permissão o impede. | `ops/claude-code/` |
-| **Terminal** | `terminal: false` em `config/cliente.json` tira o shell do dono também: a Revy perde o `exec`, o Claude sai do chat e o Desenvolvedor para. É o padrão fora do Docker; no Docker nasce `true` (`revy terminal desligar` desliga). | `ops/common/client.mjs` |
+| **Terminal** | `terminal: false` em `config/cliente.json` tira o shell do dono também: a Revy perde o `exec`, o Claude sai do chat e o Desenvolvedor para. Fora do Docker o instalador pergunta uma vez, e sem resposta fica `false` (`ops/operations/terminal.mjs` liga e desliga); no Docker nasce `true` (`revy terminal desligar` desliga). | `ops/common/client.mjs` |
 
 ## Ajudantes (subagentes)
 
