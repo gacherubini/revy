@@ -48,6 +48,7 @@ import { itensDosPassos, partesDoTurno, semRespostaAoParar } from './turn-parts.
 import { CIDADE } from './timezone.mjs';
 import { abrirContas } from './task-actions.mjs';
 import { chatLigadoNa, criarChatDeTarefas } from './chat-tasks.mjs';
+import { linhasDoEnvio } from './review-findings.mjs';
 import { calarQuando, jaVisto, tocar } from './sounds.mjs';
 import { resumoCurto } from './bell-dismiss.mjs';
 import { usarClique } from './decide-approval.mjs';
@@ -2977,7 +2978,9 @@ function desenharEsteira() {
   const barreira = card.estado === 'feito' ? linhaDeBarreira(c.barrou) : '';
   if (barreira) poe('barreira', elemento('p', barreira, 'es-gasto'));
   const botoes = elemento('div', undefined, 'es-acoes');
-  if (card.estado === 'pr-pronta' && c.podeMandarNaMain) botoes.append(botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), 'es-secundario', () => agirNoCard('/api/esteira/main')));
+  // Without the button, why: the same lines of the chat card and popup.
+  if (card.estado === 'pr-pronta' && c.aceitaMain && !c.podeMandarNaMain) linhasDoEnvio(c).forEach((p, i) => poe(`envio-${i}`, p));
+  if (card.estado === 'pr-pronta' && c.podeMandarNaMain) botoes.append(botaoConfirmado(tx('Mandar na main'), tx('Confirmar: mandar na main?'), 'es-secundario', () => agirNoCard('/api/esteira/main', { commit: c.prCommit })));
   if (card.estado === 'conferir') botoes.append(botaoDeAcao(tx('Conferido'), 'primary-button', () => agirNoCard('/api/esteira/conferido')));
   if (botoes.childElementCount) poe('botoes', botoes);
   // The tip and reports already there stay the same elements: the equal does not change, the different changes in place, what vanished leaves.

@@ -42,8 +42,8 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `check.mjs`: roda o comando de checagem do repo depois de cada volta do Dev, com teto de tempo. O ambiente é uma lista fechada; do `.env` só entra
   `BRAIN_DB_URL_TESTE` (`bancoDaChecagem`), se o código do card fala dela, no comando dos testes e nunca no preparo; a rodada na branch padrão recebe o mesmo. Os testes pulados são contados (`pulados`): não provam nada.
 - `folder.mjs`: pasta de trabalho do card em `estado/esteira/<numero>/` (fora do git); spec e decisões vão para o workspace, com a linha de cada pasta no `_indice.md` no mesmo commit.
-- `watchdog.mjs`: leitura do GitHub com o gh do servidor (PR, runs, log, comentários); a única escrita é o rerun do CI.
-- `watchdog-rules.mjs`: quando repetir o CI ou devolver ao Dev, e quem escreveu cada comentário. Funções puras.
+- `watchdog.mjs`: leitura do GitHub com o gh do servidor (PR, runs, se o repo tem testes, log, comentários); a única escrita é o rerun do CI.
+- `watchdog-rules.mjs`: quando repetir o CI ou devolver ao Dev, em que pé estão os testes da PR (`estadoDosTestes`) e quem escreveu cada comentário. Funções puras.
 - `view-screen.mjs`: a tela do card como ela aparece: `CSP_DA_TELA` (a do painel e a da foto), as fontes do motor (`comFontes`, `fonte:<nome>` de
   `vendor/pipeline/fonts`; `copiarFontes` as deixa em `fontes/` na pasta do card para o Dev), os nomes do `<meta name="telas">` e `verTela`, que
   fotografa o `design.html` em `telas/` (1280x800 e 390x844) num Chromium filho (`view-screen-process.mjs`). Sem Chromium ou estourado o tempo, devolve o motivo.
@@ -127,10 +127,29 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - Entrega nova em que o Dev encerra sem mudar o código volta a ele uma vez, na mesma sessão (`semTrabalho`); encerrando de novo sem mudar, vale como feita.
 - Os testes de `pipeline.mjs` ficam em `esteira-<tema>.test.mjs`, um arquivo por tema para rodarem lado a lado; o começo do nome é o que faz a checagem
   achá-los. O que mais de um usa fica em `ops/tests/whole-pipeline.mjs`.
+- Relevante é o `blocking` do relatório: o que atrapalha no uso ou é grave, com ou sem critério de aceite (`RELEVANTE`, `stages.mjs`); na Segurança,
+  só a falha com caminho concreto. Ele volta ao Dev sem perguntar, com os pequenos abertos junto, até passar ou bater nos freios. Só com pequenos, não há volta.
 - Achado pequeno que sobra na PR pronta (`sobrasDaPR`: os não bloqueantes do commit da PR, gravado no evento `pr`, menos os descartados)
-  pergunta ao dono: mandar assim (a ida para a main de sempre) ou arrumar antes (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
-  Arrumar é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
-  mesma PR. O que sobrar depois pergunta de novo; não há laço sozinho. O texto de achado da Segurança não vai para a PR.
+  pergunta ao dono, com a lista e uma recomendação (`sobras.itens`): "Mandar na main" (a ida de sempre) ou "Resolver" (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
+  Resolver é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
+  mesma PR. O que sobrar depois pergunta de novo; não há laço sozinho. O texto de achado da Segurança não vai para a PR (só para a de repo privado do dono).
+- Card parado num achado (freio ou discordância do Dev) diz qual é: `achadosQueTravam` lê os eventos inteiros e a tela recebe `travando` (`{ discorda, texto, falta }`), sem envio
+  nem pular. Correção sem pergunta chega em `sozinho`. O segredo é mascarado antes de sair (`site/server/pipeline.mjs`).
+- Segurança que não volta depois de uma correção: o Review recebe os achados abertos dela e diz quais valem em `## Security findings`, gravados em
+  `daSeguranca` no fecho dele. Achado dela não depende do commit: só sai resolvido ali, numa volta dela ou descartado (`achadosDaSeguranca`). Sem a seção, ficam todos.
+- Cada achado traz a linha `For the owner [fix|skip]: <frase> | <motivo>`, lida no campo `dono`. Ela nunca entra no `texto`, que identifica o achado e casa
+  com os descartes; fora do formato, some e a tela mostra o `texto`.
+- "Mandar na main" é `mandarNaMain({ numero, commit })`, a regra única de todo lugar que envia (`conferirEnvio`), lida na hora, nesta ordem: PR pronta e aberta no commit
+  que o dono viu, nenhum relevante aberto, sem conflito com a main e testes verdes (ou repo sem testes). Recusa é 409 com a frase; conflito devolve o card. A tela usa a
+  última leitura do vigia (evento `leitura-pr`, `situacaoDaPR`), que só vale para aquele commit. O que não deu para ler nunca libera: `lida`
+  é false sem leitura deste commit, e `aceitaMain` diz se o repo tem envio direto; com os dois a tela explica por que o botão não está ali.
+- Sem testes é o repo sem workflow ativo, ou nenhum run 10 min depois do envio do commit (`ESPERA_DOS_TESTES`). Contam os runs do GitHub Actions e
+  os checks e status que outros serviços põem no commit (sem Actions, o repo tem testes se a branch padrão tiver algum). Check de fora que falha
+  volta direto ao Dev: não há rerun nem log por aqui. PR cujo commit mudou fora do painel aparece como mudada e não é mandada por aqui.
+  O envio também é recusado se a pasta do card tem algo além do commit conferido (`ciclo.soOCommit`).
+- Conflito com a main (`ciclo.conflitoComPadrao`, que só pergunta) é conferido antes de abrir ou atualizar a PR, a cada leitura do vigia e no toque, sempre antes dos testes.
+  Havendo, o card volta sozinho ao Dev (`devolverConflito`), sem os achados abertos. Versão nova da main não conta nos freios nem os zera; o mesmo conflito que
+  continua conta (`conflitoDeNovo`). O começo do Dev que juntou leva `juntou`: depois dele, as conferências ligadas rodam de novo e a revisão lê o diff inteiro contra a main nova.
 - O card que a fila segura diz por quê no `motivo` (`ESPERA` e `motivoDaEspera`, `place.mjs`); motivo novo de espera entra lá, com a frase em inglês.
 - Commit, checagem, PR e ida para a main (`naFase`) seguram o deploy com `cede`: o que já espera há 2 h passa (`TETO_ESPERA_CARD_MS`, `deploy.mjs`).
 - Card em `fazendo` ou `grill` sem ninguém neste processo (nem rodada, fase, ida para a main, resposta, nem espera da vaga) por dois tiques

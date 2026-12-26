@@ -1016,7 +1016,7 @@ test('card conflicting with main: trazerPadrao leaves merge open, marker does no
     writeFileSync(join(outro, 'm.txt'), texto); git(outro, 'add', '-A');
     git(outro, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-q', '-m', 'm da main'); git(outro, 'push', '-q', 'origin', 'HEAD:main');
   };
-  empurrar('da main\n');
+  writeFileSync(join(outro, 'so-da-main.txt'), 'x\n'); empurrar('da main\n');
   const r = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE });
   assert.equal(r.conflito, true); assert.match(r.erro, /conflita/);
   assert.equal(git(p.cwd, 'status', '--porcelain'), '', 'a tentativa não deixa nada pela metade');
@@ -1027,12 +1027,74 @@ test('card conflicting with main: trazerPadrao leaves merge open, marker does no
   // Solved the card's way: nothing changes in index, and the join closes anyway.
   writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
   assert.equal((await cl.commitarCard({ conversa: CONVERSA, resumo: 'Join main' })).mudou, true);
+  // Whoever reviews reads the card against the new main: what came from it is not in the diff.
+  const diff = join(tmp, 'card.patch');
+  assert.deepEqual(await cl.diffDoCard({ conversa: CONVERSA, arquivo: diff }), { ok: true });
+  assert.match(readFileSync(diff, 'utf8'), /m\.txt/); assert.doesNotMatch(readFileSync(diff, 'utf8'), /so-da-main/);
   // Main moves again in another file: rebase would trip on the already solved conflict; the join passes.
   writeFileSync(join(outro, 'n.txt'), 'n\n'); empurrar('da main\n');
   const fim = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE });
   assert.equal(fim.erro, undefined, JSON.stringify(fim)); assert.equal(fim.main, 'main');
   assert.equal(git(origem, 'show', 'main:m.txt'), 'do card');
   assert.ok(git(origem, 'ls-tree', '--name-only', 'main').split('\n').includes('n.txt'));
+});
+
+test('conflitoComPadrao: merges clean, conflicts, main out of reach; nothing changes in the card folder, and it holds without the worktree', async (t) => {
+  const { origem, cl } = entrega(t), tmp = join(origem, '..');
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  const commit = git(p.cwd, 'rev-parse', 'HEAD'), ler = () => cl.conflitoComPadrao({ conversa: CONVERSA, commit });
+  const outro = join(tmp, 'outro'); git(tmp, 'clone', '-q', origem, outro);
+  const empurrar = (nome, texto) => {
+    writeFileSync(join(outro, nome), texto); git(outro, 'add', '-A');
+    git(outro, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-q', '-m', nome); git(outro, 'push', '-q', 'origin', 'HEAD:main');
+    return git(outro, 'rev-parse', 'HEAD');
+  };
+  let main = empurrar('n.txt', 'n\n');
+  assert.deepEqual(await ler(), { estado: 'limpo', main, arquivos: [] });
+  main = empurrar('m.txt', 'da main\n');
+  writeFileSync(join(p.cwd, 'solto.txt'), 'x\n');
+  assert.deepEqual(await ler(), { estado: 'conflito', main, arquivos: ['m.txt'] });
+  assert.equal(git(p.cwd, 'rev-parse', 'HEAD'), commit);
+  assert.equal(git(p.cwd, 'status', '--porcelain'), '?? solto.txt'); assert.equal(readFileSync(join(p.cwd, 'm.txt'), 'utf8'), 'do card\n');
+  assert.equal((await cl.conflitoComPadrao({ conversa: CONVERSA, commit: 'd'.repeat(40) })).estado, 'nao-sei', 'commit que não existe aqui');
+  assert.equal((await cl.conflitoComPadrao({ conversa: CONVERSA, commit: null })).estado, 'nao-sei');
+  rmSync(p.cwd, { recursive: true, force: true });
+  assert.equal((await ler()).estado, 'conflito', 'a pasta do card já foi limpa');
+  rmSync(origem, { recursive: true, force: true });
+  assert.deepEqual(await ler(), { estado: 'nao-sei', main: null, arquivos: [] });
+});
+
+test('soOCommit: only a card folder with nothing beyond the commit; changes, new files and later commits do not count', async (t) => {
+  const { cl } = entrega(t);
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  const commit = git(p.cwd, 'rev-parse', 'HEAD'), ler = () => cl.soOCommit({ conversa: CONVERSA, commit });
+  assert.equal(await ler(), true);
+  writeFileSync(join(p.cwd, 'solto.txt'), 'x'); assert.equal(await ler(), false, 'arquivo novo');
+  rmSync(join(p.cwd, 'solto.txt'));
+  writeFileSync(join(p.cwd, 'm.txt'), 'outra\n'); assert.equal(await ler(), false, 'mudança sem commit');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Change m' });
+  assert.equal(await ler(), false, 'commit depois do conferido');
+  rmSync(p.cwd, { recursive: true, force: true });
+  assert.equal(await ler(), false, 'a pasta foi limpa, a branch continua na frente');
+});
+
+test('soOCommit: a loose root image that the commit leaves out does not block the send; any other new file does', async (t) => {
+  const { cl } = entrega(t);
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
+  writeFileSync(join(p.cwd, 'tela.png'), 'x');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  const commit = git(p.cwd, 'rev-parse', 'HEAD'), ler = () => cl.soOCommit({ conversa: CONVERSA, commit });
+  assert.equal(await ler(), true);
+  mkdirSync(join(p.cwd, 'public')); writeFileSync(join(p.cwd, 'public', 'og.png'), 'x');
+  assert.equal(await ler(), false, 'imagem em subpasta entraria na PR');
+  rmSync(join(p.cwd, 'public'), { recursive: true });
+  cl.escolherNavegador({ conversa: CONVERSA, id: 'nenhum' });
+  assert.equal(await ler(), false, 'sem navegador o commit levaria a imagem');
 });
 
 test('mandarNaPadrao: push refused on main returns { erro }, without draft PR', async (t) => {

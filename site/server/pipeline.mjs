@@ -12,7 +12,7 @@ import { cardDaConversa, cardsDaOrigem, cardsTerminados, evento, eventos, evento
 import { ESTEIRA_PADRAO, TICKETS_JUNTOS, esforcosDoCard, podeMandarNaMain, modelosDaEsteira, nomeDoModeloDoCard } from "../../ops/pipeline/config.mjs";
 import { CLAUDE_CODE, ehClaudeCodeOpencode } from "../../ops/agent/model.mjs";
 import { lerContas } from "../../ops/claude-code/accounts.mjs";
-import { sobrasDaPR, ESTADOS_COM_ESFORCO, PARADO_PELO_DONO, contaParada, comentariosAbertos, discordanciasAbertas, perguntaDeDesfazer } from "../../ops/pipeline/pipeline.mjs";
+import { achadosQueTravam, sobrasDaPR, situacaoDaPR, ESTADOS_COM_ESFORCO, PARADO_PELO_DONO, contaParada, comentariosAbertos, discordanciasAbertas, perguntaDeDesfazer } from "../../ops/pipeline/pipeline.mjs";
 import { MAX_ANEXOS, NOME_GERADO } from "./attachments.mjs";
 import { ROTAS_POST_DO_APP } from "./pipeline-apps.mjs";
 import { localizarArquivo } from "./files.mjs";
@@ -24,14 +24,15 @@ import { cardDaEspera, ehEspera } from "../../ops/pipeline/place.mjs";
 import { caminhosDasTarefas } from "../../ops/pipeline/path.mjs";
 import { acaoDe, avisosDoCard, desdeQuando, papeisDe } from "../../ops/pipeline/chat-conversation.mjs";
 import { criarConfirmacoes } from "../../ops/pipeline/confirmations.mjs";
+import { relidosDaSeguranca } from "../../ops/pipeline/verification.mjs";
 import { comentariosDoHtml, versaoDoPlano } from "../../ops/pipeline/plan.mjs";
 import { ABRA_O_PLANO, PLANO_MUDOU, planoDoDono, versaoVista } from "../../ops/pipeline/owner-plan.mjs";
-import { soVisivel } from "../../ops/common/invisible.mjs";
+import { limpo, soVisivel } from "../../ops/common/invisible.mjs";
 import { algumChatLigado, chatLigado } from "../../ops/pipeline/tasks-tools.mjs";
 import { entregasDoCard, tituloDaEntrega } from "../../ops/pipeline/deliveries.mjs";
 import { ESPERAS_SEM_HORA } from "../../ops/operations/deploy-state.mjs";
 import { enxuto, nivelDo, podeTrocarNivel } from "../../ops/pipeline/level.mjs";
-import { contagemDosCards, modoDoCard, progressoDoCard } from "../../ops/pipeline/progress.mjs";
+import { contagemDosCards, modoDoCard, progressoDoCard, voltaAberta } from "../../ops/pipeline/progress.mjs";
 import { TIPOS_DO_HISTORICO, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/pipeline/time.mjs";
 import { timeStrip } from "../../ops/pipeline/time-strip.mjs";
 
@@ -366,24 +367,52 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const agora = new Date().toISOString();
     // `deCard`: the conversation is a card's, with its screen.
     if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
-    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar"], { manter: ["perguntas", "respostas", "achados"] }), historico()]);
+    const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar", "leitura-pr"], { manter: ["perguntas", "respostas", "achados", "daSeguranca"] }), historico()]);
     const agentes = lerAgentes(raiz), regras = lerCliente(raiz).esteira, segredos = segredosPadrao(), limpar = (t) => mascarar(String(t), segredos);
     const tarefas = [], avisos = [];
     for (const c of lista) {
       const doCard = lidos.get(c.numero), pergunta = perguntaDo(c, doCard);
       const comentarios = c.estado === "pr-pronta" ? comentariosAbertos(doCard) : [];
       const r = resumo(c, doCard, { bloco: agentes[c.agente]?.esteira ?? null, perfis, comentarios }), dela = avisosDoCard(c, doCard, { pergunta, limpar });
-      tarefas.push({ ...r, desde: desdeQuando(c, doCard, { acao: r.acao, avisos: dela }), motivo: r.motivo ? limpar(r.motivo) : null, podeMandarNaMain: c.estado === "pr-pronta" && podeMandarNaMain(c.repo, regras), indoParaMain: esteira.fase?.(c.numero)?.nome === "main",
+      tarefas.push({ ...r, desde: desdeQuando(c, doCard, { acao: r.acao, avisos: dela }), motivo: r.motivo ? limpar(r.motivo) : null, ...envioDe(c, doCard, regras), indoParaMain: esteira.fase?.(c.numero)?.nome === "main",
         ...(c.estado === "spec-para-aprovar" && { plano: planoNoChat(c, await eventos(banco, c.numero)) }),
-        sobras: sobrasNaTela(c, doCard, agentes[c.agente]?.esteira) });
+        sobras: sobrasNaTela(c, doCard, agentes[c.agente]?.esteira), travando: c.estado === "travou" && !r.parado ? travandoNaTela(c, await eventos(banco, c.numero)) : null });
       avisos.push(...dela);
     }
     return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(apps && { apps: await apps.dosCards(lista, dono) }) };
   }
-  // What was left from the review on the ready PR (sobrasDaPR): only the count and commit; the findings text already goes in the card report.
+  // The ready PR for the screen: { prCommit, lida, testes, conflito } and whether "Send to main" shows, the same rule in every place that has the button.
+  // `aceitaMain`: does this repo take a direct push. The commit goes back in the tap; the pipeline reads GitHub again there.
+  function envioDe(c, lidos, regras) {
+    const s = situacaoDaPR(c, lidos), aceitaMain = podeMandarNaMain(c.repo, regras);
+    return { ...s, aceitaMain, podeMandarNaMain: Boolean(s.prCommit) && aceitaMain && s.conflito === "limpo" && s.testes.pode };
+  }
+  // What was left from the review on the ready PR (sobrasDaPR), for the owner to decide: { commit, total, itens }, those worth fixing first.
   function sobrasNaTela(c, lidos, bloco) {
     const s = sobrasDaPR(c, lidos, bloco?.etapas);
-    return s && { commit: s.commit, total: s.total };
+    if (!s) return null;
+    const ordem = [true, null, false], itens = paraODono(s.leves.flatMap((l) => l.itens));
+    return { commit: s.commit, total: s.total, itens: itens.sort((a, b) => ordem.indexOf(a.vale) - ordem.indexOf(b.vale)) };
+  }
+  // Findings as the owner reads them: the reviewer's line for them; without it (`vale` null), the finding text as it was written.
+  function paraODono(achados) {
+    const limpar = semSegredo();
+    return achados.map(({ texto, dono }) => (dono ? { texto: limpar(dono.texto), vale: dono.vale, motivo: limpar(dono.motivo) } : { texto: limpar(texto), vale: null, motivo: null }));
+  }
+  function semSegredo() { const segredos = segredosPadrao(); return (t) => mascarar(limpo(t), segredos); }
+  // What holds the stuck task (achadosQueTravam): { discorda, texto, falta }. `falta`: Dev's reason when it contests the review; null when it tried
+  // and could not close it, and the screen says what to do.
+  function travandoNaTela(c, todos) {
+    const r = achadosQueTravam(c, todos); if (!r) return null;
+    return { discorda: r.discorda, texto: paraODono(r.itens).map((i) => i.texto).join("\n"), falta: r.itens.map((i) => i.porque).filter(Boolean).map(semSegredo()).join("\n") || null };
+  }
+  // What Dev is solving alone now, for the popup: the conflict with main ({ arquivos, sobras }: how many small findings wait) or what the review found.
+  function corrigindoNaTela(c, todos, bloco) {
+    const v = voltaAberta(c, todos), itens = Array.isArray(v?.itens) ? v.itens : [];
+    if (v?.origem === "conflito") return { origem: "conflito", arquivos: itens.map(semSegredo()), sobras: sobrasDaPR({ ...c, estado: "pr-pronta" }, todos, bloco?.etapas)?.total ?? 0 };
+    if (v?.origem !== "review" || !itens.length) return null;
+    const graves = itens.filter((i) => i?.bloqueante !== false);
+    return { origem: "review", pedido: v.soLeves === true, itens: paraODono(graves.length ? graves : itens) };
   }
   // The chat card shows only the parts of the plan waiting for the owner. The `versao`, the same as the popup's, is what the card's Approve sends back:
   // it comes from the same read of the parts and of all the task events (`lidos`). Without plan text in the folder there is no version, nor anything to approve.
@@ -460,7 +489,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // Only answering the owner, no delivery is "doing": the list stays as it was with the PR ready.
       entregas: entregasDoCard({ spec, eventos: todos, card: respondendo ? { ...c, estado: "pr-pronta" } : c, juntos: bloco?.freios?.ticketsJuntos ?? TICKETS_JUNTOS }),
       achados: review ? lerReview(review).achados : [],
-      achadosSeguranca: seguranca ? lerReview(seguranca, "seguranca").achados : [],
+      achadosSeguranca: relidosDaSeguranca(todos) ?? (seguranca ? lerReview(seguranca, "seguranca").achados : []),
       prints,
       // Whether each check ever barred the card (barrou event); null when the stage never closed.
       barrou: Object.fromEntries(CONFERENCIAS.map((et) => { const l = todos.filter((e) => e.tipo === "barrou" && e.dados?.etapa === et); return [et, l.length ? l.some((e) => e.dados.barrou === true) : null]; })),
@@ -489,8 +518,10 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       podeRetomar: c.estado === "travou" && abertas.length === 0,
       perguntaAberta: perguntaDo(c, todos),
       comentarios,
-      podeMandarNaMain: c.estado === "pr-pronta" && podeMandarNaMain(c.repo, lerCliente(raiz).esteira),
+      ...envioDe(c, todos, lerCliente(raiz).esteira),
       sobras: sobrasNaTela(c, todos, bloco),
+      travando: travandoNaTela(c, todos),
+      sozinho: corrigindoNaTela(c, todos, bloco),
       // `{ sha, sobeAs }` only while the card commit waits the 10 min of the engine deploy: the "Publish now" button.
       esperaAoVivo: await esperaAoVivo(c, todos),
     };
@@ -651,7 +682,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
         case "/api/esteira/cancelar": return { card: await esteira.cancelar(d.numero) };
         case "/api/esteira/main": {
           try {
-            const card = await esteira.mandarNaMain(d.numero);
+            const card = await esteira.mandarNaMain({ numero: d.numero, commit: d.commit });
             if (card?.estado === "na-fila") tiqueSeLigado(esteira, raiz); // conflict with main: the agent already went to fix it
             return { card };
           } catch (e) { return como409(e); }

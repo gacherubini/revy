@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lerEntregas } from "./deliveries.mjs";
-import { ABERTURA_DO_QA, precisa, relatorioDaFala, semRelatorio, cortarTitulo, reservaDoTitulo, semPrefixoDoRepo, tituloDaPr, tituloDoPedido, ETAPAS_NO_AR, EMBUTIDAS, areaDoLote, areaDoTicket, loteAtual, loteDoTicket, mecanicoDoTicket, criteriosDoSpec, desdeDaChecagem, blocoDeMensagens, lerDiscordancias, linhaDoEstado, linhaDosTestes, pedidoDeContinuacao, lerQa, lerReview, reviewLegivel, rodadaAnterior, semDescartados, skillsDaEtapa, ultimoRetorno, voltaDoReview, SKILLS_DA_ETAPA, lerMarcador, lerTickets, pedidoDaEtapa, pronta, seguinte, falasDoDono, pedeDesfazer } from "./stages.mjs";
+import { comSecaoDaSeguranca, lerSegurancaDoReview, ABERTURA_DO_QA, precisa, relatorioDaFala, semRelatorio, cortarTitulo, reservaDoTitulo, semPrefixoDoRepo, tituloDaPr, tituloDoPedido, ETAPAS_NO_AR, EMBUTIDAS, areaDoLote, areaDoTicket, loteAtual, loteDoTicket, mecanicoDoTicket, criteriosDoSpec, desdeDaChecagem, blocoDeMensagens, lerDiscordancias, linhaDoEstado, linhaDosTestes, pedidoDeContinuacao, lerQa, lerReview, reviewLegivel, rodadaAnterior, semDescartados, skillsDaEtapa, ultimoRetorno, voltaDoReview, SKILLS_DA_ETAPA, lerMarcador, lerTickets, pedidoDaEtapa, pronta, seguinte, falasDoDono, pedeDesfazer } from "./stages.mjs";
 
 const todas = { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: true };
 const pasta = () => mkdtempSync(join(tmpdir(), "etapas-"));
@@ -414,8 +414,9 @@ test("pedidoDaEtapa review cuidadosa: /code-review, fixed point, without securit
   assert.ok(t.includes("não repita"));
   const aParte = pedidoDaEtapa({ card, etapa: "review", pasta: "/p", mensagens: [], segurancaAParte: true });
   assert.match(aParte, /A segurança é conferida à parte, por outro agente, neste mesmo código: não a analise aqui\./);
-  assert.match(aParte, /Bloqueante é só o que quebra um critério de aceite, a checagem ou dado;/);
-  assert.match(t, /Bloqueante é só o que quebra um critério de aceite, a checagem, segurança ou dado;/, "sem a etapa Segurança, o Review segue de olho");
+  assert.match(aParte, /quebra um critério de aceite, os testes ou dado\./);
+  assert.match(t, /quebra um critério de aceite, os testes, segurança ou dado\./, "sem a etapa Segurança, o Review segue de olho");
+  for (const x of [t, aParte]) for (const y of ["atrapalha no uso (erro, resultado errado, dado perdido ou exposto, algo pedido que faltou), mesmo que nenhum critério de aceite fale disso", "o botão não faz nada", "nome de variável", "risco só teórico", "caso concreto"]) assert.ok(x.includes(y), y);
   assert.ok(!pedidoDaEtapa({ card, etapa: "review", pasta: "/p", mensagens: [] }).includes("não repita"));
 });
 test("pedidoDaEtapa review rapid, normal and level-less: one diff read, no skill or subagent", () => {
@@ -431,6 +432,8 @@ test("pedidoDaEtapa security: read only, what it looks for, format with S<n>, an
   for (const x of ["etapa Segurança", "não tem terminal", "/p/diff-completo.patch", "SQL", "segredo", "- S1 [blocking]", "caminho concreto", "não repita: S2: a.mjs:1 — x", "Qualidade do código e critérios de aceite são conferidos à parte"]) assert.ok(t.includes(x), x);
   assert.doesNotMatch(t, /^\//, "sem skill de abertura");
   assert.doesNotMatch(p(), /conferidos à parte|diff-novo/);
+  assert.match(t, /Bloqueante é a falha com caminho concreto/);
+  assert.doesNotMatch(t, /atrapalha no uso/);
   const volta = p({ anterior: { arquivo: "/p/seguranca-volta-0.md", commit: "abc", achados: [], rodada: 1 } });
   for (const x of ["/p/seguranca-volta-0.md", "/p/diff-novo.patch", "Confira se cada achado aberto do relatório anterior foi resolvido", "com o mesmo número"]) assert.ok(volta.includes(x), x);
 });
@@ -440,6 +443,43 @@ test("Review and Security only read: request says send report in last message an
     assert.match(t, /Você só lê: não tem terminal/, `${etapa} ${nivel}`);
     assert.match(t, /Sua última mensagem é o relatório inteiro/);
     assert.doesNotMatch(t, new RegExp(`Grave|${etapa}\\.md`), `${etapa} ${nivel}`);
+  }
+});
+test("lerReview: the line for the owner is a field apart, never part of the finding; wrong or missing, the finding stays whole", () => {
+  const ler = (linha) => lerReview(`## Findings\n- R1 [non-blocking] a.mjs:1 — nome confuso\n${linha}- R2 [blocking] b.mjs:2 — quebra\n`).achados;
+  const puro = { id: "R1", bloqueante: false, local: "a.mjs:1", texto: "nome confuso" };
+  assert.deepEqual(ler("  For the owner [skip]: O nome não ajuda. | Só quem\n  programa vê.\n")[0], { ...puro, dono: { texto: "O nome não ajuda.", vale: false, motivo: "Só quem programa vê." } });
+  assert.deepEqual(ler("- For the owner [fix]: The total is off by a cent. | It takes one line.\n")[0].dono, { texto: "The total is off by a cent.", vale: true, motivo: "It takes one line." });
+  assert.deepEqual(ler("Para o dono [fix]: O total erra. | É rápido.\n")[0].dono, { texto: "O total erra.", vale: true, motivo: "É rápido." });
+  for (const ruim of ["", "For the owner: sem marca\n", "For the owner [maybe]: x | y\n", "For the owner [fix]: sem motivo\n"]) {
+    const r = ler(ruim);
+    assert.deepEqual([r.length, r[0]], [2, puro], ruim);
+  }
+  const descartado = [{ local: "a.mjs:1", texto: "nome confuso" }];
+  assert.deepEqual(semDescartados(ler("For the owner [fix]: x. | y.\n"), descartado).map((a) => a.id), ["R2"], "descarte de antes da linha");
+  assert.equal(lerReview("## Findings\nFor the owner [fix]: x | y\n").achados.length, 1, "linha solta não vira relatório limpo");
+});
+test("lerReview: bold owner line is read; any other 'For the owner' line is dropped, never part of a finding", () => {
+  const ler = (linha) => lerReview(`## Findings\n- R1 [non-blocking] a.mjs:1 — nome confuso\n${linha}\n`).achados;
+  const puro = { id: "R1", bloqueante: false, local: "a.mjs:1", texto: "nome confuso" };
+  assert.deepEqual(ler("**For the owner [fix]:** O nome erra. | É rápido."), [{ ...puro, dono: { texto: "O nome erra.", vale: true, motivo: "É rápido." } }]);
+  for (const ruim of ["For the owner (fix): x | y", "**Para o dono** (skip): x | y", "- For the owner - fix: x | y"]) assert.deepEqual(ler(ruim), [puro], ruim);
+});
+test("comSecaoDaSeguranca: any Security heading becomes the Security section, out of the Findings", () => {
+  for (const titulo of ["### Security findings", "## Security", "**Security findings:**", "### Segurança"]) {
+    const txt = comSecaoDaSeguranca(`## Findings\nNone.\n\n${titulo}\n- S1 [non-blocking] a.mjs:1 — fraco\n`);
+    assert.deepEqual(lerReview(txt).achados, [], titulo);
+    assert.deepEqual(lerSegurancaDoReview(txt).map((a) => a.id), ["S1"], titulo);
+  }
+  const comum = "## Findings\n- R1 [blocking] security.mjs:1 — security headers are missing\n";
+  assert.equal(comSecaoDaSeguranca(comum), comum);
+});
+
+test("review and Security ask for the line for the owner in their language", () => {
+  for (const etapa of ["review", "seguranca"]) {
+    const p = (idioma) => pedidoDaEtapa({ card: { pedido: "x" }, etapa, pasta: "/p", mensagens: [], idioma });
+    assert.match(p("pt"), /For the owner \[skip\]: [^\n]* \| [\s\S]*em português simples/);
+    assert.match(p("en"), /For the owner \[skip\]: [^\n]* \| [\s\S]*na língua em que o dono escreveu/);
   }
 });
 test("relatorioDaFala: takes report from last talk having it, without fence or prior chat; semRelatorio is rest", () => {

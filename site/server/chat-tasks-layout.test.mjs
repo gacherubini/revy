@@ -399,7 +399,7 @@ test('with real popup: tapping card opens, "Falar no chat" closes and links', se
 });
 
 // Task with PR ready, in repo accepting direct push (or not: `podeMandarNaMain`).
-const PRONTA = (x = {}) => T(5, 'Aviso de estoque baixo', { estado: 'pr-pronta', etapa: 'pr', papeis: [], acao: { tipo: 'pr', pr: 'https://github.com/acme/loja/pull/41' }, podeMandarNaMain: true, indoParaMain: false, ...x });
+const PRONTA = (x = {}) => T(5, 'Aviso de estoque baixo', { estado: 'pr-pronta', etapa: 'pr', papeis: [], acao: { tipo: 'pr', pr: 'https://github.com/acme/loja/pull/41' }, podeMandarNaMain: true, prCommit: 'c1', indoParaMain: false, ...x });
 const soPronta = (x) => { const t = PRONTA(x); return { tarefas: [t], avisos: [criada(t, -29.5)], confirmacoes: [] }; };
 const naMain = (m) => m.posts.filter(([r]) => r === '/api/esteira/main').map(([, c]) => c);
 const botoes = (p) => p.locator('.ch-pede .ch-bt').allTextContents();
@@ -428,19 +428,90 @@ test('send to main by card: two taps, one send, and note it went', sem, async (t
   await foto(p, 'main-enviando-1440');
   soltar(); await p.waitForFunction(() => !document.querySelector('.ch-pede'));
   assert.equal(await p.locator('.ch-main p').innerText(), 'Pronto, Aviso de estoque no fim entrou na main.');
-  assert.deepEqual(naMain(m), [{ numero: 5 }]); assert.equal(await p.locator('.ch-recado').count(), 0);
+  assert.deepEqual(naMain(m), [{ numero: 5, commit: 'c1' }]); assert.equal(await p.locator('.ch-recado').count(), 0);
   await foto(p, 'main-foi-1440'); assert.deepEqual(m.erros, []);
 });
 
-test('PR card says how many small findings remain, before yes to send to main', sem, async (t) => {
-  const casa = await subir(t), m = { dados: soPronta({ sobras: { commit: 'abc', total: 2 } }) }, p = await pagina(t, casa, m);
-  const frase = p.locator('.ch-pede p', { hasText: 'Sobraram 2 achados pequenos da revisão' });
-  await frase.waitFor(); await p.waitForTimeout(PASSOU); await p.locator('.ch-pede [data-k=main]').click();
-  assert.equal(await p.locator('.ch-pede [data-k=main]').textContent(), 'Confirmar: mandar na main?'); assert.equal(await frase.count(), 1);
-  await foto(p, 'sobras-chat-1440');
-  Object.assign(m.dados.tarefas[0], { sobras: { commit: 'abc', total: 1 } }); await reler(p); await p.locator('.ch-pede p', { hasText: 'Sobrou 1 achado pequeno da revisão' }).waitFor();
-  Object.assign(m.dados.tarefas[0], { sobras: null }); await reler(p); await p.waitForFunction(() => !/achado pequeno/.test(document.querySelector('.ch-pede').textContent));
-  assert.deepEqual(naMain(m), []); assert.deepEqual(m.erros, []);
+// The cases of the approved drawing (design.html).
+const MES_VAZIO = { texto: 'Num mês sem vendas, a planilha baixa só com os títulos das colunas.', vale: true, motivo: 'quem baixa pode achar que deu erro. Um aviso curto resolve.' };
+const PALAVRA = { texto: 'O botão diz “Exportar” e o resto da tela diz “Baixar”.', vale: false, motivo: 'dá para entender do mesmo jeito.' }, CONTA = { texto: 'A conta do total está escrita em dois lugares do código.', vale: false, motivo: 'os dois dão o mesmo valor. É só arrumação.' };
+const OITO = [MES_VAZIO, { ...MES_VAZIO, texto: 'O nome do arquivo não diz de que mês ele é.' }, { texto: 'formatarLinha recebe <b>opcoes</b>, que nunca é lido.', vale: null, motivo: null }, PALAVRA, CONTA, PALAVRA, CONTA, PALAVRA];
+const sobras = (...itens) => ({ commit: 'c1', total: itens.length, itens });
+const TESTES = (estado, desde = null) => ({ lida: true, aceitaMain: true, conflito: 'limpo', testes: { estado, pode: ['verdes', 'sem-testes'].includes(estado), desde }, podeMandarNaMain: ['verdes', 'sem-testes'].includes(estado) });
+const linhasDaPR = (p) => p.locator('.ch-pede .rf-testes').allTextContents();
+
+test('PR card with findings: each one with advice and reason, advised button first, Fix sends the commit once, sending is two taps', sem, async (t) => {
+  const casa = await subir(t), m = { dados: soPronta({ ...TESTES('verdes'), sobras: sobras(MES_VAZIO, PALAVRA, CONTA) }) }, p = await pagina(t, casa, m, { largura: 1280, altura: 800 });
+  const card = p.locator('.ch-pede');
+  assert.equal(await card.locator('h4').textContent(), 'Sobraram 3 achados pequenos da revisão'); assert.equal(await card.locator('.ch-quem b').textContent(), 'Reviewer');
+  assert.match(await card.locator('.ch-diz').textContent(), /^Recomendo resolver antes\. 1 deles vale a pena\. acme\/loja, PR 41$/);
+  assert.deepEqual(await card.locator('li').allTextContents(), [MES_VAZIO, PALAVRA, CONTA].map((i) => `${i.texto}${i.vale ? 'Vale a pena' : 'Não precisa'}: ${i.motivo}`));
+  assert.deepEqual(await linhasDaPR(p), ['Os testes passaram.']); assert.deepEqual(await botoes(p), ['Resolver', 'Mandar na main']);
+  await foto(p, 'sobras-chat-1280');
+  await p.waitForTimeout(PASSOU); await card.locator('[data-k=main]').click();
+  assert.deepEqual(await botoes(p), ['Resolver', 'Confirmar: mandar na main?']); await p.mouse.move(0, 0); assert.equal(await verdeDoPainel(card.locator('[data-k=main]')), true); assert.deepEqual(naMain(m), []);
+  m.responder = async (rota) => (rota === '/api/esteira/arrumar' ? { status: 409, corpo: { erro: 'A PR mudou desde que você viu. Confira de novo.' } } : null);
+  await p.waitForTimeout(PASSOU); await card.locator('[data-k=resolver]').click(); await p.waitForSelector('.ch-recado'); assert.match(await p.locator('.ch-recado').innerText(), /A PR mudou/);
+  m.posts.length = 0; m.responder = async (rota) => { if (rota === '/api/esteira/arrumar') Object.assign(m.dados.tarefas[0], { estado: 'na-fila', etapa: 'dev', acao: null, sobras: null, podeMandarNaMain: false }); return null; };
+  await p.waitForTimeout(PASSOU); await card.locator('[data-k=resolver]').dblclick(); await p.waitForFunction(() => !document.querySelector('.ch-pede'));
+  assert.deepEqual(m.posts.filter(([r]) => /arrumar|main/.test(r)), [['/api/esteira/arrumar', { numero: 5, commit: 'c1' }]]);
+  // Something is left after it: asks again. None worth it: sending comes first, in green.
+  Object.assign(m.dados.tarefas[0], PRONTA({ ...TESTES('verdes'), prCommit: 'c2', sobras: { ...sobras(PALAVRA), commit: 'c2' } })); m.dados.avisos.push({ id: 'resolver-7', numero: 5, titulo: 'x', tipo: 'resolver', quando: em(-1), aberto: false });
+  await reler(p); assert.match(await card.locator('.ch-diz').textContent(), /^Recomendo mandar assim\. Não atrapalha quem usa\./);
+  await p.mouse.move(0, 0); assert.deepEqual(await botoes(p), ['Mandar na main', 'Resolver']); assert.equal(await verdeDoPainel(card.locator('[data-k=main]')), true);
+  assert.match(await p.locator('.ch-nota').innerText(), /você pediu para resolver o que a revisão deixou/);
+  Object.assign(m.dados.tarefas[0], { sobras: null }); await reler(p); assert.equal(await card.locator('h4').textContent(), 'PR pronta'); assert.equal(await card.locator('.rf-achados').count(), 0);
+  assert.deepEqual(m.erros, []);
+});
+
+for (const [largura, altura, tema] of [[390, 844, 'dark'], [390, 844, 'light'], [1280, 800, 'light']]) test(`PR card with eight findings: the list scrolls and the buttons stay in sight (${largura}, ${tema})`, sem, async (t) => {
+  const casa = await subir(t), m = { dados: soPronta({ ...TESTES('verdes'), sobras: sobras(...OITO) }) }, p = await pagina(t, casa, m, { largura, altura, tema });
+  await p.locator('.ch-pede .rf-achados.tem-mais').waitFor(); await p.locator('.ch-pede .ch-acoes').scrollIntoViewIfNeeded();
+  const vista = await p.evaluate(() => { const c = document.querySelector('#conversa').getBoundingClientRect(), r = (s) => document.querySelector(s).getBoundingClientRect(); return { titulo: r('.ch-pede h4').top >= c.top, botoes: r('.ch-pede [data-k=main]').bottom <= c.bottom && r('.ch-pede [data-k=resolver]').bottom <= c.bottom }; });
+  assert.deepEqual(vista, { titulo: true, botoes: true }); assert.deepEqual((await semSobra(p)).fora, []);
+  assert.equal(await p.locator('.ch-pede li').nth(2).textContent(), 'formatarLinha recebe <b>opcoes</b>, que nunca é lido.', 'sem a linha do revisor, só o texto original, e nunca como HTML');
+  await foto(p, `sobras-oito-${largura}-${tema}`);
+  // The list keeps its place through a repaint, and the keyboard scrolls it.
+  await p.locator('.ch-pede .rf-achados ul').focus(); await p.keyboard.press('End'); await p.waitForFunction(() => !document.querySelector('.rf-achados.tem-mais'));
+  const antes = await p.locator('.ch-pede .rf-achados ul').evaluate((n) => n.scrollTop); m.dados.tarefas[0].titulo = 'Outro nome'; await reler(p); await p.locator('.ch-alvo', { hasText: 'Outro nome' }).first().waitFor();
+  assert.equal(await p.locator('.ch-pede .rf-achados ul').evaluate((n) => n.scrollTop), antes); assert.equal(await p.evaluate(() => document.activeElement.dataset.k), 'achados');
+  assert.deepEqual(m.erros, []);
+});
+
+test('PR card: only green (or no) tests without conflict offer Send to main; the rest says why and keeps the list and Fix', sem, async (t) => {
+  const casa = await subir(t), m = { dados: soPronta({ ...TESTES('verdes') }) }, p = await pagina(t, casa, m, { largura: 390, altura: 844 });
+  const NAO_CONFERI = /^Não consegui conferir se há conflito com a main/;
+  const casos = [
+    ['rodando', TESTES('rodando', new Date(Date.now() - 3 * MIN).toISOString()), [/^Testes rodando há 3 min\. Dá para mandar na main quando passarem\.$/]],
+    ['vermelhos', TESTES('vermelhos'), [/^Os testes falharam\. Estou rodando de novo/]], ['parados', TESTES('parados'), [/^Um teste foi cancelado/]], ['nao-sei', TESTES('nao-sei'), [/^Não consegui ler os testes/]],
+    ['nao-conferi', { ...TESTES('verdes'), conflito: 'nao-sei', podeMandarNaMain: false }, [/^Os testes passaram/, NAO_CONFERI]], ['sem-leitura', { ...TESTES('nao-sei'), conflito: 'nao-sei', lida: false }, [/^Ainda não conferi/]],
+    ['so-pr', { ...TESTES('verdes'), aceitaMain: false, podeMandarNaMain: false }, [/^Os testes passaram/]], ['sem-testes', TESTES('sem-testes'), [/não tem testes no GitHub/]],
+  ];
+  for (const [nome, campos, frases] of casos) for (const itens of [null, sobras(PALAVRA, CONTA)]) {
+    Object.assign(m.dados.tarefas[0], campos, { sobras: itens }); await reler(p);
+    const linhas = await linhasDaPR(p), bs = await botoes(p); assert.equal(linhas.length, frases.length, nome); frases.forEach((f, i) => assert.match(linhas[i], f));
+    assert.equal(bs.includes('Mandar na main'), nome === 'sem-testes', nome); assert.equal(bs.includes('Resolver'), Boolean(itens), nome);
+    assert.equal(await p.locator('.ch-pede li').count(), itens ? 2 : 0, nome); if (['so-pr', 'parados'].includes(nome)) assert.ok(bs.includes('Abrir a PR'), nome);
+    assert.deepEqual((await semSobra(p)).fora, [], nome); if (itens) await foto(p, `pr-${nome}-390`);
+  }
+  assert.deepEqual(m.erros, []);
+});
+
+test('stuck on a review finding: the card says the problem and what is missing, and offers neither main nor skipping', sem, async (t) => {
+  const presa = (acao, travando) => T(5, 'Baixar as vendas do mês', { estado: 'travou', motivo: 'a mesma falha 3 vezes', papeis: ['dev'], acao: { tipo: acao }, travando });
+  const O_QUE = 'Quando há devolução, o total da planilha não bate com o da tela.', m = { dados: { ...soPronta(), tarefas: [presa('retomar', { discorda: false, texto: O_QUE, falta: null })] } };
+  const casa = await subir(t), p = await pagina(t, casa, m, { largura: 390, altura: 844 }), card = p.locator('.ch-pede');
+  assert.equal(await card.locator('h4').textContent(), 'Travou num problema da revisão'); assert.match(await card.locator('dl').innerText(), /O problema\s+Quando há devolução[\s\S]*O que falta\s+O Dev tentou e não conseguiu fechar/);
+  assert.doesNotMatch(await card.innerText(), /mesma falha/); assert.deepEqual(await botoes(p), ['Responder', 'Retomar']); await foto(p, 'travou-390');
+  await p.waitForTimeout(PASSOU); await card.getByRole('button', { name: 'Responder' }).click(); assert.equal(await p.locator('#tarefa-ligada span').textContent(), 'Baixar as vendas do mês');
+  m.dados.tarefas[0] = presa('decidir', { discorda: true, texto: O_QUE, falta: 'O pedido inclui a devolução.' }); await reler(p);
+  assert.match(await card.locator('dl').innerText(), /Por que o Dev discorda\s+O pedido inclui a devolução\./); assert.deepEqual(await botoes(p), ['Ver e decidir']); await foto(p, 'discorda-390');
+  assert.deepEqual(m.erros, []);
+});
+
+test('findings and tests in English', sem, async (t) => {
+  const casa = await subir(t), m = { dados: soPronta({ ...TESTES('verdes'), sobras: sobras(MES_VAZIO, PALAVRA) }) }, p = await pagina(t, casa, m, { idioma: 'en' });
+  assert.match(await p.locator('.ch-pede').innerText(), /2 small review findings are left\s+I recommend fixing first\. 1 of them is worth it\.[\s\S]*Worth it:[\s\S]*Not needed:[\s\S]*The tests passed\./); assert.deepEqual(await botoes(p), ['Fix', 'Send to main']);
 });
 
 test('send to main by card: vanishes on repo not accepting, and already going does not resend', sem, async (t) => {

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { bancoDeTeste } from "./database-fixture.mjs";
 import { criarCard as novoCard, evento, eventos, lerCard, mudar } from "../pipeline/cards.mjs";
 import { criarEsteira } from "../pipeline/pipeline.mjs";
+import { commitDaPR } from "../pipeline/verification.mjs";
 import { pastaDeTrabalho } from "../pipeline/folder.mjs";
 import { definirBrain } from "../pipeline/config.mjs";
 
@@ -112,6 +113,8 @@ export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, c
       naBranch: async ({ commit }) => git.naBranch && git.historia.includes(commit),
       estadoDaPR: async () => null,
       mandarNaPadrao: async () => ({ main: "main", commit: "abc1234" }),
+      soOCommit: async () => true,
+      conflitoComPadrao: async () => ({ estado: "limpo", main: "m1", arquivos: [] }),
       ...ciclo,
     },
     checagem: { rodarChecagem: async (o) => resultado(o), checagemDoBrain: async (o) => resultado({ brain: true, ...o }) },
@@ -192,7 +195,7 @@ export const ATE_O_FIM = async (m) => { for (let i = 0; i < 4; i++) await rodada
 
 // PR watcher fake GitHub: `s` is what it returns (change between ticks); `chamadas` keeps each read and rerun.
 export function falsoGitHub(o = {}) {
-  const s = { eu: "gustavocardoso", pr: { estado: "OPEN", sha: "s1", branch: "card-1" }, comentarios: [], runs: [], rerun: { ok: true }, ...o };
+  const s = { eu: "gustavocardoso", pr: { estado: "OPEN", sha: "s1", branch: "card-1" }, comentarios: [], runs: [], configurado: true, rerun: { ok: true }, ...o };
   const chamadas = [];
   const reg = (nome, a) => { chamadas.push([nome, a]); };
   return {
@@ -201,19 +204,25 @@ export function falsoGitHub(o = {}) {
     lerPR: async (a) => { reg("lerPR", a); return s.pr; },
     comentarios: async (a) => { reg("comentarios", a); return s.comentarios; },
     runsDoCommit: async (a) => { reg("runsDoCommit", a); return s.runs; },
+    temTestes: async (a) => { reg("temTestes", a); return s.configurado; },
     rodarDeNovo: async (a) => { reg("rodarDeNovo", a); return s.rerun; },
     logDaFalha: async (a) => { reg("logDaFalha", a); return s.log ? s.log(a.id) : `log do run ${a.id}: exit 1`; },
   };
 }
+// GitHub whose PR is at commit `sha` with green tests: what lets a card go to main.
+export const PASSOU = { id: 1, nome: "teste", status: "completed", conclusao: "success", tentativa: 1 };
+export const verde = (sha = "s1", o = {}) => falsoGitHub({ pr: { estado: "OPEN", sha, branch: "card-1" }, runs: [PASSOU], ...o });
+// The owner's tap on "Mandar na main", with the commit the screen shows now.
+export const mandar = async (m, banco, numero) => m.esteira.mandarNaMain({ numero, commit: commitDaPR(await eventos(banco, numero)) });
 // Card already opened PR, with pr event abrirPR writes.
 export async function naPR(m, banco) {
   const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
-  await evento(banco, c.numero, "pr", { pr: PR });
+  await evento(banco, c.numero, "pr", { pr: PR, commit: "s1" });
   return c;
 }
-export const prontaCom = async (t, rodar, ciclo = {}) => {
+export const prontaCom = async (t, rodar, ciclo = {}, extra = {}) => {
   const banco = await bancoDeTeste(t, { migrado: true });
-  const m = montar(t, banco, { rodar, ciclo });
+  const m = montar(t, banco, { rodar, ciclo, ...extra });
   const card = await cardEm(m, banco);
   await rodada(m);
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");

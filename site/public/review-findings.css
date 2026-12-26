@@ -1,0 +1,20 @@
+/* What the review left and the state of the PR tests (review-findings.mjs), in the chat card and the task popup. --p is the chat's px at its
+   text size; the popup has none and stays at 1px. */
+.rf-achados{position:relative;border-block:1px solid var(--line)}
+.rf-achados ul{max-height:min(calc(344*var(--p,1px)),40dvh);margin:0;padding:0;overflow:auto;overscroll-behavior:contain;list-style:none;scrollbar-width:thin}
+.rf-achados ul:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.rf-achados li{padding:calc(10*var(--p,1px)) 8px calc(10*var(--p,1px)) 0;overflow-wrap:anywhere}
+.rf-achados li+li{border-top:1px solid var(--line)}
+.rf-achados li>b{display:block;color:var(--ink);font-weight:600;line-height:1.4}
+.rf-achados li>span{display:block;color:var(--muted);font-size:calc(15*var(--p,1px));line-height:1.45}
+.rf-achados em{color:var(--ink);font-style:normal}
+.rf-achados.tem-mais::after{content:"";position:absolute;inset:auto 0 0;height:36px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.rf-testes{display:flex;align-items:baseline;gap:calc(10*var(--p,1px));color:var(--muted);font-size:calc(15*var(--p,1px))}
+.rf-testes::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--sinal,var(--line-forte));translate:0 -1px}
+.rf-testes.verdes{--sinal:var(--ok)}.rf-testes.vermelhos{--sinal:var(--error)}.rf-testes:is(.parados,.nao-sei){--sinal:var(--warn)}
+.rf-testes.rodando::before{background:var(--ink);animation:rf-pulsa 1.8s infinite}@keyframes rf-pulsa{50%{opacity:.3}}
+.rf-trava{margin:0;padding-top:calc(12*var(--p,1px));border-top:1px solid var(--line)}
+.rf-trava dt{color:var(--muted);font-size:calc(15*var(--p,1px))}
+.rf-trava dd{margin:0 0 calc(12*var(--p,1px));white-space:pre-line;overflow-wrap:anywhere}.rf-trava dd:last-child{margin:0}.rf-trava b{font-weight:600}
+@media(max-width:760px){.rf-achados ul{max-height:37dvh}}
+@media(prefers-reduced-motion:reduce){.rf-testes::before{animation:none!important}}

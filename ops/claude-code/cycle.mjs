@@ -464,6 +464,9 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   const slugSoLeituraDe = (e) => slugSoLeitura(e.slug, soLeitura()) ?? pastaSoLeitura(e.principal ?? join(reposDir, String(e.nome ?? "")), soLeitura())
     ?? soLeitura().find((s) => nomeDaPasta(s).toLowerCase() === String(e.nome ?? "").toLowerCase()) ?? null;
   const slugDe = (e) => (e.repoTravado ? slugSoLeituraDe(e) : e.slug ?? null);
+  // With a browser in the conversation, the MCP saves an explicitly named capture at the client root (the worktree: Claude Code
+  // sends the worktree as root and it beats the process cwd). Only at the root: a new asset in a subfolder (public/og.png) is work.
+  const capturaSolta = (e, arquivo) => navegador(e.conversa) !== "nenhum" && IMAGEM_DE_CAPTURA.test(arquivo) && !arquivo.includes("/");
   async function commitar(e, resumo, reserva = "") {
     conferirPonteiro(e);
     if (e.restrito) await limparCaixa(e);
@@ -476,13 +479,10 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     let foraDoCommit = [];
     if (sujo) {
       await exigirWt(e, ["add", "-A"]);
-      // With a browser in the conversation, the MCP saves an explicitly named capture at the client root (the worktree: Claude Code
-      // sends the worktree as root and it beats the process cwd). A new image stays out of the commit, loose in the worktree. Only at the root: a new asset in a subfolder (public/og.png) stays in the commit.
-      if (navegador(e.conversa) !== "nenhum") {
-        const novas = (await exigirWt(e, ["diff", "--cached", "--name-only", "--diff-filter=A", "-z"])).split("\0").filter((f) => IMAGEM_DE_CAPTURA.test(f) && !f.includes("/"));
-        // `:(literal)`: the capture name is not a glob (a*.png).
-        if (novas.length) { await exigirWt(e, ["reset", "-q", "--", ...novas.map((n) => `:(literal)${n}`)]); foraDoCommit = novas; }
-      }
+      // A new capture stays out of the commit, loose in the worktree.
+      const novas = (await exigirWt(e, ["diff", "--cached", "--name-only", "--diff-filter=A", "-z"])).split("\0").filter((f) => f && capturaSolta(e, f));
+      // `:(literal)`: the capture name is not a glob (a*.png).
+      if (novas.length) { await exigirWt(e, ["reset", "-q", "--", ...novas.map((n) => `:(literal)${n}`)]); foraDoCommit = novas; }
       // Only new images: nothing stayed in the index, there is nothing to commit.
       sujo = (await exigirWt(e, ["diff", "--cached", "--name-only"])).length > 0;
       // Open merge (trazerPadrao) resolved exactly as the branch already was: nothing in the index, and its commit is still missing.
@@ -521,6 +521,29 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       if (m.status !== 0 && !conflitos.length) { await gitWt(e, ["merge", "--abort"]); return { conflitos, erro: fim(m.stderr || m.stdout, 300) }; }
       return { conflitos };
     } catch (erro) { return { conflitos: [], erro: String(erro?.message ?? erro) }; }
+  }
+
+  // Would `commit` merge clean with GitHub's default branch as it is now? { estado: "limpo" | "conflito" | "nao-sei", main, arquivos }. `main`: the commit
+  // compared. Only asks: changes no file, index or branch. Any git or network failure is "nao-sei", never "limpo".
+  async function conflitoComPadrao({ conversa, commit }) {
+    const naoSei = { estado: "nao-sei", main: null, arquivos: [] };
+    const e = ler(conversa);
+    if (!e?.branch || !e.padrao || e.repoTravado || !/^[0-9a-f]{7,64}$/.test(commit ?? "")) return naoSei;
+    try {
+      if ((await git(e.principal, ["fetch", "origin"], {}, { rede: true })).status !== 0) return naoSei;
+      // In the worktree the repo's own .gitattributes count, as in the real merge; cleaned after 7 days, the clone answers.
+      const comWt = Boolean(e.worktree) && existsSync(e.worktree);
+      if (comWt) conferirPonteiro(e);
+      const rodar = (args) => (comWt ? gitWt(e, args) : git(e.principal, args));
+      const m = await rodar(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${e.padrao}^{commit}`]);
+      if (m.status !== 0) return naoSei;
+      const main = m.stdout.trim();
+      const r = await rodar(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", commit, main]);
+      const [arvore, ...arquivos] = r.stdout.split("\0").filter(Boolean);
+      // 0 merges clean, 1 conflicts; without the tree in the output it was another failure.
+      if (![0, 1].includes(r.status) || !/^[0-9a-f]{40,64}$/.test((arvore ?? "").trim())) return naoSei;
+      return { estado: r.status ? "conflito" : "limpo", main, arquivos };
+    } catch { return naoSei; }
   }
 
   // Merge of the root's current branch into the conversation worktree. `base`: the root commit it now has. Conflict: aborts and returns the
@@ -960,6 +983,25 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     try { conferirPonteiro(e); return (await gitWt(e, ["merge-base", "--is-ancestor", commit, "HEAD"])).status === 0; } catch { return false; }
   }
 
+  // Is there nothing on the card beyond `commit`? No uncommitted or new file and no later commit; without the worktree, the branch. false
+  // when it could not be known.
+  async function soOCommit({ conversa, commit }) {
+    const e = ler(conversa);
+    if (!e?.branch || !/^[0-9a-f]{7,64}$/.test(commit ?? "")) return false;
+    try {
+      const comWt = Boolean(e.worktree) && existsSync(e.worktree);
+      if (comWt) {
+        conferirPonteiro(e);
+        // The captures the commit leaves out are not missing from the PR: they never go.
+        const sujo = e.recorte ? (await mudancasDoRecorte(e)).podem.length > 0
+          : (await exigirWt(e, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"])).split("\0").some((l) => l && !(l.startsWith("?? ") && capturaSolta(e, l.slice(3))));
+        if (sujo) return false;
+      }
+      const rodar = (args) => (comWt ? gitWt(e, args) : git(e.principal, args));
+      return (await rodar(["merge-base", "--is-ancestor", comWt ? "HEAD" : `refs/heads/${e.branch}`, commit])).status === 0;
+    } catch { return false; }
+  }
+
   // The card's "Send to main": only a released owner's repo (cliente.esteira) and never a read-only repo. No fallback to draft PR:
   // any obstacle comes back as { erro }. Once pushed, the card PR is closed with a comment.
   async function mandarNaPadrao({ conversa, cliente, resumo = "" }) {
@@ -1160,5 +1202,5 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // Turn stopped by the button: the flag stays in the state until the conversation's next message reads it (and erases it).
   function parou(conversa) { const e = ler(conversa); if (e) { e.parado = true; gravar(e, { liberacao: true }); } }
   function consumirParado(conversa) { const e = ler(conversa); if (!e?.parado) return false; delete e.parado; gravar(e, { liberacao: true }); return true; }
-  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
+  return { preparar, fechar, guardar, commitarCard, salvarWip, trazerPadrao, conflitoComPadrao, soOCommit, descartarMudancas, naoRastreados, cabecaDoCard, arquivosMudados, linhasMudadas, arquivosEntre, diffDoCard, naBranch, entregarCard, mandarNaPadrao, estadoDaPR, entrouNaPadrao, mergeDaPR, alcancaRepo, reposRecentes, contaDoGitHub, criarRepo, parou, consumirParado, iniciou, limparParadas, navegador, escolherNavegador, estadoDe: ler };
 }
