@@ -15,6 +15,15 @@ export const PRAZO_DA_MEDIDA_MS = 15_000;
 // The tests of a turn that just left have not used their memory yet: until then it is discounted from what is free.
 export const RECENTE_MS = 45_000;
 
+// What the screens say to who waits, by the reason in `situacao`.
+export const FRASE_DA_ESPERA = Object.freeze({
+  vez: "Esperando a vez de testar: outra tarefa está testando agora.",
+  folga: "Esperando folga para testar: o computador está com pouca memória livre ou muito ocupado.",
+});
+// The card's diary. ESPEROU opens a wait, { motivo: "vez" | "folga" }, and comes again if the reason changes; SAIU closes it, { chegou }: true when
+// the turn came, false when the card left the queue without it. Who gets the turn at once writes neither.
+export const ESPEROU = "espera-da-vez", SAIU = "fim-da-espera";
+
 const cancelado = () => Object.assign(new Error("cancelado"), { cancelado: true });
 
 export function criarVezPesada({ limite, medir, agora = Date.now, aoMudar = () => {} }) {
