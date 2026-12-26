@@ -1,6 +1,8 @@
 // How much work is left on a card: a range in minutes drawn from similar finished cards, by percentiles; with few similar ones,
-// only `curta`, `media` or `longa`. Pure functions. Counts work (`claude` processes and the check), never the queue or waiting for the owner.
+// only `curta`, `media` or `longa`. Pure functions. Counts work (`claude` processes and the check), never the queue, waiting for the owner or for
+// the heavy turn (heavy-turn.mjs).
 import { ETAPAS } from "./config.mjs";
+import { ESPEROU, SAIU } from "./heavy-turn.mjs";
 import { ehFecho } from "./stages.mjs";
 import { nivelDo } from "./level.mjs";
 import { CONFERENCIAS, PESOS, caminhoDoCard, emAndamento, partesDoCard, proximasEtapas, voltaAberta } from "./progress.mjs";
@@ -8,8 +10,11 @@ import { CONFERENCIAS, PESOS, caminhoDoCard, emAndamento, partesDoCard, proximas
 const MIN = 60_000;
 // Below this there is no range. With n cards, from the smallest to the largest the next one fits (n - 1) / (n + 1) of the time: 78% with 8.
 export const MINIMO_DE_PARECIDOS = 8;
+// The diary of the waits for the heavy turn. SAIU ends one; the others end the one a crash or a Stop left open.
+const FECHA_A_VEZ = [SAIU, "etapa", "checagem", "recuperado", "parado", "travou", "limite", "cancelado", "pr", "feito"];
+export const TIPOS_DA_VEZ = Object.freeze([ESPEROU, ...FECHA_A_VEZ]);
 // The events that tell a finished card's story.
-export const TIPOS_DO_HISTORICO = Object.freeze(["etapa", "gasto", "checagem", "pergunta", "pergunta-expirou", "resposta", "aprovado", "volta", "entregas", "pr", "feito"]);
+export const TIPOS_DO_HISTORICO = Object.freeze([...new Set(["etapa", "gasto", "checagem", "pergunta", "pergunta-expirou", "resposta", "aprovado", "volta", "entregas", "pr", "feito", ...TIPOS_DA_VEZ])]);
 const MAX_NOS_PESOS = 100;
 const DE = 0.1, ATE = 0.9;
 // The check has a time cap; a gap bigger than this is a stopped dashboard, not work.
@@ -18,14 +23,36 @@ const TETO_DA_CHECAGEM = 45 * MIN;
 const ms = (v) => { const t = v instanceof Date ? v.getTime() : Date.parse(v); return Number.isFinite(t) ? t : null; };
 const daConferencia = (e) => e.tipo === "volta" && e.dados?.origem && e.dados.origem !== "checagem";
 
-// The intervals in which a question waited for the owner: until the answer, the expired deadline or the next stage.
+// The intervals in which the card waited for its heavy turn: [[from, to]]. ESPEROU again in the middle only changes the reason.
+export function esperasDaVez(eventos, agora) {
+  const saida = [];
+  let desde = null;
+  for (const e of eventos) {
+    const t = ms(e.quando);
+    if (t === null) continue;
+    if (e.tipo === ESPEROU) desde ??= t;
+    else if (desde !== null && FECHA_A_VEZ.includes(e.tipo)) { if (t > desde) saida.push([desde, t]); desde = null; }
+  }
+  if (desde !== null && agora > desde) saida.push([desde, agora]);
+  return saida;
+}
+const cruza = ([a, b], [c, d]) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+// The data of each `gasto`, with the wait inside the process (the tests Dev runs in its own session) out of its `ms`. In the diary `ms` is the whole process.
+export function gastosSemEspera(eventos, agora = Date.now()) {
+  const paradas = esperasDaVez(eventos, agora);
+  return eventos.filter((e) => e.tipo === "gasto").map(({ quando, dados }) => {
+    const fim = ms(quando), fora = fim !== null && dados?.ms > 0 ? paradas.reduce((s, p) => s + cruza([fim - dados.ms, fim], p), 0) : 0;
+    return fora ? { ...dados, ms: dados.ms - fora } : dados;
+  });
+}
+// The intervals that are not work: a question waiting for the owner (until the answer, the expired deadline or the next stage) and the heavy turn.
 function esperas(eventos, agora) {
-  return eventos.flatMap((e, i) => {
+  return [...esperasDaVez(eventos, agora), ...eventos.flatMap((e, i) => {
     const ini = e.tipo === "pergunta" ? ms(e.quando) : null;
     if (ini === null) return [];
     const fim = eventos.slice(i + 1).find((x) => (["resposta", "pergunta-expirou"].includes(x.tipo) && x.dados?.id === e.dados?.id) || x.tipo === "etapa");
     return [[ini, fim ? ms(fim.quando) ?? ini : agora]];
-  });
+  })];
 }
 // The sum without counting overlaps twice (two stages together), minus the waits.
 function unir(intervalos) {
@@ -37,11 +64,11 @@ function unir(intervalos) {
 }
 function liquido(intervalos, paradas) {
   const fora = unir(paradas);
-  return unir(intervalos).reduce((s, [a, b]) => s + (b - a) - fora.reduce((x, [c, d]) => x + Math.max(0, Math.min(b, d) - Math.max(a, c)), 0), 0);
+  return unir(intervalos).reduce((s, [a, b]) => s + (b - a) - fora.reduce((x, p) => x + cruza([a, b], p), 0), 0);
 }
 // The pieces of work: each process (`gasto`: ends at the event and lasted `ms`) and the check that comes after Dev.
 function pedacos(eventos) {
-  const lista = [];
+  const lista = [], naVez = esperasDaVez(eventos, Infinity);
   let doDev = null;
   eventos.forEach((e, i) => {
     const fim = ms(e.quando), etapa = e.dados?.etapa;
@@ -51,7 +78,7 @@ function pedacos(eventos) {
       lista.push({ i, etapa, de: fim - e.dados.ms, ate: fim });
       if (etapa === "dev") doDev = fim;
     } else if (e.tipo === "checagem" && doDev !== null) {
-      lista.push({ i, etapa: "dev", de: doDev, ate: Math.min(fim, doDev + TETO_DA_CHECAGEM) });
+      lista.push({ i, etapa: "dev", de: doDev, ate: Math.min(fim, doDev + TETO_DA_CHECAGEM + naVez.reduce((s, p) => s + cruza([doDev, fim], p), 0)) }); // the cap only runs with the turn
       doDev = null;
     }
   });
@@ -78,7 +105,7 @@ export function perfilDoCard(card, eventos) {
 }
 
 // The work of a card between two instants, per stage: the pieces that ended in them, without waiting for the owner. Only what has `gasto`.
-export const TIPOS_DO_TRABALHO = Object.freeze(["etapa", "gasto", "checagem", "pergunta", "pergunta-expirou", "resposta"]);
+export const TIPOS_DO_TRABALHO = Object.freeze([...new Set(["etapa", "gasto", "checagem", "pergunta", "pergunta-expirou", "resposta", ...TIPOS_DA_VEZ])]);
 export function trabalhoPorEtapa(eventos, { de, ate }) {
   const paradas = esperas(eventos, ate), porEtapa = {};
   for (const x of pedacos(eventos)) if (x.ate >= de && x.ate < ate) porEtapa[x.etapa] = (porEtapa[x.etapa] ?? 0) + liquido([[x.de, x.ate]], paradas);
