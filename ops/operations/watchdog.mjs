@@ -8,6 +8,7 @@
 //   - no agent started with a locked database (gateway log); if one did, restarts the gateway at once,
 //     at most once every 30 minutes, and the notice only goes out if still locked on the next run;
 //   - the timer passed the crons less than --timer-max-min minutes ago (default 40), and the slow run less than 45;
+//   - the workspace disk has at least 2 GB available to a normal user;
 //   - with BACKUP_DESTINO in the environment, the last backup (ops/operations/backup.mjs) is less than 36 hours old;
 //   - with BRAIN_DB_URL (environment or .env), the brain database answers;
 //   - config/cliente.json opens and no field fell back to the default for being invalid (with broken `repos` the lock on the
@@ -19,7 +20,7 @@
 //   node --env-file=.env ops/operations/watchdog.mjs           one check; exits with 2 if there is a problem
 //   node --env-file=.env ops/operations/watchdog.mjs resumo    sends the day summary, with or without a problem
 //   options: --raiz <dir>  --url <http://127.0.0.1:port>  --timer-max-min <n>
-import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statfsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { alertar } from "./alert.mjs";
@@ -44,6 +45,7 @@ const SEGUIDAS_PARA_ALERTAR = 2;
 const REINICIO_MIN_MS = 30 * 60 * 1000;
 // The backup is nightly: 36 h gives half a day of slack before reporting the lost night.
 const BACKUP_MAX_MS = 36 * 60 * 60 * 1000;
+const DISK_MIN_BYTES = 2_000_000_000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 const hora = (ms) => new Intl.DateTimeFormat("pt-BR", { timeZone: fuso(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 
@@ -86,7 +88,22 @@ async function bancoResponde(raiz, ambiente) {
   } finally { await banco.fechar().catch(() => {}); }
 }
 
-export async function verificar({ raiz, agora = Date.now(), buscar = fetch, url, timerMaxMs = TIMER_MAX_PADRAO_MS, ambiente = process.env, saudeDoBanco = () => bancoResponde(raiz, ambiente) }) {
+function availableDiskBytes(raiz, readDiskStats) {
+  try {
+    const { bavail, bsize } = readDiskStats(raiz);
+    if (!Number.isFinite(bavail) || bavail < 0 || !Number.isFinite(bsize) || bsize <= 0) return null;
+    const bytes = bavail * bsize;
+    return Number.isFinite(bytes) ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function verificar(opcoes) {
+  return (await checkProblems(opcoes)).problemas;
+}
+
+async function checkProblems({ raiz, agora = Date.now(), buscar = fetch, url, timerMaxMs = TIMER_MAX_PADRAO_MS, ambiente = process.env, saudeDoBanco = () => bancoResponde(raiz, ambiente), readDiskStats = statfsSync }) {
   const problemas = [];
   const banco = await saudeDoBanco().catch(() => false);
   if (banco === false) problemas.push({ chave: "banco", detalhe: "banco fora do ar" });
@@ -127,7 +144,11 @@ export async function verificar({ raiz, agora = Date.now(), buscar = fetch, url,
   // ops/agent/provider.mjs measured last. The run measures, at the end of this file.
   problemas.push(...problemasDoProvedor(raiz));
   problemas.push(...problemasDaConfig(raiz));
-  return problemas;
+  const freeBytes = availableDiskBytes(raiz, readDiskStats);
+  if (freeBytes !== null && freeBytes < DISK_MIN_BYTES) {
+    problemas.push({ chave: "disk", detalhe: `O disco está quase cheio: ${(Math.floor(freeBytes / 1e8) / 10).toFixed(1)} GB livres.` });
+  }
+  return { problemas, diskReadingKnown: freeBytes !== null };
 }
 
 // One problem per config/cliente.json field that fell back to the default; the security ones (unreadable file, repos) first.
@@ -157,7 +178,7 @@ function lerEstado(raiz) {
 // A stuck agent does not wait for the second run: the log is accurate and only a new start frees the database.
 // `reiniciarGateway` is service.mjs's reiniciar() (systemd on Linux; where there is no restart, it throws and the notice stays); tests pass a fake.
 export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente, reiniciarGateway = async () => reiniciar(["gateway"]), ...opcoes }) {
-  const problemas = await verificar({ raiz, agora, ambiente, ...opcoes });
+  const { problemas, diskReadingKnown } = await checkProblems({ raiz, agora, ambiente, ...opcoes });
   const estado = lerEstado(raiz);
   const emails = [];
   let reinicio = null;
@@ -178,8 +199,11 @@ export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente
   }
   for (const chave of Object.keys(estado.abertos)) {
     if (problemas.some((p) => p.chave === chave)) continue;
+    // An unreadable disk is not evidence that an open low-space problem recovered.
+    if (chave === "disk" && !diskReadingKnown) continue;
     const desde = estado.abertos[chave];
-    const r = await alertar(raiz, { chave: `vigia:${chave}:voltou:${desde}`, assunto: `voltou: ${chave}`, linhas: [`${chave} voltou ao normal.`, `Estava com problema desde ${hora(Date.parse(desde))}.`], agora, enviar, ambiente });
+    const label = chave === "disk" ? "disco" : chave;
+    const r = await alertar(raiz, { chave: `vigia:${chave}:voltou:${desde}`, assunto: `voltou: ${label}`, linhas: [`${label} voltou ao normal.`, `Estava com problema desde ${hora(Date.parse(desde))}.`], agora, enviar, ambiente });
     emails.push({ chave, resultado: r, voltou: true });
     // If the alert failed, the back notice waits for the next run.
     if (r !== "falhou") delete estado.abertos[chave];

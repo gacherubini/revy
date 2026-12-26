@@ -5,6 +5,8 @@ import { diaEmIngles } from "../../site/public/language.mjs";
 
 export const EN = {
   // watchdog.mjs
+  "O disco está quase cheio: {0} GB livres.": "The disk is almost full: {0} GB left.",
+  "disco": "disk",
   "banco fora do ar": "database is down",
   "gateway de pé, mas \"{0}\" está falhando": "gateway is up, but \"{0}\" is failing",
   "gateway de pé, mas não está pronto": "gateway is up, but not ready",

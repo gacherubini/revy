@@ -161,11 +161,11 @@ test("watchdog reads provider problem and only emails on second round in a row",
   const r = raiz();
   const gateway = async () => ({ json: async () => ({ ready: true, failing: [] }) });
   await medir(r, rede({ deepseek: 401 }));
-  assert.deepEqual(await verificar({ raiz: r, agora: AGORA, buscar: gateway, ambiente: {} }), [{ chave: "provedor:deepseek", detalhe: "provedor deepseek (reserva): chave recusada" }]);
+  assert.deepEqual(await verificar({ raiz: r, agora: AGORA, buscar: gateway, ambiente: {}, readDiskStats: () => ({ bavail: 2_000_000, bsize: 1000 }) }), [{ chave: "provedor:deepseek", detalhe: "provedor deepseek (reserva): chave recusada" }]);
   const emails = [];
   const enviar = async (m) => { emails.push(m.assunto); };
-  await rodadaDoVigia({ raiz: r, agora: AGORA, buscar: gateway, enviar, ambiente: {} });
+  await rodadaDoVigia({ raiz: r, agora: AGORA, buscar: gateway, enviar, ambiente: {}, readDiskStats: () => ({ bavail: 2_000_000, bsize: 1000 }) });
   assert.deepEqual(emails, []);
-  await rodadaDoVigia({ raiz: r, agora: AGORA + 5 * MIN, buscar: gateway, enviar, ambiente: {} });
+  await rodadaDoVigia({ raiz: r, agora: AGORA + 5 * MIN, buscar: gateway, enviar, ambiente: {}, readDiskStats: () => ({ bavail: 2_000_000, bsize: 1000 }) });
   assert.deepEqual(emails, ["[brain] provedor deepseek (reserva): chave recusada"]);
 });

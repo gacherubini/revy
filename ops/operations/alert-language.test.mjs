@@ -10,6 +10,9 @@ test("alert goes in English with values in place, and in Portuguese as always", 
   assert.equal(en("A config do cliente (config/cliente.json) tem um erro no campo repos: a trava dos repos só leitura está desligada."), "The settings file (config/cliente.json) has an error in the field repos: the read-only repo lock is off.");
   assert.equal(en("Backup noturno falhou: erro inesperado."), "Nightly backup failed: unexpected error.");
   assert.equal(alertaNoIdioma("pt", "Tudo de pé."), "Tudo de pé.");
+  assert.equal(en("O disco está quase cheio: 1.2 GB livres."), "The disk is almost full: 1.2 GB left.");
+  assert.equal(en("voltou: disco"), "back to normal: disk");
+  assert.equal(en("disco voltou ao normal."), "disk is back to normal.");
   assert.equal(en("ENOENT: algo de programa"), "ENOENT: algo de programa");
 });
 
