@@ -15,9 +15,9 @@
 <main>
   <img src="../icon.png" alt="" width="56" height="56">
   <h1>Onde está o seu Revy Agents?</h1>
-  <p>Cole o endereço do seu painel, o mesmo que você abre no navegador.</p>
+  <p id="endereco-ajuda">Cole o endereço do seu painel, o mesmo que você abre no navegador.</p>
   <form id="form">
-    <input id="endereco" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="painel.suaempresa.com.br" autofocus required>
+    <input id="endereco" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="painel.suaempresa.com.br" aria-label="Endereço do painel" aria-describedby="endereco-ajuda" autofocus required>
     <button type="submit">Abrir</button>
   </form>
   <p id="erro" role="alert"></p>
