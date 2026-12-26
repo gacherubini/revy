@@ -819,6 +819,8 @@ export default {
   "Não consegui concluir.": "I couldn't finish.",
   "Não há nada esperando.": "Nothing is waiting.",
   "O Desenvolvedor precisa do Acesso completo: ele roda comandos, testes e git neste computador. Para ligar, clique no ícone do Revy Agents perto do relógio e escolha \"Acesso completo…\".": "The Developer needs Full access: it runs commands, tests and git on this computer. To turn it on, click the Revy Agents icon near the clock and choose \"Full access…\".",
+  "O Desenvolvedor está desligado, porque o terminal foi desligado neste Docker, e ele roda comandos, testes e git. Para ligar, rode na pasta do docker-compose.yml: docker compose exec revy revy terminal ligar; docker compose restart revy": "The Developer is off, because the terminal was turned off on this Docker, and it runs commands, tests and git. To turn it on, run in the docker-compose.yml folder: docker compose exec revy revy terminal on; docker compose restart revy",
+  "O Desenvolvedor está desligado nesta instalação: ele roda comandos, testes e git no computador do Revy Agents. Para ligar, abra o terminal desse computador e rode: {0} ligar": "The Developer is off on this installation: it runs commands, tests and git on the Revy Agents computer. To turn it on, open that computer's terminal and run: {0} on",
   "O {0} recusou o acesso. Confira a conexão em Configuração ou escolha outro no seletor.": "{0} refused access. Check the connection in Setup or choose another model.",
   "O {0} recusou o pedido. Tente de novo ou escolha outro no seletor.": "{0} refused the request. Try again or choose another model.",
   "O {0} saiu do ar. Escolha outro no seletor.": "{0} is down. Choose another model.",

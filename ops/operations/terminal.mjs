@@ -21,6 +21,15 @@ const USO = "uso: node ops/operations/terminal.mjs <ligar | desligar | on | off>
 const PEDIDOS = { ligar: true, on: true, desligar: false, off: false };
 const LEEM_O_TERMINAL = ["gateway", "painel"];
 
+/** How this installation turns the terminal on, for the screens to show: { onde: "app" | "docker" | "terminal", comando }. In the app there is no command. */
+export function comoLigarOTerminal({ raiz, env = process.env, motor = raizDoMotor() } = {}) {
+  if (env.BRAIN_SUPERVISOR === "desktop") return { onde: "app", comando: null };
+  // `;` and not `&&`: the PowerShell that comes with Windows does not have the second.
+  if (env.BRAIN_SUPERVISOR === "docker") return { onde: "docker", comando: "docker compose exec revy revy terminal ligar; docker compose restart revy" };
+  const daqui = lerInstalacao({ motor })?.workspace, outra = daqui && resolve(daqui) === resolve(raiz) ? "" : ` --raiz "${raiz}"`;
+  return { onde: "terminal", comando: `node "${join(motor, "ops", "operations", "terminal.mjs")}"${outra} ligar` };
+}
+
 /** Writes `terminal` keeping the rest of the file. A broken or missing file throws, and nothing is written. */
 export function gravarTerminal(ws, ligado, mais = {}) {
   const arquivo = join(ws, "config", "cliente.json");
