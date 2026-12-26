@@ -228,10 +228,10 @@ To use your own address, fill in `REVY_GOOGLE_ENTRADA` and `REVY_GOOGLE_CLIENTE`
 Forgot your dashboard password? Reset it from the engine's folder:
 
 ```sh
-docker compose exec revy revy password   # or: revy senha
+docker compose exec revy revy password
 ```
 
-It prints a new password; sign in with it and change it in **My account**.
+It asks for a new password, twice, and doesn't show what you type. The new password is valid from the next login.
 
 ```sh
 docker compose stop             # stops; your data stays

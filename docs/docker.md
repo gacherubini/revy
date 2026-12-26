@@ -231,7 +231,7 @@ Esqueceu a senha do painel? Redefina na pasta do motor:
 docker compose exec revy revy senha
 ```
 
-Ele imprime uma senha nova; entre com ela e troque em **Meu perfil**.
+Ele pede uma senha nova, duas vezes, sem mostrar o que você digita. A senha nova vale no próximo login.
 
 ```sh
 docker compose stop             # para; os dados ficam
