@@ -331,6 +331,7 @@ test("changed dashboard unit with dashboard busy: does not copy, restart or note
 test("entradasDoGateway finds MCPs by engine path", () => {
   assert.ok(entradasDoGateway(raizDoMotor()).includes("ops/company/brain-mcp.mjs"));
   assert.ok(entradasDoGateway(raizDoMotor()).includes("ops/agent/openclaw-patch.mjs"), "mudar o remendo reinicia o gateway, que o reaplica");
+  for (const f of ["compile-cache.mjs", "gateway-memory.mjs"]) assert.ok(entradasDoGateway(raizDoMotor()).includes(`ops/agent/${f}`), "gateway.sh runs it on start");
 });
 
 test("entradasDoGateway includes config/mcps.json and MCPs it declares", () => {

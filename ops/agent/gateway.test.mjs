@@ -50,7 +50,12 @@ function rodarGateway(t, { cliente, modelo, env, pessoas, ambienteExtra = {}, ar
   const caminhos = [dirname(process.execPath)];
   if (openclawFalso) {
     const bin = pastaTemp(t, "bin-");
-    writeFileSync(join(bin, "openclaw"), '#!/usr/bin/env bash\necho "OPENCLAW-FALSO $*"\n');
+    // "pacote": the binary sits inside an openclaw package, as npm leaves it, and openclaw.mjs tells how node was called.
+    if (openclawFalso === "pacote") {
+      writeFileSync(join(bin, "package.json"), JSON.stringify({ name: "openclaw", version: "2026.9.6" }));
+      writeFileSync(join(bin, "openclaw.mjs"), 'console.log("NO NODE", ...process.execArgv, ...process.argv.slice(2))');
+    }
+    writeFileSync(join(bin, "openclaw"), '#!/usr/bin/env bash\necho "OPENCLAW-FALSO $*"\necho "memoria: cache=${NODE_DISABLE_COMPILE_CACHE-ligado} pasta=${NODE_COMPILE_CACHE-} arenas=${MALLOC_ARENA_MAX-}"\n');
     chmodSync(join(bin, "openclaw"), 0o755);
     caminhos.unshift(bin);
   }
@@ -262,4 +267,33 @@ test("gateway.sh: com o banco de estado ilegível, avisa e chama o openclaw assi
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /aviso: não conferi o banco de estado/);
   assert.match(r.stdout, /OPENCLAW-FALSO --profile teste-x gateway/);
+});
+
+test("gateway.sh: turns OpenClaw's compile cache off, in the gateway and in any command", { skip: PULAR }, (t) => {
+  for (const args of [[], ["config", "validate"]]) {
+    const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, openclawFalso: true, args });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /memoria: cache=1 pasta= /);
+  }
+});
+
+test("gateway.sh: NODE_COMPILE_CACHE in the .env keeps the cache, in that folder, and an empty line does not", { skip: PULAR }, (t) => {
+  const com = (env) => rodarGateway(t, { cliente: { perfil: "teste-x" }, openclawFalso: true, args: ["config", "validate"], env }).stdout;
+  assert.match(com("NODE_COMPILE_CACHE=/tmp/cache-do-teste"), /memoria: cache=ligado pasta=\/tmp\/cache-do-teste /);
+  assert.match(com("NODE_COMPILE_CACHE="), /memoria: cache=1 /);
+});
+
+test("gateway.sh: limits glibc's memory pools only on Linux, and the .env changes the number", { skip: PULAR }, (t) => {
+  const com = (env) => rodarGateway(t, { cliente: { perfil: "teste-x" }, openclawFalso: true, args: ["config", "validate"], env }).stdout;
+  assert.match(com(""), process.platform === "linux" ? /arenas=2\n/ : /arenas=\r?\n/);
+  assert.match(com("MALLOC_ARENA_MAX=6"), /arenas=6\r?\n/);
+});
+
+test("gateway.sh: the gateway starts with V8's new-object space sized for the computer; commands do not", { skip: PULAR }, (t) => {
+  const com = (env, args = []) => rodarGateway(t, { cliente: { perfil: "teste-x" }, openclawFalso: "pacote", args, env });
+  const r = com("BRAIN_GATEWAY_SEMI_ESPACO_MB=8");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /NO NODE --max-semi-space-size=8 --profile teste-x gateway/);
+  assert.match(com("BRAIN_GATEWAY_SEMI_ESPACO_MB=0").stdout, /OPENCLAW-FALSO --profile teste-x gateway/);
+  assert.match(com("", ["config", "validate"]).stdout, /OPENCLAW-FALSO --profile teste-x config validate/);
 });
