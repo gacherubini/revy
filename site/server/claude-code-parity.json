@@ -3039,6 +3039,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3047,6 +3048,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3056,6 +3058,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3165,6 +3171,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3173,6 +3180,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3182,6 +3190,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3291,6 +3303,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3299,6 +3312,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3308,6 +3322,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3417,6 +3435,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3425,6 +3444,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3434,6 +3454,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3545,6 +3569,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3553,6 +3578,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3562,6 +3588,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "medium",
       "esteira": true,
       "extraDirs": [
@@ -3673,6 +3703,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3681,6 +3712,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3690,6 +3722,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3812,6 +3848,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3820,6 +3857,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3829,6 +3867,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -3955,6 +3997,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -3963,6 +4006,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -3972,6 +4016,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -4101,6 +4149,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4109,6 +4158,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4118,6 +4168,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -4249,6 +4303,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4257,6 +4312,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4266,6 +4322,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "medium",
       "esteira": true,
       "extraDirs": [
@@ -4395,6 +4455,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4403,6 +4464,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4412,6 +4474,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -4556,6 +4622,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4564,6 +4631,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4573,6 +4641,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "medium",
       "esteira": true,
       "extraDirs": [
@@ -4716,6 +4788,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4724,6 +4797,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4733,6 +4807,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -4903,6 +4981,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -4911,6 +4990,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -4920,6 +5000,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -5071,6 +5155,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -5079,6 +5164,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5088,6 +5174,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -5237,6 +5327,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -5245,6 +5336,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5254,6 +5346,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "medium",
       "esteira": true,
       "extraDirs": [
@@ -5365,6 +5461,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -5373,6 +5470,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5382,6 +5480,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -5509,6 +5611,7 @@
       "CLAUDE_CODE_SUBAGENT_EFFORT": "max",
       "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-v4.1-flash",
       "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
@@ -5518,6 +5621,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5528,7 +5632,9 @@
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "env": {
-        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode"
+        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
       },
       "esforco": "max",
       "esteira": true,
@@ -5651,6 +5757,7 @@
       "CLAUDE_CODE_SUBAGENT_EFFORT": "max",
       "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-v4.1-flash",
       "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
@@ -5660,6 +5767,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5670,7 +5778,9 @@
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "env": {
-        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode"
+        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
       },
       "esforco": "max",
       "esteira": true,
@@ -5793,6 +5903,7 @@
       "CLAUDE_CODE_SUBAGENT_EFFORT": "max",
       "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-v4.1-flash",
       "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
@@ -5802,6 +5913,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5812,7 +5924,9 @@
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "env": {
-        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode"
+        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
       },
       "esforco": "medium",
       "esteira": true,
@@ -5934,6 +6048,7 @@
       "CLAUDE_CODE_SUBAGENT_EFFORT": "max",
       "CLAUDE_CODE_SUBAGENT_MODEL": "muse-ember-1.1",
       "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
@@ -5943,6 +6058,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -5953,7 +6069,9 @@
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "env": {
-        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode"
+        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-opencode",
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
       },
       "esforco": "max",
       "esteira": true,
@@ -6067,6 +6185,7 @@
     "ordemDoMcp": null,
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-contas/trabalho",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
@@ -6076,6 +6195,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -6086,7 +6206,9 @@
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "env": {
-        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-contas/trabalho"
+        "CLAUDE_CONFIG_DIR": "<raiz>/casa/.claude-contas/trabalho",
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
       },
       "esforco": "high",
       "esteira": true,
@@ -6199,6 +6321,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -6207,6 +6330,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -6216,6 +6340,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -6325,6 +6453,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -6333,6 +6462,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -6342,6 +6472,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -6451,6 +6585,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -6459,6 +6594,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -6468,6 +6604,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [
@@ -6577,6 +6717,7 @@
     "ambiente": {
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
       "CLAUDE_CODE_OAUTH_TOKEN": "<segredo:CLAUDE_CODE_OAUTH_TOKEN>",
+      "CLAUDE_CODE_TMPDIR": "<temporaria>",
       "COMPOSIO_MCP_TOKEN_TESTE": "<segredo:COMPOSIO_MCP_TOKEN_TESTE>",
       "COMPOSIO_MCP_URL_TESTE": "<segredo:COMPOSIO_MCP_URL_TESTE>",
       "GH_TOKEN": "<segredo:GH_TOKEN>",
@@ -6585,6 +6726,7 @@
       "LC_ALL": "C.UTF-8",
       "OPENCODE_API_KEY": "<segredo:OPENCODE_API_KEY>",
       "PATH": "/usr/local/bin:/usr/bin",
+      "TMPDIR": "<temporaria>",
       "XDG_RUNTIME_DIR": "/run/user/1000"
     },
     "opcoes": {
@@ -6594,6 +6736,10 @@
       "aoPergunta": "<função>",
       "aoSessao": "<função>",
       "cwd": "<raiz>/wt/3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "env": {
+        "TMPDIR": "<temporaria>",
+        "CLAUDE_CODE_TMPDIR": "<temporaria>"
+      },
       "esforco": "high",
       "esteira": true,
       "extraDirs": [

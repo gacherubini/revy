@@ -2650,7 +2650,8 @@ export function criarEsteira({
   // The PR tests at commit `sha`, read from GitHub now: { runs, testes }.
   async function lerTestes(lidos, { slug, branch, sha }, ms) {
     const runs = await github.runsDoCommit({ slug, branch, sha });
-    const configurado = Array.isArray(runs) && !runs.length ? (await github.temTestes?.({ slug })) ?? null : null;
+    const semActions = Array.isArray(runs) && runs.every((r) => r.fora !== undefined);
+    const configurado = semActions ? (await (runs.length ? github.temWorkflows : github.temTestes)?.({ slug })) ?? null : null;
     const enviado = lidos.find((e) => e.tipo === "pr" && e.dados?.commit === sha) ?? lidos.findLast((e) => e.tipo === "pr");
     return { runs, testes: estadoDosTestes({ runs, configurado, enviadoEm: enviado?.quando ?? null, agora: ms }) };
   }

@@ -205,6 +205,7 @@ export function falsoGitHub(o = {}) {
     comentarios: async (a) => { reg("comentarios", a); return s.comentarios; },
     runsDoCommit: async (a) => { reg("runsDoCommit", a); return s.runs; },
     temTestes: async (a) => { reg("temTestes", a); return s.configurado; },
+    temWorkflows: async (a) => { reg("temWorkflows", a); return s.configurado; },
     rodarDeNovo: async (a) => { reg("rodarDeNovo", a); return s.rerun; },
     logDaFalha: async (a) => { reg("logDaFalha", a); return s.log ? s.log(a.id) : `log do run ${a.id}: exit 1`; },
   };

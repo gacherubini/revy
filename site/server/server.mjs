@@ -108,6 +108,7 @@ import { colherTudo, formatar } from '../../ops/company/harvest.mjs';
 import { criarClaudeCode, DO_CARD } from './claude-code.mjs';
 import { criarCapacidade } from '../../ops/pipeline/capacity.mjs';
 import { pararEscoposOrfaos } from '../../ops/claude-code/scopes.mjs';
+import { varrerTemporarias } from '../../ops/common/temporary.mjs';
 import { adicionarConta, contaEfetiva, lerContas, prepararPasta, removerConta, renomearConta } from '../../ops/claude-code/accounts.mjs';
 import { moverLimites } from '../../ops/claude-code/limits.mjs';
 import { criarLimitesProvedores, gravarContaDoMenu } from './provider-limits.mjs';
@@ -2387,6 +2388,11 @@ function iniciar() {
       // Claude Code conversation worktrees idle for 7 days leave (the branch stays).
       claudeCode.limpar().catch(() => {});
       setInterval(() => claudeCode.limpar().catch(() => {}), 6 * 3600_000).unref();
+      // The temporary folders a dashboard that crashed left (ops/common/temporary.mjs). A little later, so the pipeline has already killed what
+      // survived with it; again every 6 h, for what was locked.
+      const varrer = () => varrerTemporarias().then((n) => { if (n) console.log(`Painel: ${n} pasta(s) temporária(s) que tinham sobrado saíram.`); }).catch(() => {});
+      setTimeout(varrer, 20_000).unref();
+      setInterval(varrer, 6 * 3600_000).unref();
       // With Claude or OpenCode in use, each account's use is read every 10 minutes (usage-reading.mjs).
       setInterval(() => servidor.leituraDoUso.tique(), 60_000).unref();
       // Pipeline (desenvolvedor module): the orphan scopes already stopped above; only then recuperar reopens the stages, and only then

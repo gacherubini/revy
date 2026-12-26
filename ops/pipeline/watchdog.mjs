@@ -2,6 +2,7 @@
 // Every failure becomes null (or { erro }): the watcher tries again on the next pass, nothing here throws.
 import { executar as executarPadrao } from "../claude-code/proc.mjs";
 import { ambienteGit } from "../claude-code/safe-git.mjs";
+import { semSuperados } from "./watchdog-rules.mjs";
 
 const UMA_HORA = 3_600_000;
 const FIM_DO_LOG = 8000;
@@ -41,11 +42,12 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
   }
 
   async function runsDoCommit({ slug, branch, sha }) {
-    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt"]);
+    const r = await gh(["run", "list", "--repo", slug, "--branch", branch, "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha,startedAt,workflowDatabaseId,event"]);
     const lista = r && json(r);
     if (!Array.isArray(lista)) return null;
     const outros = await deFora(slug, sha);
-    return outros && [...lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null })), ...outros];
+    return outros && [...semSuperados(lista.filter((x) => x.headSha === sha).map((x) => ({ id: x.databaseId, nome: x.name, status: x.status, conclusao: x.conclusion || null, tentativa: x.attempt ?? 1, inicio: x.startedAt || null,
+      ...(x.workflowDatabaseId && { fluxo: `${x.workflowDatabaseId} ${x.event}` }) }))), ...outros];
   }
 
   // Checks and statuses other services (CircleCI, Vercel) put on a commit; Actions jobs are already in `run list`. `fora`: their page
@@ -63,13 +65,19 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
     ];
   }
 
-  // Does the repo have tests on GitHub (an active Actions workflow, or an outside check on the default branch or on a recent PR, for
-  // the services that only run there)? null: could not know.
-  async function temTestes({ slug }) {
+  // Does the repo have an active Actions workflow? null: could not know.
+  async function temWorkflows({ slug }) {
     const r = await gh(["api", `repos/${slug}/actions/workflows?per_page=100`]);
     const lido = r && json(r), lista = lido?.workflows;
     if (!Array.isArray(lista)) return null;
-    if (lista.some((w) => w?.state === "active") || lido.total_count > lista.length) return true;
+    return lista.some((w) => w?.state === "active") || lido.total_count > lista.length;
+  }
+
+  // Does the repo have tests on GitHub (an active Actions workflow, or an outside check on the default branch or on a recent PR, for
+  // the services that only run there)? null: could not know.
+  async function temTestes({ slug }) {
+    const actions = await temWorkflows({ slug });
+    if (actions !== false) return actions;
     const outros = await deFora(slug, "HEAD");
     if (!outros || outros.length) return outros && true;
     const p = await gh(["pr", "list", "--repo", slug, "--state", "all", "--limit", "10", "--json", "statusCheckRollup"]);
@@ -122,5 +130,5 @@ export function criarLeitorGitHub({ executar = executarPadrao, agora = Date.now 
     ];
   }
 
-  return { quemSouEu, lerPR, runsDoCommit, temTestes, rodarDeNovo, logDaFalha, comentarios };
+  return { quemSouEu, lerPR, runsDoCommit, temTestes, temWorkflows, rodarDeNovo, logDaFalha, comentarios };
 }

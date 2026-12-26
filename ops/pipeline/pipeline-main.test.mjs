@@ -91,6 +91,15 @@ com("send to main: unable to check conflict is refused; conflict at the tap retu
   assert.deepEqual((await tipos(banco, c.numero, "volta")).map((e) => e.dados), [{ origem: "conflito", itens: ["src/a.mjs"], main: "m1", novo: true }]);
 });
 
+com("send to main: a green outside check seconds after the push does not stand for the Actions tests that have not started", async (t, banco) => {
+  const { m, gh, enviados } = comMain(t, banco), c = await naPR(m, banco);
+  gh.s.runs = [{ id: "status-1", nome: "license/cla", status: "completed", conclusao: "success", tentativa: 1, fora: "" }];
+  await assert.rejects(mandar(m, banco, c.numero), { status: 409 });
+  assert.equal(enviados.length, 0);
+  gh.s.configurado = false; // no workflow in the repo: the outside check is all there is
+  assert.equal((await mandar(m, banco, c.numero)).estado, "feito");
+});
+
 com("two taps at once: one send only", async (t, banco) => {
   const { m, enviados } = comMain(t, banco), c = await naPR(m, banco);
   const r = await Promise.allSettled([1, 2].map(() => mandar(m, banco, c.numero)));

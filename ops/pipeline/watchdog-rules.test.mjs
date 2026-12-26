@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avaliarCI, estadoDosTestes, separarComentarios } from "./watchdog-rules.mjs";
+import { avaliarCI, estadoDosTestes, semSuperados, separarComentarios } from "./watchdog-rules.mjs";
 
 const run = (id, status, conclusao, tentativa = 1) => ({ id, nome: `r${id}`, status, conclusao, tentativa });
 
@@ -80,6 +80,27 @@ test("PR tests: without tests only when the repo has none, or none began 10 minu
   assert.deepEqual(testes([], { configurado: null, agora: T0 + 60 * MIN }), ["nao-sei", false]);
   assert.deepEqual(testes(null, { configurado: false, agora: T0 + 60 * MIN }), ["nao-sei", false]);
   assert.deepEqual(testes([], { enviadoEm: null, agora: T0 + 60 * MIN }), ["nao-sei", false], "sem saber quando foi enviado");
+});
+test("PR tests: green only from outside services waits up to 10 minutes for the Actions run that has not shown up; a red one doesn't wait", () => {
+  const MIN = 60_000, cla = (conclusao) => ({ ...run("status-1", "completed", conclusao), fora: "" });
+  assert.deepEqual(testes([cla("success")]), ["rodando", false]);
+  assert.deepEqual(testes([cla("success")], { agora: T0 + 11 * MIN }), ["verdes", true], "a workflow that does not run on PRs");
+  assert.deepEqual(testes([cla("success")], { configurado: false }), ["verdes", true], "no workflow to wait for");
+  assert.deepEqual(testes([cla("success")], { configurado: null, agora: T0 + 60 * MIN }), ["nao-sei", false]);
+  assert.deepEqual(testes([cla("success")], { enviadoEm: null, agora: T0 + 60 * MIN }), ["nao-sei", false]);
+  assert.deepEqual(testes([cla("failure")]), ["vermelhos", false]);
+  assert.deepEqual(testes([cla("success"), run(2, "completed", "success")]), ["verdes", true]);
+});
+test("semSuperados: a run that ended badly leaves only when a newer one of the same workflow and event passed", () => {
+  const r = (id, conclusao, x = {}) => ({ ...run(id, conclusao ? "completed" : "in_progress", conclusao), fluxo: "9 pull_request", ...x }), ids = (...runs) => semSuperados(runs).map((x) => x.id);
+  assert.deepEqual(ids(r(2, "success"), r(1, "cancelled")), [2]);
+  assert.deepEqual(ids(r(1, "failure"), r(2, "success")), [2]);
+  for (const c of ["skipped", "neutral", "failure", "cancelled", null]) assert.deepEqual(ids(r(1, "failure"), r(2, c)), [1, 2], `newer: ${c}`);
+  assert.deepEqual(ids(r(1, "success"), r(2, "failure")), [1, 2], "the newer one failed");
+  assert.deepEqual(ids(r(1, null), r(2, "success")), [1, 2], "still running");
+  assert.deepEqual(ids(r(1, "failure"), r(2, "success", { fluxo: "9 push" })), [1, 2], "another event");
+  assert.deepEqual(ids(r(1, "failure"), r(2, "success", { fluxo: "8 pull_request" })), [1, 2], "another workflow");
+  assert.deepEqual(ids({ ...run("status-1", "completed", "failure"), fora: "" }, { ...run("status-2", "completed", "success"), fora: "" }), ["status-1", "status-2"], "outside services");
 });
 test("PR tests: while running, since when is the oldest one still running", () => {
   const r = (id, status, inicio) => ({ ...run(id, status, null), inicio });

@@ -6,6 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { availableParallelism, freemem } from "node:os";
 import { pathToFileURL } from "node:url";
 import { raizDoMotor } from "../common/roots.mjs";
+import { criarTemporaria } from "../common/temporary.mjs";
 import { arquivosDeTeste } from "../operations/nightly-suite.mjs";
 import { afetados } from "./affected.mjs";
 
@@ -51,9 +52,11 @@ async function principal(args) {
   if (!r.testes.length) { console.log("Nenhum teste usa o que mudou."); return 0; }
   const juntos = quantosJuntos();
   console.log(`${r.testes.length} arquivos de teste, ${juntos} por vez${r.porque ? ` (${r.porque})` : ""}`);
-  const url = await ligarBanco(), comeco = Date.now();
-  const env = { ...process.env, ...(url ? { BRAIN_DB_URL_TESTE: url } : {}) };
+  // Many tests do not delete what they create: all of them write below one folder, and it goes at the end.
+  const url = await ligarBanco(), comeco = Date.now(), temporaria = criarTemporaria();
+  const env = { ...process.env, ...(url ? { BRAIN_DB_URL_TESTE: url } : {}), ...temporaria.env };
   const codigo = await new Promise((ok) => spawn(process.execPath, ["--test", `--test-concurrency=${juntos}`, "--test-timeout=180000", "--test-reporter=dot", ...r.testes], { cwd: raiz, env, stdio: "inherit" }).on("exit", (c) => ok(c ?? 1)));
+  await temporaria.apagar();
   console.log(`${codigo ? "Falhou" : "Passou"} em ${Math.round((Date.now() - comeco) / 1000)} s`);
   return codigo;
 }

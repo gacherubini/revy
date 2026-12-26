@@ -29,6 +29,7 @@ import { navegadorDaConversa, navegadoresDoLugar } from "./browsers.mjs";
 import { citaSoLeitura, listaSoLeitura, nomeDaPasta, pastaSoLeitura, slugSoLeitura, urlSoLeitura } from "./read-only.mjs";
 import { executar as executarPadrao } from "./proc.mjs";
 import { ambienteDoFilho } from "./environment.mjs";
+import { criarTemporaria } from "../common/temporary.mjs";
 import { FALTOU_MEMORIA, comandoNoEscopo } from "./scopes.mjs";
 import { ehSoLeitura } from "./lock.mjs";
 import { pastaClaudeCode } from "../common/paths.mjs";
@@ -141,7 +142,8 @@ function testesDoPortao(cwd) {
 export async function portaoPadrao({ cwd, raiz, motor = raizDoMotor(), executar = executarPadrao, sinal, escopo = {}, soLint = false, naBase = null, consertar = null }) {
   // Allowlisted environment: the lint/test may be code the model wrote; it sees neither .env nor GH_TOKEN.
   // Lint and skills come from the engine (the workspace worktree has no ops/) and read the worktree through BRAIN_WORKSPACE.
-  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
+  const temporaria = criarTemporaria();
+  const ambiente = (onde) => ({ ...ambienteDoFilho(process.env), ...temporaria.env, BRAIN_MOTOR: motor, BRAIN_WORKSPACE: onde });
   // Each command in its own scope (scopes.mjs). The signal always goes: on timeout the group dies, not just the scope shell.
   const noEscopo = async (bin, args, { tempo, onde = cwd }) => {
     const c = comandoNoEscopo({ bin, args, ambiente: ambiente(onde), ...escopo });
@@ -205,6 +207,7 @@ ${fim(r.stdout || r.stderr)}` };
     }
     return { ok: true, ...(l.velhos.length && { velhos: l.velhos }) };
   } finally {
+    await temporaria.apagar();
     // The link belongs to the gate only: without this, the conversation's next "git add -A" would commit a "node_modules" symlink to main.
     if (criouLink) { try { unlinkSync(link); } catch { try { rmdirSync(link); } catch { /* already gone */ } } }
   }
@@ -1005,6 +1008,15 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
     } catch { return false; }
   }
 
+  // The push that did not go out had already joined main into the card branch: it goes back to the commit of the PR, or no other send would match it.
+  // Outside the card branch (a rebase that could not be undone), nothing is touched.
+  async function voltarAoCommit(e, commit) {
+    if ((await gitWt(e, ["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim() !== e.branch) return;
+    if ((await gitWt(e, ["rev-parse", "HEAD"])).stdout.trim() === commit) return;
+    const r = await gitWt(e, ["reset", "-q", "--hard", commit]);
+    if (r.status !== 0) console.error(`Claude Code: a branch ${e.branch} não voltou ao commit ${commit} depois do envio recusado: ${fim(r.stderr, 200)}`);
+  }
+
   // The card's "Send to main": only a released owner's repo (cliente.esteira) and never a read-only repo. No fallback to draft PR:
   // any obstacle comes back as { erro }. Once pushed, the card PR is closed with a comment.
   async function mandarNaPadrao({ conversa, cliente, resumo = "" }) {
@@ -1019,8 +1031,11 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
       const slug = dest.slug ?? e.slug;
       if (!slug || !podeMandarNaMain(slug, cliente?.esteira)) return RECUSA;
       await commitar(e, resumo);
-      const enviado = await enviarNaPadrao(e, resumo, { semPR: true });
-      if (enviado.erro) return enviado;
+      const antes = (await exigirWt(e, ["rev-parse", "HEAD"])).trim();
+      let enviado;
+      try { enviado = await enviarNaPadrao(e, resumo, { semPR: true }); }
+      catch (x) { enviado = { erro: String(x?.message ?? x) }; }
+      if (enviado.erro) { await voltarAoCommit(e, antes); return enviado; }
       // The whole commit (40 characters) is what the deploy watchdog compares with what the VPS has already pulled.
       const r = { ...enviado, commitInteiro: (await exigirWt(e, ["rev-parse", "HEAD"])).trim() };
       let pr = e.pr?.url ?? e.prAberta;
